@@ -36,6 +36,15 @@ CREATE TABLE "invite_code" (
 	"used_at" timestamp
 );
 
+CREATE TABLE "pre_auth_session" (
+	"id" text PRIMARY KEY,
+	"secret_hash" text NOT NULL,
+	"purpose" text NOT NULL,
+	"payload" jsonb NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"expires_at" timestamp NOT NULL
+);
+
 CREATE TABLE "session" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL,
@@ -52,6 +61,14 @@ CREATE TABLE "user" (
 	"name" text NOT NULL CONSTRAINT "user_name_unique" UNIQUE,
 	"about_me" text NOT NULL,
 	"verify_code" text NOT NULL
+);
+
+CREATE TABLE "user_identity" (
+	"provider" text,
+	"subject" text,
+	"user_id" text NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "user_identity_pkey" PRIMARY KEY("subject","provider")
 );
 
 CREATE TABLE "user_role" (
@@ -73,4 +90,5 @@ CREATE INDEX "comment_path_idx" ON "comment" ("path");
 CREATE INDEX "invite_code_inviter_id_idx" ON "invite_code" ("inviter_id");
 CREATE INDEX "session_user_id_idx" ON "session" ("user_id");
 CREATE INDEX "expires_at_idx" ON "session" ("expires_at");
+CREATE INDEX "user_identity_user_id_idx" ON "user_identity" ("user_id");
 CREATE INDEX "user_role_inviter_id_idx" ON "user_role" ("inviter_id");
