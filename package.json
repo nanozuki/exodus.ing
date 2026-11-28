@@ -67,8 +67,6 @@
   },
   "type": "module",
   "dependencies": {
-    "@oslojs/crypto": "1.0.1",
-    "@oslojs/encoding": "1.1.0",
     "date-fns": "4.4.0",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",

@@ -2,7 +2,6 @@
 // validates pre-auth sessions. Both kinds use one token scheme: a token is `<id>.<secret>`, and only the secret's hash
 // is stored. Cookie handling stays with the caller.
 
-import { constantTimeEqual } from '@oslojs/crypto/subtle';
 import {
   hashSessionSecret,
   type PreAuthPayload,
@@ -34,10 +33,18 @@ async function findVerifiedToken<S extends { secretHash: string }>(
   const [id, secret] = parts;
   const session = await find(id);
   if (!session) return null;
-  // Compare the hex text itself so a corrupted stored hash is a mismatch rather than a decoding error.
+  // Compare the hex text itself so a corrupted stored hash is a mismatch rather than a decoding error. The comparison
+  // takes the same time wherever the texts differ, so response timing does not reveal how much of a guess matched;
+  // adapted from @oslojs/crypto's constantTimeEqual (MIT, Copyright (c) 2024 pilcrowOnPaper).
   const encoder = new TextEncoder();
-  const matches = constantTimeEqual(encoder.encode(hashSessionSecret(secret)), encoder.encode(session.secretHash));
-  return matches ? session : null;
+  const actual = encoder.encode(await hashSessionSecret(secret));
+  const expected = encoder.encode(session.secretHash);
+  if (actual.length !== expected.length) return null;
+  let difference = 0;
+  for (let i = 0; i < actual.length; i++) {
+    difference |= actual[i] ^ expected[i];
+  }
+  return difference === 0 ? session : null;
 }
 
 function findVerifiedSession(deps: { db: AppDatabase }, params: { token: string }): Promise<Session | null> {
@@ -60,7 +67,7 @@ export async function createSession(
     {
       id,
       userId: params.userId,
-      secretHash: hashSessionSecret(secret),
+      secretHash: await hashSessionSecret(secret),
       expiresAt: new Date(+currentTime + duration),
     },
     currentTime,
@@ -118,7 +125,7 @@ export async function createPreAuthSession<P extends PreAuthPurpose>(
     {
       id,
       purpose: params.purpose,
-      secretHash: hashSessionSecret(secret),
+      secretHash: await hashSessionSecret(secret),
       payload: params.payload,
       expiresAt: new Date(+currentTime + preAuthDuration),
     } as PreAuthSession<P>,

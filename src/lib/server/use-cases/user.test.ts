@@ -129,7 +129,7 @@ describe('fetchSignUpPrefill', () => {
     await database.db.insert(tPreAuthSession).values({
       id: 'prefill-other',
       purpose: 'link' as PreAuthPurpose,
-      secretHash: hashSessionSecret('prefill-other-secret'),
+      secretHash: await hashSessionSecret('prefill-other-secret'),
       payload: {},
       expiresAt: new Date(+instant + 60000),
     });
