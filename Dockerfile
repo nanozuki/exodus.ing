@@ -1,7 +1,8 @@
 # Dockerfile builds the production image in stages: it enables Corepack, installs production and full dependencies
 # from the frozen lockfile with a cached pnpm store, runs the application build, and copies package.json, production
-# dependencies, and the build output into the runner, which runs `node build` on port 3000. The base image's Node
-# version follows the development runtime through src/scripts/sync-node-version.ts.
+# dependencies, the build output, and the drizzle-kit configuration with the migrations into the runner, which runs
+# `node build` on port 3000 and provides fly.toml's release command. The base image's Node version follows the
+# development runtime through src/scripts/sync-node-version.ts.
 
 FROM node:24.22.2-slim AS base
 ENV NODE_ENV=production
@@ -25,5 +26,7 @@ FROM base AS runner
 COPY --from=workspace /app/package.json /app/package.json
 COPY --from=prod-deps /app/node_modules /app/node_modules
 COPY --from=build /app/build /app/build
+COPY --from=workspace /app/drizzle.config.ts /app/drizzle.config.ts
+COPY --from=workspace /app/migrations /app/migrations
 EXPOSE 3000
 CMD [ "node", "build" ]

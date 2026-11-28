@@ -41,6 +41,17 @@ jobs:
       - name: Check Docker Node version
         run: nix develop --command node src/scripts/sync-node-version.ts --check
 
+      # drizzle-kit check reports a schema change without a generated migration
+      # as a warning and still exits 0, so fail on any warning. Capture its exit
+      # status so the JSON naming a hard failure reaches the log.
+      - name: Check database migrations
+        run: |
+          status=0
+          result=$(nix develop --command pnpm exec drizzle-kit check --output json) || status=$?
+          echo "$result"
+          [ "$status" -eq 0 ]
+          jq -e '.status == "ok" and ((.warnings // []) | length == 0)' <<<"$result" > /dev/null
+
   docker:
     name: Docker build
     runs-on: ubuntu-26.04

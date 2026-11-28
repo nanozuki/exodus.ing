@@ -60,3 +60,44 @@ The SvelteKit 3 deployment requires steps 2 and 3 even if the proxy chain is
 unchanged. Revalidation passes when the form submission succeeds, the redirect
 matches the intended status and URL, and any required header observations are
 recorded with temporary diagnostics removed.
+
+## Database migrations
+
+Read this section when changing `src/lib/server/db/schema.ts`, writing a
+migration, or diagnosing a failed release. For drizzle-kit behavior, such as
+rename prompts or migrations from several branches, use the `drizzle` skill.
+
+Production schema changes ship as migration folders in `migrations/`. Each
+deploy runs `drizzle-kit migrate` as the Fly.io release command, on a release
+machine with the new image, before any application machine is replaced. It
+applies, in one transaction, every folder whose name has no row in
+`drizzle.__drizzle_migrations`. A failure rolls back, stops the deploy, and
+leaves the previous release serving.
+
+### Changing the schema
+
+1. Edit `schema.ts`.
+2. Run `pnpm db:generate`. It regenerates `src/lib/server/db/database.sql` and
+   writes the new `migrations/<timestamp>_<name>/migration.sql`, which you
+   review.
+3. Run `pnpm pg:reset template`. Local and test databases are built from
+   `database.sql`, not from migrations.
+4. Commit the migration folder with `schema.ts` and `database.sql`. The CI step
+   **Check database migrations** fails while `schema.ts` differs from the
+   migrations.
+
+For a data migration, run `pnpm db:generate --custom --name=<name>` and write
+SQL into the generated `migration.sql`; drizzle-kit 1.0 runs SQL migrations
+only.
+
+### Rules
+
+- **Deployed migrations are permanent.** The migrator matches by folder name and
+  never reruns or undoes a migration, so keep the folder name and contents of
+  any migration that production has applied; correct it with a new migration. To
+  change a migration production has not applied, including one whose release
+  failed, fix its SQL or delete its folder and generate it again.
+- **Each migration works with the previous release.** Old machines serve traffic
+  until the rollout finishes. Ship a destructive change across two deploys:
+  first add the new structure and code that uses it, then drop the old
+  structure.

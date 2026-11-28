@@ -7,7 +7,9 @@ management scripts. Business workflows and repository composition belong to
 their owning modules.
 
 `database.sql` is the schema that provisioning runs in a newly created template
-database, generated from `schema.ts` by `pnpm db:export`; edit `schema.ts` and
-regenerate rather than editing it. Its unconditional `CREATE` statements are not
-an idempotent migration, so existing databases are not upgraded. It declares no
-foreign keys.
+database, regenerated from `schema.ts` by `pnpm db:generate` together with each
+migration; edit `schema.ts` and regenerate rather than editing it. Its
+unconditional `CREATE` statements are not an idempotent migration, so existing
+databases are not upgraded. It declares no foreign keys. Production schema
+changes are migrations in `migrations/`; see
+[Database migrations](../../../../docs/deployment.md#database-migrations).
