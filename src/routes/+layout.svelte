@@ -43,7 +43,7 @@
     {#if user}
       <UserBadge {user} />
     {:else}
-      <a class="text-accent" href={`/auth?next=${current}`}>注册/登录</a>
+      <a class="text-accent" href={`/auth?next=${current}`}>登录或注册</a>
     {/if}
   </header>
 
