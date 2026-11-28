@@ -1,14 +1,16 @@
 import type { Config } from '#lib/server/config.js';
-import { GitHubOAuth } from './github_auth';
+import { GitHubSignIn } from './github_auth';
 import { nameResolver } from './name_resolver';
+import type { SignInProvider } from './sign_in_provider';
 
 /**
- * Constructs a fresh `GitHubOAuth` and exposes the shared DNS lookup. Construction makes no network request; adapters
- * make them only when their methods are invoked.
+ * Constructs a fresh GitHub sign-in provider and exposes the shared DNS lookup. Construction makes no network request;
+ * adapters make them only when their methods are invoked.
  */
 export function createAdapterSet(config: Config) {
+  const github: SignInProvider = new GitHubSignIn(config);
   return {
-    githubOAuth: new GitHubOAuth(config),
+    github,
     name_resolver: nameResolver,
   };
 }

@@ -1,5 +1,3 @@
-import { sha256 } from '@oslojs/crypto/sha2';
-import { encodeHexLowerCase } from '@oslojs/encoding';
 import { z } from 'zod';
 import { identityProviderSchema } from './user';
 
@@ -42,10 +40,19 @@ export type PreAuthSession<P extends PreAuthPurpose = PreAuthPurpose> = {
   [K in P]: { id: string; purpose: K; secretHash: string; payload: PreAuthPayload<K>; expiresAt: Date };
 }[P];
 
+const hexAlphabet = '0123456789abcdef';
+
 /**
- * Returns the lowercase hexadecimal SHA-256 digest of the secret's UTF-8 bytes, the value stored as
- * `Session.secretHash` and `PreAuthSession.secretHash`. Session creation and verification both use it.
+ * Resolves to the lowercase hexadecimal SHA-256 digest of the secret's UTF-8 bytes, the value stored as
+ * `Session.secretHash` and `PreAuthSession.secretHash`. Session creation and verification both use it. It uses Web
+ * Crypto, available in the server and in secure browser contexts.
  */
-export function hashSessionSecret(secret: string): string {
-  return encodeHexLowerCase(sha256(new TextEncoder().encode(secret)));
+export async function hashSessionSecret(secret: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));
+  // Hex encoding adapted from @oslojs/encoding (MIT, Copyright (c) 2024 pilcrowOnPaper).
+  let hex = '';
+  for (const byte of digest) {
+    hex += hexAlphabet[byte >> 4] + hexAlphabet[byte & 0x0f];
+  }
+  return hex;
 }

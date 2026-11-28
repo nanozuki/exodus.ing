@@ -13,14 +13,13 @@ vi.mock('#lib/server/repositories/role.js', () => ({ getRolesOfUser: mocks.roles
 
 import {
   attachLocals,
-  createGitHubAuthUrl,
   deleteSessionCookie,
-  readGitHubCallbackData,
   readSessionCookie,
   sanitizeNext,
+  setGitHubAuthState,
   setSessionCookie,
+  takeGitHubAuthState,
 } from './auth';
-import type { GitHubOAuth } from '#lib/server/adapters/github_auth.js';
 
 const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 
@@ -50,51 +49,6 @@ it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.exam
     expect(new URL(sanitizeNext(next, 'https://app.test')).host).toBe('app.test');
   },
 );
-
-it('owns OAuth state cookies while passing only a state string to the provider', () => {
-  const createAuthUrl = vi.fn(() => new URL('https://provider.test'));
-  createGitHubAuthUrl(cookies as unknown as Cookies, { createAuthUrl } as unknown as GitHubOAuth, {
-    next: '/console',
-  });
-  const data = JSON.parse(cookies.set.mock.calls[0][1]);
-  expect(data).toEqual({ state: expect.any(String), next: '/console' });
-  expect(createAuthUrl).toHaveBeenCalledWith(data.state);
-  expect(cookies.set.mock.calls[0][2]).toMatchObject({ maxAge: 600, sameSite: 'lax', httpOnly: true });
-});
-
-it.each([
-  ['a matching callback', 'code=code&state=state', JSON.stringify({ state: 'state' })],
-  ['missing callback fields', '', JSON.stringify({ state: 'state' })],
-  ['a mismatched state', 'code=code&state=state', JSON.stringify({ state: 'different' })],
-  ['malformed cookie JSON', 'code=code&state=state', '{'],
-])('deletes the OAuth state cookie for %s', (_name, query, stateCookie) => {
-  const event = { cookies, url: new URL(`https://app.test/auth/github/callback?${query}`) } as unknown as RequestEvent;
-  cookies.get.mockReturnValue(stateCookie);
-  try {
-    readGitHubCallbackData(event);
-  } catch {
-    // Failure paths must delete the cookie too; the thrown error itself is covered elsewhere.
-  }
-  expect(cookies.delete).toHaveBeenCalledWith('github_oauth_state', { path: '/' });
-});
-
-it('validates callback state and rejects a malformed cookie as BAD_REQUEST', () => {
-  const event = {
-    cookies,
-    url: new URL('https://app.test/auth/github/callback?code=code&state=state'),
-  } as unknown as RequestEvent;
-  cookies.get.mockReturnValue(JSON.stringify({ state: 'state', next: '/console' }));
-  expect(readGitHubCallbackData(event)).toEqual({ code: 'code', data: { state: 'state', next: '/console' } });
-  for (const cookie of [JSON.stringify({ state: 'different' }), '{', JSON.stringify({ next: '/' }), undefined]) {
-    cookies.get.mockReturnValue(cookie);
-    expect(() => readGitHubCallbackData(event)).toThrow(
-      expect.objectContaining({
-        status: 400,
-        body: expect.objectContaining({ detail: expect.objectContaining({ tag: 'BAD_REQUEST' }) }),
-      }),
-    );
-  }
-});
 
 it('attaches anonymous locals and enforces authentication for missing sessions', async () => {
   const locals = {};
@@ -165,4 +119,46 @@ it.each([
   expect(readSessionCookie(cookieJar, kind)).toBeUndefined();
   expect(readSessionCookie(cookieJar, other)).toBe('other.secret');
   expect(cookieJar.delete).toHaveBeenCalledWith(`${kind}_session`, { path: '/' });
+});
+
+const badRequest = expect.objectContaining({
+  status: 400,
+  body: expect.objectContaining({ detail: expect.objectContaining({ tag: 'BAD_REQUEST' }) }),
+});
+
+const authState = { checks: { state: 'state', codeVerifier: 'verifier' }, next: '/console' };
+
+describe('setGitHubAuthState', () => {
+  it('writes an HTTP-only, lax cookie at / that expires after ten minutes', () => {
+    const cookieJar = jar();
+    setGitHubAuthState(cookieJar, authState);
+    expect(cookieJar.set).toHaveBeenCalledWith(
+      'github_oauth_state',
+      expect.any(String),
+      expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', maxAge: 600 }),
+    );
+  });
+});
+
+// Covers: setGitHubAuthState, takeGitHubAuthState
+it.each([authState, { checks: authState.checks }])('takes back the stored state %j once', (state) => {
+  const cookieJar = jar();
+  setGitHubAuthState(cookieJar, state);
+  expect(takeGitHubAuthState(cookieJar)).toEqual(state);
+  expect(cookieJar.delete).toHaveBeenCalledWith('github_oauth_state', { path: '/' });
+  expect(() => takeGitHubAuthState(cookieJar)).toThrow(badRequest);
+});
+
+describe('takeGitHubAuthState', () => {
+  it.each([
+    ['malformed JSON', '{'],
+    ['a cookie written before PKCE', JSON.stringify({ state: 'state', next: '/console' })],
+    ['checks without a code verifier', JSON.stringify({ checks: { state: 'state' } })],
+    ['checks with an empty code verifier', JSON.stringify({ checks: { state: 'state', codeVerifier: '' } })],
+  ])('throws BAD_REQUEST for %s and deletes the cookie', (_name, value) => {
+    const cookieJar = jar();
+    cookieJar.set('github_oauth_state', value, { path: '/' });
+    expect(() => takeGitHubAuthState(cookieJar)).toThrow(badRequest);
+    expect(cookieJar.get('github_oauth_state')).toBeUndefined();
+  });
 });

@@ -7,15 +7,24 @@ exported declarations, as described under [Comments](code-style.md#comments).
 
 ## Responsibilities and Placement
 
-| Area             | Responsibility                                                                                      | Location                                          |
-| ---------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Models           | Shared business data and business functions without external dependencies.                          | `src/lib/models/`                                 |
-| Database         | Connection construction, schema definitions, and storage row types.                                 | `src/lib/server/db/`                              |
-| Repositories     | Database reads, writes, result mapping, and internal transactions.                                  | `src/lib/server/repositories/`                    |
-| Use cases        | Business functions that require external capabilities and run on the server.                        | `src/lib/server/use-cases/`                       |
-| Adapters         | Request-independent implementations of external capabilities.                                       | `src/lib/server/adapters/`                        |
-| Transport        | Request handling shared by several entry points: cookies, request data, redirect targets, locals.   | `src/lib/server/transport/`                       |
-| Remote functions | Adapt frontend component inputs and outputs, and organize component-specific data and interactions. | Beside the page, layout, or component they serve. |
+| Area             | Responsibility                                                                                            | Location                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Models           | Shared business data and business functions without external dependencies.                                | `src/lib/models/`                                 |
+| Database         | Connection construction, schema definitions, and storage row types.                                       | `src/lib/server/db/`                              |
+| Repositories     | Database reads, writes, result mapping, and internal transactions.                                        | `src/lib/server/repositories/`                    |
+| Use cases        | Business functions that require external capabilities and run on the server.                              | `src/lib/server/use-cases/`                       |
+| Adapters         | Request-independent implementations of the external capabilities the application calls.                   | `src/lib/server/adapters/`                        |
+| Remote functions | Entry points for component calls: component inputs and outputs, component-specific data and interactions. | Beside the page, layout, or component they serve. |
+| Route handlers   | Entry points for other requests, such as OAuth callbacks.                                                 | `+server.ts` beside its route.                    |
+| Hooks            | The entry point every request passes through: canonical redirects, sessions, and `App.Locals`.            | `src/hooks.server.ts`                             |
+| Transport        | Request handling that several entry points share: cookies, request data, redirect targets, locals.        | `src/lib/server/transport/`                       |
+
+Remote functions, route handlers, and hooks are the **entry points**, the
+inbound adapters in hexagonal terms; `src/lib/server/adapters/` holds the
+outbound ones. Entry points call models, repositories, use cases, and adapters
+directly. Transport sits in the same layer as the entry points: it is where they
+keep the functions and modules they share, since SvelteKit gives them no shared
+place of their own.
 
 ### Business Function Boundaries
 
@@ -132,16 +141,18 @@ concerns.
 
 ## Request Boundaries and Remote Functions
 
-Keep SvelteKit request and response handling at the request boundary: remote
-functions for component calls, and hooks or route handlers for other entry
-points. This includes `getRequestEvent()`, cookies, redirects, input parsing,
-serialization, and remote-query refreshes. Entry points supply explicit
-dependencies and parameters to use cases.
+Keep SvelteKit request and response handling in entry points and the transport
+functions they share. This includes `getRequestEvent()`, cookies, redirects,
+input parsing, serialization, and remote-query refreshes. Entry points supply
+explicit dependencies and parameters to use cases.
 
-Transport modules translate between requests and use-case inputs and outputs.
-Use cases make the business decisions, such as lifetimes, sign-in outcomes, and
-input rules; transport applies their results to the request and response.
-Request handling used by one entry point stays beside it.
+Each entry point translates between its requests and use-case inputs and
+outputs. Use cases make the business decisions, such as lifetimes, sign-in
+outcomes, and input rules; adapters generate the values their protocols require,
+such as an OAuth `state`. The entry point applies these results to the request
+and response. Write request handling directly in the entry point; move it into
+transport only when several entry points share it, such as a cookie one writes
+and another reads.
 
 Preserve the framework query refresh, form fields, enhancement, and pending APIs
 for remote interactions.

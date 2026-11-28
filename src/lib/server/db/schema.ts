@@ -18,7 +18,6 @@ export const tUser = pgTable('user', {
   id: text('id').notNull().primaryKey(),
   ...timestamps,
   username: text('username').notNull().unique('user_username_unique'),
-  githubId: integer('github_id').unique('user_github_id_unique'),
   name: text('name').notNull().unique('user_name_unique'),
   aboutMe: text('about_me').notNull(),
   verifyCode: text('verify_code').notNull(),

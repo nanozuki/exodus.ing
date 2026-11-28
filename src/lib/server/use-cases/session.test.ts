@@ -33,7 +33,7 @@ const early = new Date('2000-01-01T00:00:00Z');
 
 // Persist a session whose token is known, bypassing createSession so tests control the stored record.
 async function persistKnownSession(id: string, expiresAt: Date, secret = `${id}-secret`): Promise<string> {
-  await persistSession(database.db, { id, userId, secretHash: hashSessionSecret(secret), expiresAt }, early);
+  await persistSession(database.db, { id, userId, secretHash: await hashSessionSecret(secret), expiresAt }, early);
   return `${id}.${secret}`;
 }
 
@@ -52,7 +52,7 @@ describe('createSession', () => {
     expect(session).toEqual({
       id: 'created',
       userId,
-      secretHash: hashSessionSecret('created-secret'),
+      secretHash: await hashSessionSecret('created-secret'),
       expiresAt: new Date(+instant + 30 * day),
     });
     expect(await findSessionById(database.db, session.id)).toEqual(session);
@@ -181,13 +181,15 @@ describe('createPreAuthSession', () => {
   it('deletes pre-auth sessions already expired at now', async () => {
     const at = new Date(+instant + 1000 * day);
     await database.db.insert(tPreAuthSession).values(
-      ['pre-swept', 'pre-kept'].map((id, i) => ({
-        id,
-        purpose: PreAuthPurpose.SignUp,
-        secretHash: hashSessionSecret(`${id}-secret`),
-        payload: signUpPayload,
-        expiresAt: new Date(+at + i),
-      })),
+      await Promise.all(
+        ['pre-swept', 'pre-kept'].map(async (id, i) => ({
+          id,
+          purpose: PreAuthPurpose.SignUp,
+          secretHash: await hashSessionSecret(`${id}-secret`),
+          payload: signUpPayload,
+          expiresAt: new Date(+at + i),
+        })),
+      ),
     );
     await createSignUp('pre-sweeper', at);
     expect(await findPreAuthSessionById(database.db, 'pre-swept', PreAuthPurpose.SignUp)).toBeNull();
@@ -200,7 +202,7 @@ describe('createPreAuthSession', () => {
     expect(session).toEqual({
       id: 'pre-created',
       purpose: PreAuthPurpose.SignUp,
-      secretHash: hashSessionSecret('pre-created-secret'),
+      secretHash: await hashSessionSecret('pre-created-secret'),
       payload: signUpPayload,
       expiresAt: new Date(+instant + 10 * 60000),
     });
@@ -236,7 +238,7 @@ describe('validatePreAuthSession', () => {
     await database.db.insert(tPreAuthSession).values({
       id: 'pre-other',
       purpose: 'link' as PreAuthPurpose,
-      secretHash: hashSessionSecret('pre-other-secret'),
+      secretHash: await hashSessionSecret('pre-other-secret'),
       payload: {},
       expiresAt: new Date(+instant + 60000),
     });
@@ -247,7 +249,7 @@ describe('validatePreAuthSession', () => {
     await database.db.insert(tPreAuthSession).values({
       id: 'pre-corrupt',
       purpose: PreAuthPurpose.SignUp,
-      secretHash: hashSessionSecret('pre-corrupt-secret'),
+      secretHash: await hashSessionSecret('pre-corrupt-secret'),
       payload: { identity: 42 },
       expiresAt: new Date(+instant + 60000),
     });

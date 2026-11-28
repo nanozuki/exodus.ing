@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "22cfdd09-a6b2-4bf2-af62-096f8515859f",
+  "prevIds": [
+    "d83694eb-2955-4c59-ab1f-13c028a567d0"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "user"
+      ],
+      "writes": [
+        "s|uq|public.user.user_github_id_unique",
+        "n|uq|public.user.user_github_id_unique",
+        "e|uq|public.user.user_github_id_unique",
+        "n|con|public.user.user_github_id_unique",
+        "n|rel|public.user_github_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "e|col|public.user.github_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.user.github_id"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "github_id"
+      ],
+      "writes": [
+        "s|col|public.user.github_id",
+        "n|col|public.user.github_id",
+        "e|col|public.user.github_id"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user\",\"github_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"user\",\"user_github_id_unique\"]"
+    }
+  ]
+}
