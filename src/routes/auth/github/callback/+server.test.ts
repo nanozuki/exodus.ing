@@ -6,13 +6,13 @@ import { validateSession } from '#lib/server/use-cases/session.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, getUser: vi.fn() }));
+const state = vi.hoisted(() => ({ db: undefined as unknown, verifyCallback: vi.fn() }));
 
 vi.mock('#lib/server/registry.js', () => ({
   get db() {
     return state.db;
   },
-  adapters: { githubOAuth: { getUser: state.getUser } },
+  adapters: { github: { verifyCallback: state.verifyCallback } },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
 
@@ -30,18 +30,21 @@ afterAll(async () => {
 }, 120_000);
 
 beforeEach(() => {
-  state.getUser.mockReset();
+  state.verifyCallback.mockReset();
 });
 
-// A callback request whose state cookie matches its query, as after `createGitHubAuthUrl`.
-function callback(next?: string) {
-  const values = new Map<string, string>([['github_oauth_state', JSON.stringify({ state: 'state', next })]]);
+const checks = { state: 'state', codeVerifier: 'verifier' };
+
+// A callback request with `query` whose stored GitHub sign-in state holds `checks` and `next`, as `loginByGithub`
+// leaves it.
+function callback(next?: string, query = 'code=code&state=state') {
+  const values = new Map<string, string>([['github_oauth_state', JSON.stringify({ checks, next })]]);
   const cookies = {
     get: (name: string) => values.get(name),
     set: (name: string, value: string) => void values.set(name, value),
     delete: (name: string) => void values.delete(name),
   } as unknown as Cookies;
-  const url = new URL('https://exodus.test/auth/github/callback?code=code&state=state');
+  const url = new URL(`https://exodus.test/auth/github/callback?${query}`);
   return { event: { cookies, url } as RequestEvent, values };
 }
 
@@ -61,7 +64,10 @@ describe('GET', () => {
       aboutMe: '',
       identity: { provider: 'github', subject: '9001' },
     });
-    state.getUser.mockResolvedValue({ id: 9001, username: 'renamed-login', name: 'Renamed' });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9001' },
+      hints: { username: 'renamed-login', name: 'Renamed' },
+    });
     const { event, values } = callback('/console');
 
     const response = await GET(event);
@@ -72,10 +78,14 @@ describe('GET', () => {
     expect(session?.session.userId).toBe(user.id);
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('github_oauth_state')).toBe(false);
+    expect(state.verifyCallback).toHaveBeenCalledWith({ code: 'code', checks });
   });
 
   it('sends an unknown GitHub identity to the sign-up page without creating a user', async () => {
-    state.getUser.mockResolvedValue({ id: 9002, username: 'newcomer', name: 'New Comer' });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9002' },
+      hints: { username: 'newcomer', name: 'New Comer' },
+    });
     const { event, values } = callback('/console');
 
     const response = await GET(event);
@@ -91,15 +101,6 @@ describe('GET', () => {
     });
   });
 
-  it('leaves the name hint out when the GitHub profile has no name', async () => {
-    state.getUser.mockResolvedValue({ id: 9003, username: 'nameless', name: null });
-    const { event, values } = callback();
-
-    await GET(event);
-
-    expect((await storedPayload(values))?.hints).toEqual({ username: 'nameless' });
-  });
-
   it('redirects a signed-in identity with a non-path next to the app home page', async () => {
     await createUser(database.db, {
       username: 'returning-unsafe',
@@ -107,18 +108,41 @@ describe('GET', () => {
       aboutMe: '',
       identity: { provider: 'github', subject: '9100' },
     });
-    state.getUser.mockResolvedValue({ id: 9100, username: 'x', name: null });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9100' },
+      hints: { username: 'x' },
+    });
     const response = await GET(callback('https://evil.example').event);
     expect(response.headers.get('location')).toBe('https://exodus.test/');
   });
 
   it('propagates a provider failure without setting session cookies', async () => {
     const failure = new Error('offline');
-    state.getUser.mockRejectedValue(failure);
+    state.verifyCallback.mockRejectedValue(failure);
     const { event, values } = callback();
 
     await expect(GET(event)).rejects.toBe(failure);
     expect(values.has('auth_session')).toBe(false);
     expect(values.has('pre_auth_session')).toBe(false);
+  });
+
+  it.each([
+    ['a missing code', 'state=state'],
+    ['a missing state', 'code=code'],
+    ['a state other than the stored one', 'code=code&state=forged'],
+  ])('rejects %s as BAD_REQUEST without verifying the code', async (_name, query) => {
+    const { event, values } = callback('/console', query);
+
+    await expect(GET(event)).rejects.toMatchObject({ status: 400, body: { detail: { tag: 'BAD_REQUEST' } } });
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+    expect(values.has('github_oauth_state')).toBe(false);
+  });
+
+  it('propagates an invalid stored state without verifying the code', async () => {
+    const { event, values } = callback();
+    values.delete('github_oauth_state');
+
+    await expect(GET(event)).rejects.toMatchObject({ status: 400 });
+    expect(state.verifyCallback).not.toHaveBeenCalled();
   });
 });

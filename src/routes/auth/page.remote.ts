@@ -1,8 +1,7 @@
 import { form, getRequestEvent } from '$app/server';
 import { adapters } from '#lib/server/registry.js';
-import { createGitHubAuthUrl } from '#lib/server/transport/auth.js';
+import { setGitHubAuthState, type GitHubAuthState } from '#lib/server/transport/auth.js';
 import { redirect } from '@sveltejs/kit';
-import type { OAuthCookieDataInput } from '#lib/server/transport/auth.js';
 import z from 'zod';
 
 const loginByGithubSchema = z.object({
@@ -10,15 +9,16 @@ const loginByGithubSchema = z.object({
 });
 
 /**
- * Starts GitHub OAuth, keeping a nonempty `next` in the OAuth state cookie, and redirects 302 to GitHub. It creates no
- * local user; the callback signs in a known identity or continues to sign-up.
+ * Starts GitHub sign-in: stores the checks from the GitHub provider's authorization URL, with `next` when it is
+ * nonempty, as the GitHub sign-in state, and redirects 302 to that URL. It creates no local user; the callback signs in
+ * a known identity or continues to sign-up.
  */
 export const loginByGithub = form(loginByGithubSchema, async ({ next }) => {
-  const { cookies } = getRequestEvent();
-  const input: OAuthCookieDataInput = {};
+  const { url, checks } = await adapters.github.createAuthUrl();
+  const state: GitHubAuthState = { checks };
   if (next && next.length > 0) {
-    input.next = next;
+    state.next = next;
   }
-  const authUrl = createGitHubAuthUrl(cookies, adapters.githubOAuth, input);
-  redirect(302, authUrl.toString(), { external: ['https://github.com'] });
+  setGitHubAuthState(getRequestEvent().cookies, state);
+  redirect(302, url.toString(), { external: ['https://github.com'] });
 });

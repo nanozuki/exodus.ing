@@ -1,7 +1,9 @@
 # src/lib/server/adapters
 
-Request-independent capabilities: GitHub OAuth, DNS TXT lookup, the clock, and
-random value generation. Adapters do not import SvelteKit request or cookie
-types. Request parsing, OAuth state-cookie validation, and session cookies
-belong to `src/lib/server/transport/`; account and session decisions belong to
-use cases.
+Request-independent capabilities the application calls: sign-in providers, each
+implementing `SignInProvider` (GitHub so far), DNS TXT lookup, the clock, and
+shared random values. Adapters do not import SvelteKit request or cookie types.
+A sign-in provider generates and verifies the values its protocol requires, such
+as the OAuth `state` and PKCE verifier; entry points keep those values between
+the redirect and the callback, and use cases make the account and session
+decisions.
