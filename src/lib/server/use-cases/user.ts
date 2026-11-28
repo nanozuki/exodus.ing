@@ -74,9 +74,9 @@ export async function signInWithIdentity(
 
 /**
  * Returns the values the sign-up form starts with for the pending sign-up `token` names: the username hint, or empty
- * without one, and the name hint, falling back to the username hint. Returns null when the token names no live
- * pending sign-up: it is malformed, carries the wrong secret, belongs to another flow, or has expired. Reading does
- * not consume the pending sign-up.
+ * without one, and the name hint, falling back to the username hint when the name hint is absent or empty. Returns
+ * null when the token names no live pending sign-up: it is malformed, carries the wrong secret, belongs to another
+ * flow, or has expired. Reading does not consume the pending sign-up.
  */
 export async function fetchSignUpPrefill(
   deps: { db: AppDatabase; clock: Clock },
@@ -85,7 +85,7 @@ export async function fetchSignUpPrefill(
   const session = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.SignUp });
   if (!session) return null;
   const username = session.payload.hints.username ?? '';
-  return { username, name: session.payload.hints.name ?? username };
+  return { username, name: session.payload.hints.name || username };
 }
 
 /**

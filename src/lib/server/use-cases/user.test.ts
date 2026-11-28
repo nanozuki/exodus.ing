@@ -105,6 +105,13 @@ describe('fetchSignUpPrefill', () => {
     expect(await prefill(await startSignUp('202'))).toEqual({ username: '', name: '' });
   });
 
+  it('falls back to the username hint for an empty name hint', async () => {
+    expect(await prefill(await startSignUp('205', { username: 'blank-name', name: '' }))).toEqual({
+      username: 'blank-name',
+      name: 'blank-name',
+    });
+  });
+
   it.each(['', 'no-separator', '.secret', 'id.', 'a.b.c', 'absent.secret'])(
     'returns null for the malformed or unknown token %j',
     async (token) => {
