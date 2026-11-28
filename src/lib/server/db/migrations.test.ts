@@ -50,8 +50,10 @@ describe('20261128190118_backfill_user_identities_and_article_counts', () => {
 
   it('copies each GitHub ID into an identity once, leaving existing identities as they are, even when run again', async () => {
     const db = database.db;
-    await db.update(tUser).set({ githubId: 1001 }).where(eq(tUser.username, 'alice'));
-    await db.update(tUser).set({ githubId: 1002 }).where(eq(tUser.username, 'bob'));
+    // A later migration drops `github_id`, so the test database lacks the column this migration reads.
+    await db.execute(sql`ALTER TABLE "user" ADD COLUMN "github_id" integer`);
+    await db.execute(sql`UPDATE "user" SET "github_id" = 1001 WHERE "username" = 'alice'`);
+    await db.execute(sql`UPDATE "user" SET "github_id" = 1002 WHERE "username" = 'bob'`);
     const [alice] = await db.select({ id: tUser.id }).from(tUser).where(eq(tUser.username, 'alice'));
     const [bob] = await db.select({ createdAt: tUser.createdAt }).from(tUser).where(eq(tUser.username, 'bob'));
     const earlier = new Date('2000-01-01T00:00:00Z');

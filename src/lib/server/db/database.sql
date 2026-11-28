@@ -57,7 +57,6 @@ CREATE TABLE "user" (
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	"username" text NOT NULL CONSTRAINT "user_username_unique" UNIQUE,
-	"github_id" integer CONSTRAINT "user_github_id_unique" UNIQUE,
 	"name" text NOT NULL CONSTRAINT "user_name_unique" UNIQUE,
 	"about_me" text NOT NULL,
 	"verify_code" text NOT NULL
