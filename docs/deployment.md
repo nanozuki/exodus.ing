@@ -97,7 +97,3 @@ only.
   any migration that production has applied; correct it with a new migration. To
   change a migration production has not applied, including one whose release
   failed, fix its SQL or delete its folder and generate it again.
-- **Each migration works with the previous release.** Old machines serve traffic
-  until the rollout finishes. Ship a destructive change across two deploys:
-  first add the new structure and code that uses it, then drop the old
-  structure.
