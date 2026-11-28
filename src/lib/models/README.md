@@ -15,5 +15,5 @@ Other directories own related types:
   such as the invitation quota, sit beside their use case.
 - Page-only projections such as `ArticleDetail` and `CommentView`, and page-size
   choices, belong to remote functions and route handlers.
-- Cookie transport data and cookie writers belong to the server request-boundary
-  helper.
+- Cookie data and cookie writers belong to the entry points, or to
+  `src/lib/server/transport/` when several entry points share them.
