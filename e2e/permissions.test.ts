@@ -6,7 +6,7 @@ test('Visitor receives authentication guidance for protected actions', async ({ 
   await page.getByRole('button', { name: '收藏 3', exact: true }).first().click();
   await expect(page).toHaveURL((url) => url.pathname === '/auth' && url.searchParams.get('next') === '/a/A25');
   await page.goto('/a/A25');
-  await page.locator('#comment-section').getByRole('link', { name: '登录/注册', exact: true }).click();
+  await page.locator('#comment-section').getByRole('link', { name: '登录或注册', exact: true }).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === '/auth' && url.searchParams.get('next') === '/a/A25#comment-section',
   );
@@ -15,7 +15,7 @@ test('Visitor receives authentication guidance for protected actions', async ({ 
     await restricted(page);
   }
   await page.goto('/auth');
-  await expect(page.getByRole('button', { name: '使用 GitHub 登录', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '使用 GitHub 账号继续', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /注册/ })).toHaveCount(0);
 });
 
@@ -56,13 +56,13 @@ test('User signs out and loses authenticated access', async ({ actor }) => {
   await page.getByRole('link', { name: 'Alice', exact: true }).click();
   await page.getByRole('button', { name: '登出', exact: true }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: '注册/登录', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('link', { name: '注册/登录', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();
   await page.goto('/console/account');
   await restricted(page);
   await page.goto('/a/A25');
   await expect(page.getByText('登录后方可评论', { exact: true })).toBeVisible();
-  await expect(page.locator('#comment-section').getByRole('link', { name: '登录/注册', exact: true })).toBeVisible();
+  await expect(page.locator('#comment-section').getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });

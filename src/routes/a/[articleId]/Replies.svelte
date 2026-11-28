@@ -42,7 +42,7 @@
   {:else}
     <div class="bg-overlay p-m flex flex-row items-center justify-between">
       <p>登录并成为作者后，可撰写文章回应</p>
-      <Action element="a" href={`/auth?next=${authNext}`}>登录/注册</Action>
+      <Action element="a" href={`/auth?next=${authNext}`}>登录或注册</Action>
     </div>
   {/if}
   {#if replies.length > 0}
