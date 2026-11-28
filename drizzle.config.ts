@@ -1,9 +1,9 @@
 import { defineConfig } from 'drizzle-kit';
 
-// Neon names the pooled host by appending `-pooler` to the first label of the direct host; every other connection setting
-// is shared. Neon advises against running migrations through the pooler, which is PgBouncer in transaction mode. Hosts
-// without the suffix, such as local PostgreSQL, pass through unchanged.
-const host = process.env.PGHOST?.replace(/^([^.]+)-pooler\./, '$1.');
+// A Neon pooled host is the direct host with `-pooler` added; every other connection setting is shared. Neon advises
+// against running migrations through the pooler, which is PgBouncer in transaction mode. Other hosts, such as local
+// PostgreSQL, pass through unchanged.
+const host = process.env.PGHOST?.replace('-pooler', '');
 
 /**
  * drizzle-kit configuration for the PostgreSQL schema in `src/lib/server/db/schema.ts`, writing migrations to
