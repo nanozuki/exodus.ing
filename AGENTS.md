@@ -14,8 +14,9 @@ tests for one, or reviewing an implementation against its contract, use the
 Before adding E2E coverage or changing its fixtures or execution environment,
 read [E2E Testing](docs/e2e-testing.md).
 
-Before changing request-origin configuration or canonical redirects, or
-diagnosing production CSRF failures, read [Deployment](docs/deployment.md).
+Before changing request-origin configuration or canonical redirects, changing
+the database schema or migrations, or diagnosing production CSRF failures or a
+failed release, read [Deployment](docs/deployment.md).
 
 ## Documentation
 

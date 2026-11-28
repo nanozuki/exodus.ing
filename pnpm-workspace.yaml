@@ -8,3 +8,6 @@ engineStrict: true
 saveExact: true
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
+permissions:
+  drizzle-kit:
+    skills: true

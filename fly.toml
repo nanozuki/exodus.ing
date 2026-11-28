@@ -1,12 +1,16 @@
 # fly.toml deploys exodus-ing to fra: port 3000 behind forced HTTPS, machines started on demand and suspended when
 # idle with none kept running, each with one shared CPU and 256MB. APP_URL is https://exodus.ing; database and provider
-# credentials come from runtime configuration outside this file. GET /healthcheck runs every 10 seconds with a
-# 30-second startup grace period and a 5-second timeout.
+# credentials come from runtime configuration outside this file. Each deploy first runs `drizzle-kit migrate` on a
+# release machine and stops when it fails. GET /healthcheck runs every 10 seconds with a 30-second startup grace period
+# and a 5-second timeout.
 
 app = 'exodus-ing'
 primary_region = 'fra'
 
 [build]
+
+[deploy]
+  release_command = 'node_modules/.bin/drizzle-kit migrate'
 
 [http_service]
   internal_port = 3000

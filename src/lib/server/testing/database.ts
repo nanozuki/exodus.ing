@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { schema, type AppDatabase } from '#lib/server/db/schema.js';
+import type { AppDatabase } from '#lib/server/db/schema.js';
 import { ensureDatabase, resetDatabase } from '../../../scripts/lib/database';
 
 /**
@@ -33,7 +33,7 @@ export async function createTestDatabase(suite: string): Promise<TestDatabase> {
   const pool = new Pool({ database: `exodus-${suffix}` });
   try {
     await pool.query('SELECT 1');
-    const db = drizzle(pool, { schema });
+    const db = drizzle({ client: pool });
     let cleanup: Promise<void> | undefined;
     return {
       db,
