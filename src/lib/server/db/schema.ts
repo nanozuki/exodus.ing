@@ -1,5 +1,7 @@
 // schema.ts declares the Drizzle tables and their inferred row types; insert shapes come from each table's
 // $inferInsert. `createdAt` and `updatedAt` columns are required and default to now. Tables declare no foreign keys.
+// Unique and composite primary key constraints carry explicit names: the repositories map unique violations to form
+// errors by constraint name, and the names match the production database created before drizzle 1.0.
 
 import { index, integer, pgTable, text, uniqueIndex, primaryKey, timestamp, serial } from 'drizzle-orm/pg-core';
 import { type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -13,9 +15,9 @@ const timestamps = {
 export const tUser = pgTable('user', {
   id: text('id').notNull().primaryKey(),
   ...timestamps,
-  username: text('username').notNull().unique(),
-  githubId: integer('github_id').unique(),
-  name: text('name').notNull().unique(),
+  username: text('username').notNull().unique('user_username_unique'),
+  githubId: integer('github_id').unique('user_github_id_unique'),
+  name: text('name').notNull().unique('user_name_unique'),
   aboutMe: text('about_me').notNull(),
   verifyCode: text('verify_code').notNull(),
 });
@@ -35,7 +37,7 @@ export const tInviteCode = pgTable(
   'invite_code',
   {
     id: serial('id').primaryKey(),
-    code: text('code').notNull().unique(),
+    code: text('code').notNull().unique('invite_code_code_unique'),
     roleKey: text('role_key').notNull(),
     inviterId: text('inviter_id').notNull(),
     usedAt: timestamp('used_at'),
@@ -102,23 +104,13 @@ export const tUserRole = pgTable(
     inviterId: text('inviter_id'),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.roleKey] }),
+    primaryKey({ name: 'user_role_user_id_role_key_pk', columns: [table.userId, table.roleKey] }),
     index('user_role_inviter_id_idx').on(table.inviterId),
   ],
 );
 
-/** Omits `tUserRole`; repositories import that table directly. */
-export const schema = {
-  tArticle,
-  tBookmark,
-  tComment,
-  tInviteCode,
-  tSession,
-  tUser,
-};
-
 /** Transaction contexts stay inside repository operations. */
-export type AppDatabase = NodePgDatabase<typeof schema>;
+export type AppDatabase = NodePgDatabase;
 
 export type ArticleRow = typeof tArticle.$inferSelect;
 

@@ -1,6 +1,5 @@
 import { tArticle, tBookmark, tComment, tInviteCode, tSession, tUser, tUserRole } from '#lib/server/db/schema.js';
 import { sql } from 'drizzle-orm/sql';
-import { schema } from '#lib/server/db/schema.js';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { testDataset } from '#lib/testing/data.js';
 import type { Client } from 'pg';
@@ -12,7 +11,7 @@ import type { Client } from 'pg';
  */
 export async function seedE2EData(client: Client): Promise<void> {
   const { users, articles, comments, bookmarks, userRoles, inviteCodes } = testDataset;
-  const db = drizzle(client, { schema });
+  const db = drizzle({ client });
   await db.transaction(async (tx) => {
     await tx.delete(tBookmark);
     await tx.delete(tComment);
