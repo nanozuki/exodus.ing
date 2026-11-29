@@ -1,31 +1,9 @@
 import * as client from 'openid-client';
 import { throwError } from '#lib/errors.js';
 import type { Config } from '#lib/server/config.js';
-import type { AuthChecks, SignInProvider, VerifiedIdentity } from './sign_in_provider';
+import type { AuthChecks, AuthResponse, SignInProvider, VerifiedIdentity } from './sign_in_provider';
 
 const issuer = new URL('https://accounts.google.com');
-
-// Whether an openid-client error means the ID token in Google's token response is missing or failed validation, as
-// opposed to a network, configuration, or malformed-response failure. The claim comparison, timestamp, and key selection codes concern only
-// the ID token: a wrong `iss`, `aud`, or `nonce`, an expired `exp`, or an unknown signing key. OAUTH_INVALID_RESPONSE
-// also covers malformed key sets and token bodies, so it counts only when the oauth4webapi error openid-client wraps as
-// its `cause` concerns the JWT, such as a bad signature or a missing claim, or the `id_token` property.
-// google_auth.test.ts pins these causes, so a library upgrade that rewords them fails there.
-function isInvalidIdTokenError(e: unknown): boolean {
-  if (!(e instanceof Error) || !('code' in e)) return false;
-  switch (e.code) {
-    case 'OAUTH_JWT_CLAIM_COMPARISON_FAILED':
-    case 'OAUTH_JWT_TIMESTAMP_CHECK_FAILED':
-    case 'OAUTH_KEY_SELECTION_FAILED':
-      return true;
-    case 'OAUTH_INVALID_RESPONSE': {
-      const detail = e.cause instanceof Error ? e.cause.message : '';
-      return detail.includes('JWT') || detail.includes('"id_token"');
-    }
-    default:
-      return false;
-  }
-}
 
 /**
  * Google sign-in through OpenID Connect, configured by discovery at `https://accounts.google.com`. It redirects to
@@ -54,15 +32,19 @@ export class GoogleSignIn implements SignInProvider {
       })
       .catch((e: unknown) => {
         this.discovered = undefined;
-        return throwError('INTERNAL_SERVER_ERROR', `OIDC 发现错误: ${e instanceof Error ? e.message : e}`);
+        return throwError('EXTERNAL_API_ERROR', {
+          operation: 'Google OIDC 发现',
+          message: e instanceof Error && 'code' in e ? `${e.code}: ${e.message}` : String(e),
+        });
       });
     return this.discovered;
   }
 
   /**
-   * Generates a random `state`, PKCE code verifier, and `nonce`, each 32 random bytes as unpadded base64url, and returns
-   * them with Google's authorization URL carrying the client ID, the redirect URI, the `openid profile` scopes, the
-   * `state`, the `nonce`, and the verifier's S256 `code_challenge`. A failed discovery throws INTERNAL_SERVER_ERROR.
+   * Generates a random `state`, PKCE code verifier, and `nonce`, each 32 random bytes as unpadded base64url, and
+   * returns them with Google's authorization URL carrying the client ID, the redirect URI, the `openid profile` scopes,
+   * the `state`, the `nonce`, and the verifier's S256 `code_challenge`. A failed discovery throws EXTERNAL_API_ERROR for
+   * the operation `Google OIDC 发现`.
    */
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const config = await this.configuration();
@@ -83,26 +65,30 @@ export class GoogleSignIn implements SignInProvider {
   }
 
   /**
-   * Exchanges `code` with `checks.codeVerifier` and the redirect URI, and validates the ID token in the token response:
+   * Checks `response.iss` against Google's issuer, which Google's discovery announces under RFC 9207, then exchanges
+   * `response.code` with `checks.codeVerifier` and the redirect URI, and validates the ID token in the token response:
    * its signature against Google's published keys, `iss`, `aud` equal to the client ID, `exp`, and `nonce` equal to
-   * `checks.nonce`. Returns provider `google` with the token's `sub` as the subject, its `name` as the name hint when
-   * set, and no username hint; email is neither requested nor used. Checks without a `nonce`, a token response carrying
-   * an OAuth `error`, a missing ID token, or an ID token failing any check throws BAD_REQUEST. Any other failure, such
-   * as a network failure or a failed discovery, throws INTERNAL_SERVER_ERROR.
+   * `checks.nonce`. Returns provider `google` with the token's `sub` as the subject, its `name` as both the username
+   * and name hints when set; email is neither requested nor used. Checks without a `nonce` throw BAD_REQUEST. A
+   * failed discovery throws EXTERNAL_API_ERROR for the operation `Google OIDC 发现`. Any other failure throws
+   * EXTERNAL_API_ERROR for the operation `Google 登录`: a missing or different `response.iss`, rejected before the token
+   * request, a token response carrying an OAuth `error`, a missing ID token, an ID token failing any check, a network
+   * failure, or any other unexpected response.
    */
-  async verifyCallback(params: { code: string; checks: AuthChecks }): Promise<VerifiedIdentity> {
+  async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { checks } = params;
     if (!checks.nonce) {
       return throwError('BAD_REQUEST', 'OAuth 验证错误: nonce is missing');
     }
     const config = await this.configuration();
-    // Rebuilt from the configured redirect URI, so the token request never depends on the request's Host. Only `code`
-    // and `state` carry over: Google's discovery does not advertise `authorization_response_iss_parameter_supported`,
-    // so openid-client expects no `iss` parameter here; if it ever does, every Google sign-in fails until `iss` is
-    // passed through.
+    // Rebuilt from the configured redirect URI, so the token request never depends on the request's Host. `iss` is
+    // copied as received: openid-client compares it with the discovered issuer, which is the RFC 9207 check.
     const callbackUrl = new URL(this.redirectUri);
-    callbackUrl.searchParams.set('code', params.code);
+    callbackUrl.searchParams.set('code', params.response.code);
     callbackUrl.searchParams.set('state', checks.state);
+    if (params.response.iss !== undefined) {
+      callbackUrl.searchParams.set('iss', params.response.iss);
+    }
     try {
       const tokens = await client.authorizationCodeGrant(config, callbackUrl, {
         pkceCodeVerifier: checks.codeVerifier,
@@ -114,16 +100,13 @@ export class GoogleSignIn implements SignInProvider {
       const name = typeof claims.name === 'string' && claims.name.length > 0 ? claims.name : undefined;
       return {
         identity: { provider: 'google', subject: claims.sub },
-        hints: name === undefined ? {} : { name },
+        hints: name === undefined ? {} : { username: name, name },
       };
     } catch (e) {
-      if (e instanceof client.ResponseBodyError) {
-        return throwError('BAD_REQUEST', `OAuth 验证错误: ${e.error}`);
-      }
-      if (isInvalidIdTokenError(e)) {
-        return throwError('BAD_REQUEST', `OAuth 验证错误: ${(e as Error).message}`);
-      }
-      return throwError('INTERNAL_SERVER_ERROR', `OAuth 验证错误: ${e instanceof Error ? e.message : e}`);
+      return throwError('EXTERNAL_API_ERROR', {
+        operation: 'Google 登录',
+        message: e instanceof Error && 'code' in e ? `${e.code}: ${e.message}` : String(e),
+      });
     }
   }
 }

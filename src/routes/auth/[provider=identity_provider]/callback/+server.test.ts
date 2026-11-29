@@ -38,6 +38,7 @@ beforeEach(() => {
 
 const checks = { state: 'state', codeVerifier: 'verifier' };
 const googleChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
+const googleIssuer = 'https://accounts.google.com';
 
 // A callback request for `provider` with `query`, whose cookies hold `stored` as each provider's sign-in state, as
 // `startSignIn` leaves it. By default only `provider` has a stored state, holding its checks and `next`.
@@ -91,7 +92,7 @@ describe('GET', () => {
     expect(session?.session.userId).toBe(user.id);
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('github_oauth_state')).toBe(false);
-    expect(state.verifyCallback).toHaveBeenCalledWith({ code: 'code', checks });
+    expect(state.verifyCallback).toHaveBeenCalledWith({ response: { code: 'code' }, checks });
   });
 
   it('sends an unknown GitHub identity to the sign-up page without creating a user', async () => {
@@ -170,7 +171,11 @@ describe('GET', () => {
       identity: { provider: 'google', subject: 'google-sub-1' },
       hints: { name: 'Returning Google' },
     });
-    const { event, values } = callback('/console', undefined, 'google');
+    const { event, values } = callback(
+      '/console',
+      `code=code&state=state&iss=${encodeURIComponent(googleIssuer)}`,
+      'google',
+    );
 
     const response = await GET(event);
 
@@ -178,7 +183,10 @@ describe('GET', () => {
     const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
     expect(session?.session.userId).toBe(user.id);
     expect(values.has('google_oauth_state')).toBe(false);
-    expect(state.verifyGoogle).toHaveBeenCalledWith({ code: 'code', checks: googleChecks });
+    expect(state.verifyGoogle).toHaveBeenCalledWith({
+      response: { code: 'code', iss: googleIssuer },
+      checks: googleChecks,
+    });
     expect(state.verifyCallback).not.toHaveBeenCalled();
   });
 

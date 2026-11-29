@@ -35,8 +35,18 @@ function stubGitHub(responses: { token?: () => Response | Promise<Response>; use
   return requests;
 }
 
-const badRequest = { status: 400, body: { detail: { tag: 'BAD_REQUEST' } } };
-const internalError = { status: 500, body: { detail: { tag: 'INTERNAL_SERVER_ERROR' } } };
+// An EXTERNAL_API_ERROR for GitHub sign-in whose message names `cause`, such as an OAuth error or a status.
+function externalError(cause: string) {
+  return {
+    status: 502,
+    body: {
+      detail: {
+        tag: 'EXTERNAL_API_ERROR',
+        value: { operation: 'GitHub 登录', message: expect.stringContaining(cause) },
+      },
+    },
+  };
+}
 
 describe('GitHubSignIn.createAuthUrl', () => {
   it("returns GitHub's authorization URL bound to the state and the verifier's S256 challenge, without scopes", async () => {
@@ -67,7 +77,7 @@ describe('GitHubSignIn.createAuthUrl', () => {
 describe('GitHubSignIn.verifyCallback', () => {
   it('exchanges the code with the verifier, redirect URI, and client secret in the token request body', async () => {
     const requests = stubGitHub({});
-    await new GitHubSignIn(config).verifyCallback({ code: 'code', checks });
+    await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks });
     const token = requests.find((request) => request.url === tokenUrl)!;
     expect(token.method).toBe('POST');
     expect(Object.fromEntries(new URLSearchParams(await token.text()))).toMatchObject({
@@ -82,7 +92,7 @@ describe('GitHubSignIn.verifyCallback', () => {
 
   it('returns the GitHub user fetched with the access token as a verified identity with hints', async () => {
     const requests = stubGitHub({});
-    expect(await new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).toEqual({
+    expect(await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).toEqual({
       identity: { provider: 'github', subject: '123' },
       hints: { username: 'provider-name', name: 'Provider Name' },
     });
@@ -90,17 +100,26 @@ describe('GitHubSignIn.verifyCallback', () => {
     expect(userRequest.headers.get('authorization')).toBe('Bearer token');
   });
 
+  it('ignores the callback iss, which GitHub does not announce', async () => {
+    stubGitHub({});
+    const verified = await new GitHubSignIn(config).verifyCallback({
+      response: { code: 'code', iss: 'https://evil.example' },
+      checks,
+    });
+    expect(verified.identity).toEqual({ provider: 'github', subject: '123' });
+  });
+
   it('leaves the name hint out for a profile without a name', async () => {
     stubGitHub({ user: () => json({ id: 7, login: 'octo', name: null }) });
-    expect((await new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).hints).toEqual({
+    expect((await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).hints).toEqual({
       username: 'octo',
     });
   });
 
   it.each([
-    ['HTTP 200', () => json({ error: 'bad_verification_code', error_description: 'expired' })],
-    ['HTTP 400', () => json({ error: 'invalid_grant' }, 400)],
-    ['HTTP 500', () => json({ error: 'server_error' }, 500)],
+    ['HTTP 200', () => json({ error: 'bad_verification_code' }), 'OAUTH_INVALID_RESPONSE'],
+    ['HTTP 400', () => json({ error: 'invalid_grant' }, 400), 'OAUTH_RESPONSE_BODY_ERROR'],
+    ['HTTP 500', () => json({ error: 'server_error' }, 500), 'OAUTH_RESPONSE_IS_NOT_CONFORM'],
     [
       'HTTP 401 with a challenge',
       () =>
@@ -108,34 +127,40 @@ describe('GitHubSignIn.verifyCallback', () => {
           status: 401,
           headers: { 'content-type': 'application/json', 'www-authenticate': 'Basic realm="GitHub"' },
         }),
+      'OAUTH_WWW_AUTHENTICATE_CHALLENGE',
     ],
-    ['HTTP 200 as plain text', () => new Response(JSON.stringify({ error: 'bad_verification_code' }))],
-  ])('throws BAD_REQUEST for a token response of %s carrying an OAuth error', async (_name, token) => {
+  ])('throws EXTERNAL_API_ERROR with its code for an OAuth error response of %s', async (_name, token, code) => {
     stubGitHub({ token });
-    await expect(new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).rejects.toMatchObject(badRequest);
+    await expect(new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).rejects.toMatchObject(
+      externalError(code),
+    );
   });
 
-  it('throws INTERNAL_SERVER_ERROR when the token request fails on the network', async () => {
+  it('throws EXTERNAL_API_ERROR when the token request fails on the network', async () => {
     stubGitHub({ token: () => Promise.reject(new TypeError('fetch failed')) });
-    await expect(new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).rejects.toMatchObject(
-      internalError,
+    await expect(new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).rejects.toMatchObject(
+      externalError('fetch failed'),
     );
   });
 
   it.each([
-    ['a 200 body without an access token', () => json({ token_type: 'bearer' })],
-    ['a 500 without an OAuth error', () => new Response('unavailable', { status: 500 })],
-  ])('throws INTERNAL_SERVER_ERROR for %s from the token endpoint', async (_name, token) => {
+    ['a 200 body without an access token', () => json({ token_type: 'bearer' }), 'OAUTH_INVALID_RESPONSE'],
+    [
+      'a 500 without an OAuth error',
+      () => new Response('unavailable', { status: 500 }),
+      'OAUTH_RESPONSE_IS_NOT_CONFORM',
+    ],
+  ])('throws EXTERNAL_API_ERROR for %s from the token endpoint', async (_name, token, cause) => {
     stubGitHub({ token });
-    await expect(new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).rejects.toMatchObject(
-      internalError,
+    await expect(new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).rejects.toMatchObject(
+      externalError(cause),
     );
   });
 
-  it('throws INTERNAL_SERVER_ERROR for a non-2xx user response', async () => {
+  it('throws EXTERNAL_API_ERROR naming the status of a non-2xx user response', async () => {
     stubGitHub({ user: () => json(user, 401) });
-    await expect(new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).rejects.toMatchObject(
-      internalError,
+    await expect(new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).rejects.toMatchObject(
+      externalError('status 401'),
     );
   });
 
@@ -144,10 +169,10 @@ describe('GitHubSignIn.verifyCallback', () => {
     { id: '7', login: 'octo', name: null },
     { id: 7, name: null },
     { id: 7, login: 'octo' },
-  ])('throws INTERNAL_SERVER_ERROR for the user body %j', async (body) => {
+  ])('throws EXTERNAL_API_ERROR for the user body %j', async (body) => {
     stubGitHub({ user: () => json(body) });
-    await expect(new GitHubSignIn(config).verifyCallback({ code: 'code', checks })).rejects.toMatchObject(
-      internalError,
+    await expect(new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).rejects.toMatchObject(
+      externalError('invalid_type'),
     );
   });
 });

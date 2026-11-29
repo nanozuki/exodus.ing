@@ -23,6 +23,13 @@ export const authChecksSchema = z.object({
 export type AuthChecks = z.infer<typeof authChecksSchema>;
 
 /**
+ * What the provider's callback returns for `verifyCallback`: the authorization `code`, and `iss` when the callback
+ * carries one (RFC 9207). Copy both from the callback's query unchanged; the callback's `state` is compared with
+ * `AuthChecks.state` before this is built.
+ */
+export type AuthResponse = { code: string; iss?: string };
+
+/**
  * An identity the provider has verified, in the shape `signInWithIdentity` takes: `subject` is the provider's stable
  * user ID as text, and `hints` are profile values the provider suggests for sign-up, each absent when it has none.
  */
@@ -37,8 +44,11 @@ export interface SignInProvider {
   createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }>;
 
   /**
-   * Exchanges the callback's authorization `code` for the identity it grants, proving possession of the `checks` that
-   * `createAuthUrl` returned. Check that the callback's `state` equals `checks.state` before calling.
+   * Exchanges `response.code` for the identity it grants, proving possession of the `checks` that `createAuthUrl`
+   * returned. A provider that announces RFC 9207 issuer identification rejects a missing or different `response.iss`;
+   * any other provider ignores it. Check that the callback's `state` equals `checks.state` before calling. A failure
+   * reaching or verifying with the provider throws EXTERNAL_API_ERROR whose message is the failure's `code`, when it has
+   * one, and its message.
    */
-  verifyCallback(params: { code: string; checks: AuthChecks }): Promise<VerifiedIdentity>;
+  verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity>;
 }
