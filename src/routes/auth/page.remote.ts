@@ -1,24 +1,26 @@
 import { form, getRequestEvent } from '$app/server';
 import { adapters } from '#lib/server/registry.js';
-import { setGitHubAuthState, type GitHubAuthState } from '#lib/server/transport/auth.js';
+import { setSignInState, type SignInState } from '#lib/server/transport/auth.js';
 import { redirect } from '@sveltejs/kit';
 import z from 'zod';
+import { identityProviderSchema } from '#lib/models/user.js';
 
-const loginByGithubSchema = z.object({
+const startSignInSchema = z.object({
+  provider: identityProviderSchema,
   next: z.string().optional(),
 });
 
 /**
- * Starts GitHub sign-in: stores the checks from the GitHub provider's authorization URL, with `next` when it is
- * nonempty, as the GitHub sign-in state, and redirects 302 to that URL. It creates no local user; the callback signs in
- * a known identity or continues to sign-up.
+ * Starts sign-in with `provider`: stores the checks from that provider's authorization URL, with `next` when it is
+ * nonempty, as its sign-in state, and redirects 302 to that URL. It creates no local user; the provider's callback
+ * signs in a known identity or continues to sign-up.
  */
-export const loginByGithub = form(loginByGithubSchema, async ({ next }) => {
-  const { url, checks } = await adapters.github.createAuthUrl();
-  const state: GitHubAuthState = { checks };
+export const startSignIn = form(startSignInSchema, async ({ provider, next }) => {
+  const { url, checks } = await adapters.signIn[provider].createAuthUrl();
+  const state: SignInState = { checks };
   if (next && next.length > 0) {
     state.next = next;
   }
-  setGitHubAuthState(getRequestEvent().cookies, state);
-  redirect(302, url.toString(), { external: ['https://github.com'] });
+  setSignInState(getRequestEvent().cookies, provider, state);
+  redirect(302, url.toString(), { external: ['https://github.com', 'https://accounts.google.com'] });
 });

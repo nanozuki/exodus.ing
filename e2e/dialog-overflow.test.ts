@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 
 test('Username dialog fits its content while opening and typing', async ({ actor }) => {
   const page = await actor('carol');

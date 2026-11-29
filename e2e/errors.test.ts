@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 
 test('Framework and business errors retain readable error pages', async ({ page }) => {
   await test.step('Display a framework 404 without business details', async () => {

@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { articleContent, restricted } from './support/journeys';
+import { test, expect } from './lib/fixtures';
+import { articleContent, restricted } from './lib/journeys';
 
 test('Visitor receives authentication guidance for protected actions', async ({ page }) => {
   await page.goto('/a/A25');

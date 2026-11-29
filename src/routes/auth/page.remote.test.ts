@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   cookies: { set: vi.fn() },
-  createAuthUrl: vi.fn(),
+  github: { createAuthUrl: vi.fn() },
+  google: { createAuthUrl: vi.fn() },
 }));
 
 vi.mock('$app/server', () => ({
@@ -12,41 +13,46 @@ vi.mock('$app/server', () => ({
 
 vi.mock('#lib/server/registry.js', () => ({
   db: {},
-  adapters: { github: { createAuthUrl: mocks.createAuthUrl } },
+  adapters: { signIn: { github: mocks.github, google: mocks.google } },
 }));
 
-import { loginByGithub } from './page.remote';
+import { startSignIn } from './page.remote';
 
-const authUrl = 'https://github.com/login/oauth/authorize?state=state';
+const githubUrl = 'https://github.com/login/oauth/authorize?state=state';
+const googleUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=g-state';
 const checks = { state: 'state', codeVerifier: 'verifier' };
+const googleChecks = { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.createAuthUrl.mockResolvedValue({ url: new URL(authUrl), checks });
+  mocks.github.createAuthUrl.mockResolvedValue({ url: new URL(githubUrl), checks });
+  mocks.google.createAuthUrl.mockResolvedValue({ url: new URL(googleUrl), checks: googleChecks });
 });
 
 // The form mock exposes each server handler so the real cookie and redirect helpers run.
 type Handler = (input: object) => Promise<never>;
-const login = loginByGithub as unknown as Handler;
+const start = startSignIn as unknown as Handler;
 
-// The GitHub sign-in state the handler wrote, parsed.
-function storedState(): unknown {
-  return JSON.parse(mocks.cookies.set.mock.calls[0][1]);
-}
-
-describe('loginByGithub', () => {
-  it("redirects to the provider's authorization URL after storing its checks with next", async () => {
-    await expect(login({ next: '/console' })).rejects.toMatchObject({ status: 302, location: authUrl });
-    expect(storedState()).toEqual({ checks, next: '/console' });
-  });
+describe('startSignIn', () => {
+  it.each([
+    ['github', githubUrl, 'github_oauth_state', checks],
+    ['google', googleUrl, 'google_oauth_state', googleChecks],
+  ] as const)(
+    "redirects to %s's authorization URL after storing its checks with next",
+    async (provider, url, cookie, stored) => {
+      await expect(start({ provider, next: '/console' })).rejects.toMatchObject({ status: 302, location: url });
+      expect(mocks.cookies.set).toHaveBeenCalledWith(cookie, expect.any(String), expect.anything());
+      expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks: stored, next: '/console' });
+    },
+  );
 
   it('leaves an empty next out of the stored state', async () => {
-    await expect(login({ next: '' })).rejects.toMatchObject({ status: 302 });
-    expect(storedState()).toEqual({ checks });
+    await expect(start({ provider: 'github', next: '' })).rejects.toMatchObject({ status: 302 });
+    expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks });
   });
 
   it('rejects an authorization URL outside the redirect allowlist', async () => {
-    mocks.createAuthUrl.mockResolvedValue({ url: new URL('https://unexpected.example/authorize'), checks });
-    await expect(login({ next: '/console' })).rejects.toThrow('redirect_external_not_in_allowlist');
+    mocks.google.createAuthUrl.mockResolvedValue({ url: new URL('https://unexpected.example/authorize'), checks });
+    await expect(start({ provider: 'google', next: '/console' })).rejects.toThrow('redirect_external_not_in_allowlist');
   });
 });

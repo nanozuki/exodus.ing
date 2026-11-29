@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { comment, postComment } from './support/journeys';
+import { test, expect } from './lib/fixtures';
+import { comment, postComment } from './lib/journeys';
 
 test('Two users exchange comments and replies', async ({ actor }) => {
   const alice = await actor('carol');

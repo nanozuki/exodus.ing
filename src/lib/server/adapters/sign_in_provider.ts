@@ -4,13 +4,21 @@
 import { z } from 'zod';
 import type { IdentityProvider } from '#lib/models/user.js';
 
-/** Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie; both values are nonempty. */
-export const authChecksSchema = z.object({ state: z.string().min(1), codeVerifier: z.string().min(1) });
+/**
+ * Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie; every present value is
+ * nonempty.
+ */
+export const authChecksSchema = z.object({
+  state: z.string().min(1),
+  codeVerifier: z.string().min(1),
+  nonce: z.string().min(1).optional(),
+});
 
 /**
  * The per-sign-in secrets a provider generates with its authorization URL. Keep them where only this browser can
  * return them, such as an HTTP-only cookie, and pass them back unchanged with the callback. `state` binds the callback
- * to this browser; `codeVerifier` is the PKCE verifier (RFC 7636) whose challenge the URL carries.
+ * to this browser; `codeVerifier` is the PKCE verifier (RFC 7636) whose challenge the URL carries;
+ * `nonce`, present only for OpenID Connect providers, is the value the provider must echo in its ID token.
  */
 export type AuthChecks = z.infer<typeof authChecksSchema>;
 

@@ -60,7 +60,7 @@ export default defineConfig({
         extends: './vite.config.ts',
 
         test: {
-          name: 'client',
+          name: 'browser',
 
           browser: {
             enabled: true,
@@ -77,12 +77,27 @@ export default defineConfig({
         extends: './vite.config.ts',
 
         test: {
-          name: 'server',
+          name: 'app',
           testTimeout: 30_000,
           hookTimeout: 120_000,
           environment: 'node',
           include: ['src/**/*.{test,spec}.{js,ts}'],
-          exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+          exclude: ['src/**/*.svelte.{test,spec}.{js,ts}', 'src/scripts/**'],
+        },
+      },
+
+      {
+        extends: './vite.config.ts',
+
+        // The checkout tooling's tests drive real processes: PostgreSQL clusters, pnpm commands, and Playwright. They
+        // share the checkout's PostgreSQL and E2E lock, so files run one at a time, with room for a cold Nix start.
+        test: {
+          name: 'tooling',
+          testTimeout: 300_000,
+          hookTimeout: 120_000,
+          environment: 'node',
+          fileParallelism: false,
+          include: ['src/scripts/**/*.{test,spec}.{js,ts}', 'e2e/lib/**/*.{test,spec}.{js,ts}'],
         },
       },
     ],

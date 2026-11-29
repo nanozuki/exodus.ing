@@ -100,6 +100,8 @@ export const test = base.extend<Fixtures>({
         PGDATABASE: `exodus-${databaseSuffix(info.title)}`,
         GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID ?? 'e2e-client',
         GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET ?? 'e2e-secret',
+        GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? 'e2e-google-client',
+        GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? 'e2e-google-secret',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

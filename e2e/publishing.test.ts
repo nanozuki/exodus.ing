@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { articleContent, publishMarkdown } from './support/journeys';
+import { test, expect } from './lib/fixtures';
+import { articleContent, publishMarkdown } from './lib/journeys';
 import { setTimeout as delay } from 'node:timers/promises';
 
 test('Author publishes and edits a Markdown article', async ({ actor }) => {

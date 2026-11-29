@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 
 test('User updates profile and account identity', async ({ actor }) => {
   const page = await actor('carol');

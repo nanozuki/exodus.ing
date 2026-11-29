@@ -4,6 +4,8 @@ import { getConfig } from './config';
 const env = {
   GITHUB_CLIENT_ID: 'client',
   GITHUB_CLIENT_SECRET: '',
+  GOOGLE_CLIENT_ID: 'google-client',
+  GOOGLE_CLIENT_SECRET: 'google-secret',
   APP_URL: 'https://exodus.test',
   PGHOST: 'localhost',
   PGPORT: '5432',
@@ -17,6 +19,8 @@ describe('getConfig', () => {
     expect(getConfig(env)).toEqual({
       githubClientId: 'client',
       githubClientSecret: '',
+      googleClientId: 'google-client',
+      googleClientSecret: 'google-secret',
       appUrl: 'https://exodus.test',
       database: {
         host: 'localhost',
@@ -29,13 +33,16 @@ describe('getConfig', () => {
     });
   });
 
-  it('throws MISSING_CONFIG naming a missing variable', () => {
-    expect(() => getConfig({ ...env, PGHOST: undefined })).toThrow(
-      expect.objectContaining({
-        body: expect.objectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'PGHOST' } } }),
-      }),
-    );
-  });
+  it.each(['PGHOST', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'])(
+    'throws MISSING_CONFIG naming a missing %s',
+    (item) => {
+      expect(() => getConfig({ ...env, [item]: undefined })).toThrow(
+        expect.objectContaining({
+          body: expect.objectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item } } }),
+        }),
+      );
+    },
+  );
 
   it.each(['', 'abc', '5432.5', '0', '65536', '0x1538', '5e3', ' 5432 '])(
     'throws MISSING_CONFIG on PGPORT for port %j',

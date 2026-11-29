@@ -126,7 +126,7 @@ For a local check without changing files:
 
 ```sh
 nix develop --command node src/scripts/sync-node-version.ts --check
-nix develop --command pnpm test:script
+nix develop --command pnpm test:tooling
 docker build --tag exodus-ci .
 ```
 
