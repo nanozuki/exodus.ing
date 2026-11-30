@@ -1,6 +1,7 @@
 # src/routes/auth
 
-The sign-in page: one GitHub button that carries the requested `next`
-destination through the OAuth round trip. A new identity continues to `sign-up/`
-after the callback. Outside production builds the page also links to the
-simulated login in `testing/`.
+The sign-in page: one button per sign-in provider, GitHub and Google, each
+carrying the requested `next` destination through that provider's round trip.
+The shared `[provider=identity_provider]/callback/` route finishes it, and a new
+identity continues to `sign-up/`. Outside production builds the page also links
+to the simulated login in `testing/`.

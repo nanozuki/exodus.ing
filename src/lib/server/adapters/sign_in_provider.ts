@@ -4,15 +4,30 @@
 import { z } from 'zod';
 import type { IdentityProvider } from '#lib/models/user.js';
 
-/** Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie; both values are nonempty. */
-export const authChecksSchema = z.object({ state: z.string().min(1), codeVerifier: z.string().min(1) });
+/**
+ * Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie; every present value is
+ * nonempty.
+ */
+export const authChecksSchema = z.object({
+  state: z.string().min(1),
+  codeVerifier: z.string().min(1),
+  nonce: z.string().min(1).optional(),
+});
 
 /**
  * The per-sign-in secrets a provider generates with its authorization URL. Keep them where only this browser can
  * return them, such as an HTTP-only cookie, and pass them back unchanged with the callback. `state` binds the callback
- * to this browser; `codeVerifier` is the PKCE verifier (RFC 7636) whose challenge the URL carries.
+ * to this browser; `codeVerifier` is the PKCE verifier (RFC 7636) whose challenge the URL carries;
+ * `nonce`, present only for OpenID Connect providers, is the value the provider must echo in its ID token.
  */
 export type AuthChecks = z.infer<typeof authChecksSchema>;
+
+/**
+ * What the provider's callback returns for `verifyCallback`: the authorization `code`, and `iss` when the callback
+ * carries one (RFC 9207). Copy both from the callback's query unchanged; the callback's `state` is compared with
+ * `AuthChecks.state` before this is built.
+ */
+export type AuthResponse = { code: string; iss?: string };
 
 /**
  * An identity the provider has verified, in the shape `signInWithIdentity` takes: `subject` is the provider's stable
@@ -29,8 +44,11 @@ export interface SignInProvider {
   createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }>;
 
   /**
-   * Exchanges the callback's authorization `code` for the identity it grants, proving possession of the `checks` that
-   * `createAuthUrl` returned. Check that the callback's `state` equals `checks.state` before calling.
+   * Exchanges `response.code` for the identity it grants, proving possession of the `checks` that `createAuthUrl`
+   * returned. A provider that announces RFC 9207 issuer identification rejects a missing or different `response.iss`;
+   * any other provider ignores it. Check that the callback's `state` equals `checks.state` before calling. A failure
+   * reaching or verifying with the provider throws EXTERNAL_API_ERROR whose message is the failure's `code`, when it has
+   * one, and its message.
    */
-  verifyCallback(params: { code: string; checks: AuthChecks }): Promise<VerifiedIdentity>;
+  verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity>;
 }

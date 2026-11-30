@@ -4,6 +4,8 @@ import { throwError } from '#lib/errors.js';
 export type Config = {
   githubClientId: string;
   githubClientSecret: string;
+  googleClientId: string;
+  googleClientSecret: string;
   appUrl: string;
   database: {
     host: string;
@@ -19,6 +21,8 @@ export type Config = {
 const envSchema = z.object({
   GITHUB_CLIENT_ID: z.string(),
   GITHUB_CLIENT_SECRET: z.string(),
+  GOOGLE_CLIENT_ID: z.string(),
+  GOOGLE_CLIENT_SECRET: z.string(),
   APP_URL: z.string(),
   PGHOST: z.string(),
   PGPORT: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535)),
@@ -29,11 +33,11 @@ const envSchema = z.object({
 });
 
 /**
- * Reads configuration from `env` when called, parsing it with zod. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, APP_URL,
- * PGHOST, PGPORT, PGUSER, PGPASSWORD, and PGDATABASE are required, and an empty string is accepted; PGPORT must be
- * decimal digits for an integer from 1 to 65535. A missing or invalid variable throws MISSING_CONFIG naming the first
- * one. PGCHANNELBINDING `prefer` or `require` enables `enableChannelBinding`; any other value, or none, disables it, so
- * `require` is not enforced.
+ * Reads configuration from `env` when called, parsing it with zod. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
+ * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL, PGHOST, PGPORT, PGUSER, PGPASSWORD, and PGDATABASE are required, and
+ * an empty string is accepted; PGPORT must be decimal digits for an integer from 1 to 65535. A missing or invalid
+ * variable throws MISSING_CONFIG naming the first one. PGCHANNELBINDING `prefer` or `require` enables
+ * `enableChannelBinding`; any other value, or none, disables it, so `require` is not enforced.
  */
 export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = envSchema.safeParse(env);
@@ -44,6 +48,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     githubClientId: vars.GITHUB_CLIENT_ID,
     githubClientSecret: vars.GITHUB_CLIENT_SECRET,
+    googleClientId: vars.GOOGLE_CLIENT_ID,
+    googleClientSecret: vars.GOOGLE_CLIENT_SECRET,
     appUrl: vars.APP_URL,
     database: {
       host: vars.PGHOST,

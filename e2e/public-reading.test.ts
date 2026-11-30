@@ -1,6 +1,6 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 import { testDataset, articleSamples, getAuthor } from '#lib/testing/data.js';
-import { articleContent } from './support/journeys';
+import { articleContent } from './lib/journeys';
 
 test.describe('public navigation', () => {
   test.use({

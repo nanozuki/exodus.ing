@@ -6,13 +6,15 @@ import { validateSession } from '#lib/server/use-cases/session.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, verifyCallback: vi.fn() }));
+const state = vi.hoisted(() => ({ db: undefined as unknown, verifyCallback: vi.fn(), verifyGoogle: vi.fn() }));
 
 vi.mock('#lib/server/registry.js', () => ({
   get db() {
     return state.db;
   },
-  adapters: { github: { verifyCallback: state.verifyCallback } },
+  adapters: {
+    signIn: { github: { verifyCallback: state.verifyCallback }, google: { verifyCallback: state.verifyGoogle } },
+  },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
 
@@ -31,21 +33,33 @@ afterAll(async () => {
 
 beforeEach(() => {
   state.verifyCallback.mockReset();
+  state.verifyGoogle.mockReset();
 });
 
 const checks = { state: 'state', codeVerifier: 'verifier' };
+const googleChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
+const googleIssuer = 'https://accounts.google.com';
 
-// A callback request with `query` whose stored GitHub sign-in state holds `checks` and `next`, as `loginByGithub`
-// leaves it.
-function callback(next?: string, query = 'code=code&state=state') {
-  const values = new Map<string, string>([['github_oauth_state', JSON.stringify({ checks, next })]]);
+// A callback request for `provider` with `query`, whose cookies hold `stored` as each provider's sign-in state, as
+// `startSignIn` leaves it. By default only `provider` has a stored state, holding its checks and `next`.
+function callback(
+  next?: string,
+  query = 'code=code&state=state',
+  provider: 'github' | 'google' = 'github',
+  stored: Partial<Record<'github' | 'google', object>> = {
+    [provider]: { checks: provider === 'google' ? googleChecks : checks, next },
+  },
+) {
+  const values = new Map<string, string>(
+    Object.entries(stored).map(([name, value]) => [`${name}_oauth_state`, JSON.stringify(value)]),
+  );
   const cookies = {
     get: (name: string) => values.get(name),
     set: (name: string, value: string) => void values.set(name, value),
     delete: (name: string) => void values.delete(name),
   } as unknown as Cookies;
-  const url = new URL(`https://exodus.test/auth/github/callback?${query}`);
-  return { event: { cookies, url } as RequestEvent, values };
+  const url = new URL(`https://exodus.test/auth/${provider}/callback?${query}`);
+  return { event: { cookies, url, params: { provider } } as RequestEvent<{ provider: typeof provider }>, values };
 }
 
 const now = () => new Date();
@@ -78,7 +92,7 @@ describe('GET', () => {
     expect(session?.session.userId).toBe(user.id);
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('github_oauth_state')).toBe(false);
-    expect(state.verifyCallback).toHaveBeenCalledWith({ code: 'code', checks });
+    expect(state.verifyCallback).toHaveBeenCalledWith({ response: { code: 'code' }, checks });
   });
 
   it('sends an unknown GitHub identity to the sign-up page without creating a user', async () => {
@@ -144,5 +158,72 @@ describe('GET', () => {
 
     await expect(GET(event)).rejects.toMatchObject({ status: 400 });
     expect(state.verifyCallback).not.toHaveBeenCalled();
+  });
+
+  it('signs a known Google identity in with its own stored checks', async () => {
+    const user = await createUser(database.db, {
+      username: 'returning-google',
+      name: 'Returning Google',
+      aboutMe: '',
+      identity: { provider: 'google', subject: 'google-sub-1' },
+    });
+    state.verifyGoogle.mockResolvedValue({
+      identity: { provider: 'google', subject: 'google-sub-1' },
+      hints: { name: 'Returning Google' },
+    });
+    const { event, values } = callback(
+      '/console',
+      `code=code&state=state&iss=${encodeURIComponent(googleIssuer)}`,
+      'google',
+    );
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console');
+    const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
+    expect(session?.session.userId).toBe(user.id);
+    expect(values.has('google_oauth_state')).toBe(false);
+    expect(state.verifyGoogle).toHaveBeenCalledWith({
+      response: { code: 'code', iss: googleIssuer },
+      checks: googleChecks,
+    });
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+  });
+
+  it('sends an unknown Google identity to the sign-up page with only its name hint', async () => {
+    state.verifyGoogle.mockResolvedValue({
+      identity: { provider: 'google', subject: 'google-sub-2' },
+      hints: { name: 'Google Newcomer' },
+    });
+    const { event, values } = callback('/console', undefined, 'google');
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth/sign-up');
+    expect(values.has('auth_session')).toBe(false);
+    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'google-sub-2' })).toBeNull();
+    expect(await storedPayload(values)).toEqual({
+      identity: { provider: 'google', subject: 'google-sub-2' },
+      hints: { name: 'Google Newcomer' },
+      next: '/console',
+    });
+  });
+
+  it('sets no session cookie when the provider rejects the callback as BAD_REQUEST', async () => {
+    const rejection = { status: 400, body: { detail: { tag: 'BAD_REQUEST' } } };
+    state.verifyGoogle.mockRejectedValue(rejection);
+    const { event, values } = callback('/console', undefined, 'google');
+
+    await expect(GET(event)).rejects.toBe(rejection);
+    expect(values.has('auth_session')).toBe(false);
+    expect(values.has('pre_auth_session')).toBe(false);
+  });
+
+  it("rejects a Google callback as BAD_REQUEST when only GitHub's state is stored, keeping it", async () => {
+    const { event, values } = callback('/console', undefined, 'google', { github: { checks } });
+
+    await expect(GET(event)).rejects.toMatchObject({ status: 400 });
+    expect(state.verifyGoogle).not.toHaveBeenCalled();
+    expect(values.has('github_oauth_state')).toBe(true);
   });
 });

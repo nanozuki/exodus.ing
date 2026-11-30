@@ -29,6 +29,8 @@ Put the following environment variables in `.envrc` file:
 ```
 export GITHUB_CLIENT_ID=<your-github-client-id>
 export GITHUB_CLIENT_SECRET=<your-github-client-secret>
+export GOOGLE_CLIENT_ID=<your-google-client-id>
+export GOOGLE_CLIENT_SECRET=<your-google-client-secret>
 ```
 
 And execute `direnv allow` to load the environment variables.
@@ -45,7 +47,7 @@ pnpm pg:status            # Show local process status as JSON
 pnpm pg:stop              # Stop PostgreSQL, preserving data
 pnpm pg:reset dev         # Delete only exodus-dev
 pnpm pg:reset template    # Delete the template and every exodus-* database
-pnpm test:script          # Run database tooling regression tests
+pnpm test:tooling         # Run the checkout tooling's tests (PostgreSQL scripts, E2E lock)
 ```
 
 The service runs in the background at `127.0.0.1:62545`, uses username `exodus`

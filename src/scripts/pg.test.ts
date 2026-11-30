@@ -1,17 +1,17 @@
-import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { access, cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { expect, it } from 'vitest';
 
 const exec = promisify(execFile);
 const projectRoot = new URL('../../', import.meta.url);
 
-for (const command of ['dev', 'pg:status', 'pg:stop', 'pg:reset']) {
-  test(`${command} loads database tooling without generated SvelteKit configuration`, async () => {
+it.each(['dev', 'pg:status', 'pg:stop', 'pg:reset'])(
+  '%s loads database tooling without generated SvelteKit configuration',
+  async (command) => {
     const root = await mkdtemp(join(tmpdir(), 'exodus-bootstrap-'));
     try {
       await cp(new URL('src/', projectRoot), join(root, 'src'), { recursive: true });
@@ -28,20 +28,16 @@ for (const command of ['dev', 'pg:status', 'pg:stop', 'pg:reset']) {
 
       const args = ['run', command];
       if (command === 'pg:reset') args.push('bootstrap');
-      await assert.rejects(
+      await expect(
         exec('pnpm', args, {
           cwd: root,
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
           timeout: 30_000,
         }),
-        (error: unknown) => {
-          assert.match((error as { stderr: string }).stderr, new RegExp(marker));
-          return true;
-        },
-      );
-      await assert.rejects(access(join(root, '.svelte-kit')), { code: 'ENOENT' });
+      ).rejects.toMatchObject({ stderr: expect.stringContaining(marker) });
+      await expect(access(join(root, '.svelte-kit'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
-}
+  },
+);

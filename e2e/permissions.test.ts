@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { articleContent, restricted } from './support/journeys';
+import { test, expect } from './lib/fixtures';
+import { articleContent, restricted } from './lib/journeys';
 
 test('Visitor receives authentication guidance for protected actions', async ({ page }) => {
   await page.goto('/a/A25');
@@ -10,11 +10,12 @@ test('Visitor receives authentication guidance for protected actions', async ({ 
   await expect(page).toHaveURL(
     (url) => url.pathname === '/auth' && url.searchParams.get('next') === '/a/A25#comment-section',
   );
-  for (const path of ['/console/account', '/a/new/edit']) {
-    await page.goto(path);
-    await restricted(page);
-  }
+  await page.goto('/console/account');
+  await expect(page).toHaveURL('/auth?next=%2Fconsole%2Faccount');
+  await page.goto('/a/new/edit');
+  await restricted(page);
   await page.goto('/auth');
+  await expect(page.getByRole('button', { name: '使用 Google 账号继续', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '使用 GitHub 账号继续', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /注册/ })).toHaveCount(0);
 });
@@ -60,7 +61,7 @@ test('User signs out and loses authenticated access', async ({ actor }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();
   await page.goto('/console/account');
-  await restricted(page);
+  await expect(page).toHaveURL('/auth?next=%2Fconsole%2Faccount');
   await page.goto('/a/A25');
   await expect(page.getByText('登录后方可评论', { exact: true })).toBeVisible();
   await expect(page.locator('#comment-section').getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();

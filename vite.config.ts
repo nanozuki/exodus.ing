@@ -34,10 +34,11 @@ const serveContractViews = (): Plugin => ({
  * Builds with Tailwind, SvelteKit (Vite preprocessing, the Node adapter, experimental remote functions, and async
  * components), and auto-installed Svelte icons, emitting sourcemaps. The dev server also serves each contract view
  * `.contracts/<name>.html` at `/contracts/<name>`, and `contracts.html` at `/contracts`. Every test must make an
- * assertion. The `client` project runs `*.svelte.{test,spec}` files in headless Chromium, excluding
- * `src/lib/server`; the `server` project runs the other `src` test and spec files, including repository integration
- * and use-case unit tests, in Node, with timeouts that cover local database provisioning. `vitest-setup-client.ts` is
- * not registered as a setup file.
+ * assertion. The `browser` project runs `*.svelte.{test,spec}` files in headless Chromium, excluding
+ * `src/lib/server`; the `app` project runs the other `src` test and spec files, excluding `src/scripts`, in Node,
+ * including repository integration and use-case unit tests, with timeouts that cover local database provisioning.
+ * The `tooling` project runs tests in `src/scripts` and `e2e/lib` serially in Node, with timeouts that cover real
+ * processes and cold Nix starts. `vitest-setup-client.ts` is not registered as a setup file.
  */
 export default defineConfig({
   plugins: [
@@ -60,7 +61,7 @@ export default defineConfig({
         extends: './vite.config.ts',
 
         test: {
-          name: 'client',
+          name: 'browser',
 
           browser: {
             enabled: true,
@@ -77,12 +78,27 @@ export default defineConfig({
         extends: './vite.config.ts',
 
         test: {
-          name: 'server',
+          name: 'app',
           testTimeout: 30_000,
           hookTimeout: 120_000,
           environment: 'node',
           include: ['src/**/*.{test,spec}.{js,ts}'],
-          exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+          exclude: ['src/**/*.svelte.{test,spec}.{js,ts}', 'src/scripts/**'],
+        },
+      },
+
+      {
+        extends: './vite.config.ts',
+
+        // The checkout tooling's tests drive real processes: PostgreSQL clusters, pnpm commands, and Playwright. They
+        // share the checkout's PostgreSQL and E2E lock, so files run one at a time, with room for a cold Nix start.
+        test: {
+          name: 'tooling',
+          testTimeout: 300_000,
+          hookTimeout: 120_000,
+          environment: 'node',
+          fileParallelism: false,
+          include: ['src/scripts/**/*.{test,spec}.{js,ts}', 'e2e/lib/**/*.{test,spec}.{js,ts}'],
         },
       },
     ],

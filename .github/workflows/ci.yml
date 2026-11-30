@@ -11,10 +11,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  GITHUB_CLIENT_ID: ci-client-id
-  GITHUB_CLIENT_SECRET: ci-client-secret
-
 # These jobs use separate runners and run in parallel. Keep their names stable:
 # main requires each status check before merging; see docs/dependency-updates.md.
 jobs:
@@ -81,8 +77,8 @@ jobs:
       - name: Run unit and repository tests
         run: nix develop --command pnpm test:unit --run
 
-      - name: Run script integration tests
-        run: nix develop --command pnpm test:script
+      - name: Run tooling tests
+        run: nix develop --command pnpm test:tooling
 
       - name: Stop PostgreSQL
         if: always()

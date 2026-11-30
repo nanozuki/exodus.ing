@@ -1,9 +1,10 @@
 // auth.ts holds the authentication request handling that several entry points share: the auth session, pre-auth
-// session, and GitHub sign-in state cookies, post-sign-in redirect targets, and `App.Locals`.
+// session, and sign-in state cookies, post-sign-in redirect targets, and `App.Locals`.
 
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Permission } from '#lib/models/role.js';
+import type { IdentityProvider } from '#lib/models/user.js';
 import { userHasPermission, type LoggedInUser } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import { authChecksSchema } from '#lib/server/adapters/sign_in_provider.js';
@@ -13,15 +14,17 @@ import { validateSession } from '#lib/server/use-cases/session.js';
 import { findUserById } from '#lib/server/repositories/user.js';
 import { getRolesOfUser } from '#lib/server/repositories/role.js';
 
-const GITHUB_AUTH_STATE_COOKIE_NAME = 'github_oauth_state';
-
-const gitHubAuthStateSchema = z.object({ checks: authChecksSchema, next: z.string().optional() });
+const signInStateSchema = z.object({ checks: authChecksSchema, next: z.string().optional() });
 
 /**
- * What GitHub sign-in keeps between the redirect and the callback: the provider's `checks` and the requested `next`,
- * unsanitized.
+ * What sign-in keeps between the redirect to a provider and its callback: the provider's `checks` and the requested
+ * `next`, unsanitized.
  */
-export type GitHubAuthState = z.infer<typeof gitHubAuthStateSchema>;
+export type SignInState = z.infer<typeof signInStateSchema>;
+
+function signInStateCookieName(provider: IdentityProvider): string {
+  return `${provider}_oauth_state`;
+}
 
 /** Which session a session cookie carries; the cookie is named `<kind>_session`. */
 export type SessionCookieKind = 'auth' | 'pre_auth';
@@ -69,11 +72,13 @@ export function sanitizeNext(next: string | undefined, appUrl: string): string {
 }
 
 /**
- * Stores `state` as JSON in the `github_oauth_state` cookie: path `/`, HTTP-only, SameSite lax, secure in production,
- * ten-minute max age. Call before redirecting to GitHub, so the callback can read it back with `takeGitHubAuthState`.
+ * Stores `state` as JSON in the `<provider>_oauth_state` cookie, such as `github_oauth_state`: path `/`, HTTP-only,
+ * SameSite lax, secure in production, ten-minute max age. Call before redirecting to `provider`, so its callback can
+ * read the state back with `takeSignInState`. Each provider has its own cookie, so starting sign-in with one provider
+ * leaves another's pending state in place.
  */
-export function setGitHubAuthState(cookies: Cookies, state: GitHubAuthState): void {
-  cookies.set(GITHUB_AUTH_STATE_COOKIE_NAME, JSON.stringify(state), {
+export function setSignInState(cookies: Cookies, provider: IdentityProvider, state: SignInState): void {
+  cookies.set(signInStateCookieName(provider), JSON.stringify(state), {
     path: '/',
     secure: import.meta.env.PROD,
     httpOnly: true,
@@ -83,13 +88,14 @@ export function setGitHubAuthState(cookies: Cookies, state: GitHubAuthState): vo
 }
 
 /**
- * Returns the state `setGitHubAuthState` stored and deletes its cookie, on every outcome including failure, so each
- * state serves one callback. A missing cookie, malformed JSON, or contents that fail the schema, such as a cookie
- * written before PKCE, throws BAD_REQUEST.
+ * Returns the state `setSignInState` stored for `provider` and deletes its cookie, on every outcome including failure,
+ * so each state serves one callback. A missing cookie, malformed JSON, or contents that fail the schema, such as a
+ * cookie written before PKCE, throws BAD_REQUEST.
  */
-export function takeGitHubAuthState(cookies: Cookies): GitHubAuthState {
-  const value = cookies.get(GITHUB_AUTH_STATE_COOKIE_NAME);
-  cookies.delete(GITHUB_AUTH_STATE_COOKIE_NAME, { path: '/' });
+export function takeSignInState(cookies: Cookies, provider: IdentityProvider): SignInState {
+  const name = signInStateCookieName(provider);
+  const value = cookies.get(name);
+  cookies.delete(name, { path: '/' });
   if (!value) {
     return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie not found');
   }
@@ -99,7 +105,7 @@ export function takeGitHubAuthState(cookies: Cookies): GitHubAuthState {
   } catch {
     return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
   }
-  const result = gitHubAuthStateSchema.safeParse(json);
+  const result = signInStateSchema.safeParse(json);
   if (!result.success) {
     return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
   }

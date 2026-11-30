@@ -29,9 +29,9 @@ of its own.
 
 - **Scope.** The directories in `../config.json`: declarations come from
   `sourceDirs` only, and `testDirs` contribute scenario tests and directory
-  descriptions. The deepest listed directory decides a path's role, so
-  `e2e/support` is source inside the `e2e` test directory. A working tree is
-  listed through git, so ignored and generated files stay out.
+  descriptions. The deepest listed directory decides a path's role, so `e2e/lib`
+  is source inside the `e2e` test directory. A working tree is listed through
+  git, so ignored and generated files stay out.
 - **Signatures exclude implementation.** A function's signature drops its body.
   In an exported object literal a function body becomes `{ … }`, or `…` for an
   expression-bodied arrow. The removed parts only decide the `impl` category.

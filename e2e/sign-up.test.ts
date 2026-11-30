@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 
 const identityOwner = 'SELECT u.username FROM user_identity i JOIN "user" u ON u.id = i.user_id WHERE i.subject = $1';
 

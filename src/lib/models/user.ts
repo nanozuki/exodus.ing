@@ -7,13 +7,13 @@ export interface User extends UserSummary {
 }
 
 /** Parses a sign-in provider, the value stored with each of a user's identities. */
-export const identityProviderSchema = z.enum(['github']);
+export const identityProviderSchema = z.enum(['github', 'google']);
 
 export type IdentityProvider = z.infer<typeof identityProviderSchema>;
 
 /**
  * A sign-in method that belongs to one user. `subject` is the provider's user ID as text, unique within its provider;
- * for GitHub it is the numeric account ID in decimal.
+ * for GitHub it is the numeric account ID in decimal, and for Google the ID token's `sub`.
  */
 export interface UserIdentity {
   provider: IdentityProvider;

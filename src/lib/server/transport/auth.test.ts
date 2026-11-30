@@ -16,9 +16,9 @@ import {
   deleteSessionCookie,
   readSessionCookie,
   sanitizeNext,
-  setGitHubAuthState,
+  setSignInState,
   setSessionCookie,
-  takeGitHubAuthState,
+  takeSignInState,
 } from './auth';
 
 const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
@@ -127,38 +127,65 @@ const badRequest = expect.objectContaining({
 });
 
 const authState = { checks: { state: 'state', codeVerifier: 'verifier' }, next: '/console' };
+const googleState = { checks: { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' }, next: '/console' };
 
-describe('setGitHubAuthState', () => {
-  it('writes an HTTP-only, lax cookie at / that expires after ten minutes', () => {
-    const cookieJar = jar();
-    setGitHubAuthState(cookieJar, authState);
-    expect(cookieJar.set).toHaveBeenCalledWith(
-      'github_oauth_state',
-      expect.any(String),
-      expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', maxAge: 600 }),
-    );
-  });
+describe('setSignInState', () => {
+  it.each([
+    ['github', 'github_oauth_state'],
+    ['google', 'google_oauth_state'],
+  ] as const)(
+    'writes the %s state to an HTTP-only, lax cookie %s at / that expires after ten minutes',
+    (provider, name) => {
+      const cookieJar = jar();
+      setSignInState(cookieJar, provider, authState);
+      expect(cookieJar.set).toHaveBeenCalledWith(
+        name,
+        expect.any(String),
+        expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', maxAge: 600 }),
+      );
+    },
+  );
 });
 
-// Covers: setGitHubAuthState, takeGitHubAuthState
-it.each([authState, { checks: authState.checks }])('takes back the stored state %j once', (state) => {
+// Covers: setSignInState, takeSignInState
+it.each([
+  ['github', authState],
+  ['github', { checks: authState.checks }],
+  ['google', googleState],
+] as const)('takes back the stored %s state %j once', (provider, state) => {
   const cookieJar = jar();
-  setGitHubAuthState(cookieJar, state);
-  expect(takeGitHubAuthState(cookieJar)).toEqual(state);
-  expect(cookieJar.delete).toHaveBeenCalledWith('github_oauth_state', { path: '/' });
-  expect(() => takeGitHubAuthState(cookieJar)).toThrow(badRequest);
+  setSignInState(cookieJar, provider, state);
+  expect(takeSignInState(cookieJar, provider)).toEqual(state);
+  expect(cookieJar.delete).toHaveBeenCalledWith(`${provider}_oauth_state`, { path: '/' });
+  expect(() => takeSignInState(cookieJar, provider)).toThrow(badRequest);
 });
 
-describe('takeGitHubAuthState', () => {
+// Covers: setSignInState, takeSignInState
+it("keeps one provider's state when another provider's state is taken", () => {
+  const cookieJar = jar();
+  setSignInState(cookieJar, 'github', authState);
+  setSignInState(cookieJar, 'google', googleState);
+  expect(takeSignInState(cookieJar, 'google')).toEqual(googleState);
+  expect(takeSignInState(cookieJar, 'github')).toEqual(authState);
+});
+
+describe('takeSignInState', () => {
+  it('throws BAD_REQUEST when only another provider has a stored state', () => {
+    const cookieJar = jar();
+    setSignInState(cookieJar, 'github', authState);
+    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
+  });
+
   it.each([
     ['malformed JSON', '{'],
     ['a cookie written before PKCE', JSON.stringify({ state: 'state', next: '/console' })],
     ['checks without a code verifier', JSON.stringify({ checks: { state: 'state' } })],
     ['checks with an empty code verifier', JSON.stringify({ checks: { state: 'state', codeVerifier: '' } })],
+    ['checks with an empty nonce', JSON.stringify({ checks: { state: 'state', codeVerifier: 'v', nonce: '' } })],
   ])('throws BAD_REQUEST for %s and deletes the cookie', (_name, value) => {
     const cookieJar = jar();
-    cookieJar.set('github_oauth_state', value, { path: '/' });
-    expect(() => takeGitHubAuthState(cookieJar)).toThrow(badRequest);
-    expect(cookieJar.get('github_oauth_state')).toBeUndefined();
+    cookieJar.set('google_oauth_state', value, { path: '/' });
+    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
+    expect(cookieJar.get('google_oauth_state')).toBeUndefined();
   });
 });

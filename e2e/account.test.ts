@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixtures';
+import { test, expect } from './lib/fixtures';
 
 test('User updates profile and account identity', async ({ actor }) => {
   const page = await actor('carol');
@@ -233,4 +233,19 @@ test('Profile field errors preserve values without JavaScript', async ({
   } finally {
     await context.close();
   }
+});
+
+// Covers: load
+test('User opens the console from their profile page', async ({ actor }) => {
+  const page = await actor('carol');
+  await page.goto('/u/@carol');
+  await page.getByRole('link', { name: '控制台' }).click();
+  await expect(page).toHaveURL('/console/profile');
+  await expect(page.locator('input[name^="name/"]')).toBeVisible();
+});
+
+// Covers: load
+test('Visitor opening the console is sent to sign in, returning to it next', async ({ page }) => {
+  await page.goto('/console/bookmarks');
+  await expect(page).toHaveURL('/auth?next=%2Fconsole%2Fbookmarks');
 });

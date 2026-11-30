@@ -1,4 +1,4 @@
 {
-  "sourceDirs": ["src", "e2e/support"],
+  "sourceDirs": ["src", "e2e/lib"],
   "testDirs": ["e2e"]
 }

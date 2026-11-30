@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { acquireSuiteLock } from './e2e/support/suite-lock';
+import { acquireSuiteLock } from './e2e/lib/suite-lock';
 
 // playwright.config.ts acquires the E2E suite lock when evaluated, before Playwright clears test output.
 
@@ -11,9 +11,11 @@ acquireSuiteLock();
  * binary. There is no shared web server; fixtures start a deployment per test.
  */
 export default defineConfig({
-  globalSetup: './e2e/support/global-setup.ts',
+  globalSetup: './e2e/lib/global-setup.ts',
   reporter: 'list',
   testDir: 'e2e',
+  // e2e/lib holds the journeys' infrastructure; its tests run in vitest's `tooling` project.
+  testIgnore: 'lib/**',
   fullyParallel: true,
   workers: 2,
   retries: 0,
