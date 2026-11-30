@@ -4,7 +4,7 @@
 # `node build` on port 3000 and provides fly.toml's release command. The base image's Node version follows the
 # development runtime through src/scripts/sync-node-version.ts.
 
-FROM node:24.22.2-slim AS base
+FROM node:24.22.3-slim AS base
 ENV NODE_ENV=production
 WORKDIR /app
 
