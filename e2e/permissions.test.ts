@@ -15,6 +15,7 @@ test('Visitor receives authentication guidance for protected actions', async ({ 
   await page.goto('/a/new/edit');
   await restricted(page);
   await page.goto('/auth');
+  await expect(page.getByRole('button', { name: '使用 Google 账号继续', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '使用 GitHub 账号继续', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /注册/ })).toHaveCount(0);
 });

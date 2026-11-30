@@ -34,10 +34,11 @@ const serveContractViews = (): Plugin => ({
  * Builds with Tailwind, SvelteKit (Vite preprocessing, the Node adapter, experimental remote functions, and async
  * components), and auto-installed Svelte icons, emitting sourcemaps. The dev server also serves each contract view
  * `.contracts/<name>.html` at `/contracts/<name>`, and `contracts.html` at `/contracts`. Every test must make an
- * assertion. The `client` project runs `*.svelte.{test,spec}` files in headless Chromium, excluding
- * `src/lib/server`; the `server` project runs the other `src` test and spec files, including repository integration
- * and use-case unit tests, in Node, with timeouts that cover local database provisioning. `vitest-setup-client.ts` is
- * not registered as a setup file.
+ * assertion. The `browser` project runs `*.svelte.{test,spec}` files in headless Chromium, excluding
+ * `src/lib/server`; the `app` project runs the other `src` test and spec files, excluding `src/scripts`, in Node,
+ * including repository integration and use-case unit tests, with timeouts that cover local database provisioning.
+ * The `tooling` project runs tests in `src/scripts` and `e2e/lib` serially in Node, with timeouts that cover real
+ * processes and cold Nix starts. `vitest-setup-client.ts` is not registered as a setup file.
  */
 export default defineConfig({
   plugins: [
