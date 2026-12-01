@@ -2,7 +2,8 @@
   @component
   The application shell. Imports the application stylesheet and Google Fonts, renders the shared header and the page,
   and shows a spinner while navigating. The viewer comes from `loadLayoutData()`: a signed-in viewer gets a UserBadge
-  linking to their profile; a visitor gets a sign-in link whose `next` is the encoded current path, query, and hash.
+  linking to their profile; a visitor gets a sign-in link whose `next` is the encoded current path, query, and hash,
+  except on the `/auth` sign-in page itself. On `/auth` the header's site logo is centered.
 -->
 <script lang="ts">
   import '../app.css';
@@ -32,7 +33,9 @@
 </svelte:head>
 
 <div class="max-w-article mx-page-horizontal gap-y-l page:mx-auto flex min-h-svh flex-col">
-  <header class="py-xs flex flex-row items-center justify-between">
+  <header
+    class="py-xs flex flex-row items-center {page.url.pathname === '/auth' ? 'justify-center' : 'justify-between'}"
+  >
     <a href="/" class="gap-x-xs flex flex-row items-center">
       <Logo --size="var(--spacing-xl)" />
       <p id="site-name" class="font-title text-4xl font-bold">EXODUS</p>
@@ -42,7 +45,7 @@
     </a>
     {#if user}
       <UserBadge {user} />
-    {:else}
+    {:else if page.url.pathname !== '/auth'}
       <a class="text-accent" href={`/auth?next=${current}`}>登录或注册</a>
     {/if}
   </header>

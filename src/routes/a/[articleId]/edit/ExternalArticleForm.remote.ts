@@ -2,7 +2,8 @@ import { form, getRequestEvent } from '$app/server';
 import z from 'zod';
 import { invalid, isHttpError, redirect } from '@sveltejs/kit';
 import { Permission } from '#lib/models/role.js';
-import { db, adapters } from '#lib/server/registry.js';
+import { nameResolver } from '#lib/server/adapters/name_resolver.js';
+import { db } from '#lib/server/registry.js';
 import { saveExternalArticle } from '#lib/server/use-cases/article.js';
 
 /**
@@ -18,7 +19,7 @@ export const createOrUpdateExternalArticle = form(
     try {
       // Pass the original URL string alongside its parsed value so persistence keeps the submitted text.
       const result = await saveExternalArticle(
-        { db, nameResolver: adapters.name_resolver },
+        { db, nameResolver },
         { actor, ...input, content: url, url: new URL(url) },
       );
       if (!result.ok) invalid(issue.url('无法验证站点所有权，请按照说明添加 TXT 记录后重试'));

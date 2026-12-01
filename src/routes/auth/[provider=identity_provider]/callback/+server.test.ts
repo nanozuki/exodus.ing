@@ -5,15 +5,21 @@ import { createUser, findUserByIdentity } from '#lib/server/repositories/user.js
 import { validateSession } from '#lib/server/use-cases/session.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
+import type { IdentityProvider } from '#lib/models/user.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, verifyCallback: vi.fn(), verifyGoogle: vi.fn() }));
+const state = vi.hoisted(() => ({
+  db: undefined as unknown,
+  verifyCallback: vi.fn(),
+  verifyGoogle: vi.fn(),
+}));
 
 vi.mock('#lib/server/registry.js', () => ({
   get db() {
     return state.db;
   },
-  adapters: {
-    signIn: { github: { verifyCallback: state.verifyCallback }, google: { verifyCallback: state.verifyGoogle } },
+  signInProviders: {
+    github: { verifyCallback: state.verifyCallback },
+    google: { verifyCallback: state.verifyGoogle },
   },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
@@ -45,8 +51,8 @@ const googleIssuer = 'https://accounts.google.com';
 function callback(
   next?: string,
   query = 'code=code&state=state',
-  provider: 'github' | 'google' = 'github',
-  stored: Partial<Record<'github' | 'google', object>> = {
+  provider: IdentityProvider = 'github',
+  stored: Partial<Record<IdentityProvider, object>> = {
     [provider]: { checks: provider === 'google' ? googleChecks : checks, next },
   },
 ) {

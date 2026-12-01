@@ -6,6 +6,8 @@ const env = {
   GITHUB_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: 'google-client',
   GOOGLE_CLIENT_SECRET: 'google-secret',
+  TELEGRAM_CLIENT_ID: '123456789',
+  TELEGRAM_CLIENT_SECRET: 'telegram-secret',
   APP_URL: 'https://exodus.test',
   PGHOST: 'localhost',
   PGPORT: '5432',
@@ -21,6 +23,8 @@ describe('getConfig', () => {
       githubClientSecret: '',
       googleClientId: 'google-client',
       googleClientSecret: 'google-secret',
+      telegramClientId: '123456789',
+      telegramClientSecret: 'telegram-secret',
       appUrl: 'https://exodus.test',
       database: {
         host: 'localhost',
@@ -33,7 +37,7 @@ describe('getConfig', () => {
     });
   });
 
-  it.each(['PGHOST', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'])(
+  it.each(['PGHOST', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'TELEGRAM_CLIENT_ID', 'TELEGRAM_CLIENT_SECRET'])(
     'throws MISSING_CONFIG naming a missing %s',
     (item) => {
       expect(() => getConfig({ ...env, [item]: undefined })).toThrow(

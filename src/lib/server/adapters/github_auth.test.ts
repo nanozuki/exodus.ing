@@ -48,6 +48,17 @@ function externalError(cause: string) {
   };
 }
 
+describe('GitHubSignIn', () => {
+  it('throws TypeError when appUrl is not an absolute URL', () => {
+    expect(() => new GitHubSignIn({ ...config, appUrl: '' })).toThrow(TypeError);
+  });
+
+  it("redirects to /auth/github/callback on appUrl's origin when appUrl ends with a slash", async () => {
+    const { url } = await new GitHubSignIn({ ...config, appUrl: 'https://app.test/' }).createAuthUrl();
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.test/auth/github/callback');
+  });
+});
+
 describe('GitHubSignIn.createAuthUrl', () => {
   it("returns GitHub's authorization URL bound to the state and the verifier's S256 challenge, without scopes", async () => {
     const { url, checks } = await new GitHubSignIn(config).createAuthUrl();

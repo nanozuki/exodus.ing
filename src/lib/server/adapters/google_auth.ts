@@ -7,9 +7,9 @@ const issuer = new URL('https://accounts.google.com');
 
 /**
  * Google sign-in through OpenID Connect, configured by discovery at `https://accounts.google.com`. It redirects to
- * `${appUrl}/auth/google/callback` and sends the client secret in the token request body. Construction makes no network
- * request: the first method call fetches the discovery document and reuses it for later calls; a failed fetch is not
- * cached, so the next call retries.
+ * `/auth/google/callback` on `appUrl`'s origin and sends the client secret in the token request body. Construction
+ * makes no network request: the first method call fetches the discovery document and reuses it for later calls; a
+ * failed fetch is not cached, so the next call retries.
  */
 export class GoogleSignIn implements SignInProvider {
   private clientId: string;
@@ -17,10 +17,11 @@ export class GoogleSignIn implements SignInProvider {
   private redirectUri: string;
   private discovered: Promise<client.Configuration> | undefined;
 
+  /** Throws TypeError when `config.appUrl` is not an absolute URL. */
   constructor(config: Config) {
     this.clientId = config.googleClientId;
     this.clientSecret = config.googleClientSecret;
-    this.redirectUri = `${config.appUrl}/auth/google/callback`;
+    this.redirectUri = new URL('/auth/google/callback', config.appUrl).href;
   }
 
   private configuration(): Promise<client.Configuration> {
