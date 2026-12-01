@@ -60,8 +60,8 @@ describe('TelegramSignIn', () => {
     expect(requests).toEqual([]);
   });
 
-  it('does not parse the callback URL during construction', () => {
-    expect(() => new TelegramSignIn({ ...config, appUrl: '' })).not.toThrow();
+  it('throws TypeError when appUrl is not an absolute URL', () => {
+    expect(() => new TelegramSignIn({ ...config, appUrl: '' })).toThrow(TypeError);
   });
 });
 
@@ -132,7 +132,8 @@ describe('TelegramSignIn.verifyCallback', () => {
     ['a valid RS512 signature', () => idToken({}, telegramKey.privateKey, 'RS512')],
     ['another audience', () => idToken({ aud: 'other-client' })],
     ['another issuer', () => idToken({ iss: 'https://other.test' })],
-    ['an expired timestamp', () => idToken({ exp: Math.floor(Date.now() / 1000) - 1 })],
+    // Beyond the library's default clock tolerance, so the token is expired on any clock.
+    ['an expired timestamp', () => idToken({ exp: Math.floor(Date.now() / 1000) - 120 })],
     ['no subject', () => idToken({ sub: undefined })],
     ['no ID token', () => null],
   ])('rejects a response with %s', async (_label, token) => {

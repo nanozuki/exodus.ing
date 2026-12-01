@@ -8,13 +8,14 @@ const userResponseSchema = z.object({ id: z.number(), login: z.string(), name: z
 
 /**
  * GitHub sign-in through openid-client, configured with GitHub's OAuth endpoints rather than discovery. It redirects to
- * `${appUrl}/auth/github/callback` and sends the client secret in the token request body. Construction makes no
- * network request.
+ * `/auth/github/callback` on `appUrl`'s origin and sends the client secret in the token request body. Construction
+ * makes no network request.
  */
 export class GitHubSignIn implements SignInProvider {
   private config: client.Configuration;
   private redirectUri: string;
 
+  /** Throws TypeError when `config.appUrl` is not an absolute URL. */
   constructor(config: Config) {
     this.config = new client.Configuration(
       {
@@ -26,7 +27,7 @@ export class GitHubSignIn implements SignInProvider {
       undefined,
       client.ClientSecretPost(config.githubClientSecret),
     );
-    this.redirectUri = `${config.appUrl}/auth/github/callback`;
+    this.redirectUri = new URL('/auth/github/callback', config.appUrl).href;
   }
 
   /**

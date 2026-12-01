@@ -21,18 +21,17 @@ const claimsSchema = z.object({
 export class TelegramSignIn implements SignInProvider {
   private readonly clientId: string;
   private readonly clientSecret: string;
-  private readonly appUrl: string;
+  private readonly redirectUri: string;
   private oidc?: client.Configuration;
 
-  /** Uses the Telegram credentials from BotFather and the configured public application URL. */
+  /**
+   * Uses the Telegram credentials from BotFather and the configured public application URL. Throws TypeError when
+   * `config.appUrl` is not an absolute URL.
+   */
   constructor(config: Config) {
     this.clientId = config.telegramClientId;
     this.clientSecret = config.telegramClientSecret;
-    this.appUrl = config.appUrl;
-  }
-
-  private get redirectUri(): URL {
-    return new URL('/auth/telegram/callback', this.appUrl);
+    this.redirectUri = new URL('/auth/telegram/callback', config.appUrl).href;
   }
 
   private configuration(): client.Configuration {
@@ -47,7 +46,7 @@ export class TelegramSignIn implements SignInProvider {
           jwks_uri: `${issuer}/.well-known/jwks.json`,
         },
         this.clientId,
-        { id_token_signed_response_alg: 'RS256', [client.clockTolerance]: 0 },
+        { id_token_signed_response_alg: 'RS256' },
         (_server, _client, _body, headers) => headers.set('authorization', `Basic ${credentials}`),
       );
       // openid-client trusts the token endpoint's TLS by default; require a valid Telegram signature as well.
@@ -64,7 +63,7 @@ export class TelegramSignIn implements SignInProvider {
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const checks = { state: client.randomState(), codeVerifier: client.randomPKCECodeVerifier() };
     const url = client.buildAuthorizationUrl(this.configuration(), {
-      redirect_uri: this.redirectUri.href,
+      redirect_uri: this.redirectUri,
       scope: 'openid profile',
       state: checks.state,
       code_challenge: await client.calculatePKCECodeChallenge(checks.codeVerifier),
@@ -79,15 +78,15 @@ export class TelegramSignIn implements SignInProvider {
    * this client, with an RS256 signature verified against Telegram's published keys. Returns provider `telegram`
    * and the token's `sub` as the subject. Nonempty `preferred_username` and `name` claims supply the respective
    * sign-up hints; neither email nor phone is requested or used. An exchange failure or invalid token throws
-   * EXTERNAL_API_ERROR.
+   * EXTERNAL_API_ERROR for the operation `Telegram 登录`.
    */
   async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { response, checks } = params;
+    // Rebuilt from the configured redirect URI, so the token request never depends on the request's Host.
+    const callback = new URL(this.redirectUri);
+    callback.searchParams.set('code', response.code);
+    callback.searchParams.set('state', checks.state);
     try {
-      // The token exchange uses the configured callback URI, never the incoming request's origin.
-      const callback = this.redirectUri;
-      callback.searchParams.set('code', response.code);
-      callback.searchParams.set('state', checks.state);
       const tokens = await client.authorizationCodeGrant(
         this.configuration(),
         callback,

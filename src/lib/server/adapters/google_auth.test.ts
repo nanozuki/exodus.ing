@@ -121,6 +121,16 @@ describe('GoogleSignIn', () => {
     new GoogleSignIn(config);
     expect(requests).toHaveLength(0);
   });
+
+  it('throws TypeError when appUrl is not an absolute URL', () => {
+    expect(() => new GoogleSignIn({ ...config, appUrl: '' })).toThrow(TypeError);
+  });
+
+  it("redirects to /auth/google/callback on appUrl's origin when appUrl ends with a slash", async () => {
+    stubGoogle({});
+    const { url } = await new GoogleSignIn({ ...config, appUrl: 'https://app.test/' }).createAuthUrl();
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.test/auth/google/callback');
+  });
 });
 
 describe('GoogleSignIn.createAuthUrl', () => {
