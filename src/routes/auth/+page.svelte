@@ -15,6 +15,8 @@
   import ButtonLink from '#lib/component/ButtonLink.svelte';
   import { startSignIn } from './page.remote';
 
+  const providerButtonClass = 'border-muted bg-overlay text-text hover:bg-surface active:bg-surface relative py-1.5';
+
   let next = $derived(page.url.searchParams.get('next') || undefined);
 </script>
 
@@ -23,19 +25,56 @@
   <meta property="og:title" content="登录或注册 - EXODUS" />
 </svelte:head>
 
-<p class="font-serif text-2xl font-bold">登录或注册</p>
-<form {...startSignIn} class="gap-y-m flex flex-col sm:max-w-[60%]">
+<p class="text-center font-serif text-2xl font-bold">登录或注册</p>
+<form {...startSignIn} class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]">
   <input {...startSignIn.fields.next.as('hidden', next || '')} />
-  <Button variant="primary" pending={startSignIn.pending} {...startSignIn.fields.provider.as('submit', 'google')}>
-    使用 Google 账号继续
+  <Button
+    class={providerButtonClass}
+    variant="primary"
+    pending={startSignIn.pending}
+    {...startSignIn.fields.provider.as('submit', 'telegram')}
+  >
+    <img
+      class="absolute top-1/2 left-4 size-5 -translate-y-1/2 object-contain"
+      src="/auth/telegram.svg"
+      alt=""
+      width="16"
+      height="16"
+    />
+    使用 Telegram 继续
   </Button>
-  <Button variant="primary" pending={startSignIn.pending} {...startSignIn.fields.provider.as('submit', 'github')}>
-    使用 GitHub 账号继续
+  <Button
+    class={providerButtonClass}
+    variant="primary"
+    pending={startSignIn.pending}
+    {...startSignIn.fields.provider.as('submit', 'google')}
+  >
+    <img
+      class="absolute top-1/2 left-4 size-5 -translate-y-1/2 object-contain"
+      src="/auth/google.png"
+      alt=""
+      width="16"
+      height="16"
+    />
+    使用 Google 继续
   </Button>
-  <Button variant="primary" pending={startSignIn.pending} {...startSignIn.fields.provider.as('submit', 'telegram')}>
-    使用 Telegram 账号继续
+  <Button
+    class={providerButtonClass}
+    variant="primary"
+    pending={startSignIn.pending}
+    {...startSignIn.fields.provider.as('submit', 'github')}
+  >
+    <img
+      class="absolute top-1/2 left-4 size-5 -translate-y-1/2 object-contain dark:invert"
+      src="/auth/github.svg"
+      alt=""
+      width="16"
+      height="16"
+    />
+    使用 GitHub 继续
   </Button>
   {#if !import.meta.env.PROD}
+    <hr class="border-muted" />
     <ButtonLink class="text-center" variant="normal" href={`/auth/testing?next=${next || ''}`}>模拟登录</ButtonLink>
   {/if}
 </form>
