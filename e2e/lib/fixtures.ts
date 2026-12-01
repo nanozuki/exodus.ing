@@ -102,6 +102,8 @@ export const test = base.extend<Fixtures>({
         GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET ?? 'e2e-secret',
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? 'e2e-google-client',
         GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? 'e2e-google-secret',
+        TELEGRAM_CLIENT_ID: process.env.TELEGRAM_CLIENT_ID ?? 'e2e-telegram-client',
+        TELEGRAM_CLIENT_SECRET: process.env.TELEGRAM_CLIENT_SECRET ?? 'e2e-telegram-secret',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

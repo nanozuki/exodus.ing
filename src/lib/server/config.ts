@@ -6,6 +6,8 @@ export type Config = {
   githubClientSecret: string;
   googleClientId: string;
   googleClientSecret: string;
+  telegramClientId: string;
+  telegramClientSecret: string;
   appUrl: string;
   database: {
     host: string;
@@ -23,6 +25,8 @@ const envSchema = z.object({
   GITHUB_CLIENT_SECRET: z.string(),
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
+  TELEGRAM_CLIENT_ID: z.string(),
+  TELEGRAM_CLIENT_SECRET: z.string(),
   APP_URL: z.string(),
   PGHOST: z.string(),
   PGPORT: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535)),
@@ -34,10 +38,11 @@ const envSchema = z.object({
 
 /**
  * Reads configuration from `env` when called, parsing it with zod. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
- * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL, PGHOST, PGPORT, PGUSER, PGPASSWORD, and PGDATABASE are required, and
- * an empty string is accepted; PGPORT must be decimal digits for an integer from 1 to 65535. A missing or invalid
- * variable throws MISSING_CONFIG naming the first one. PGCHANNELBINDING `prefer` or `require` enables
- * `enableChannelBinding`; any other value, or none, disables it, so `require` is not enforced.
+ * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TELEGRAM_CLIENT_ID, TELEGRAM_CLIENT_SECRET, APP_URL, PGHOST, PGUSER,
+ * PGPASSWORD, and PGDATABASE are required, and an empty string is accepted; PGPORT is required and must be decimal
+ * digits for an integer from 1 to 65535. A missing or invalid variable throws MISSING_CONFIG naming the first one.
+ * PGCHANNELBINDING `prefer` or `require` enables `enableChannelBinding`; any other value, or none, disables it, so
+ * `require` is not enforced.
  */
 export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = envSchema.safeParse(env);
@@ -50,6 +55,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
     githubClientSecret: vars.GITHUB_CLIENT_SECRET,
     googleClientId: vars.GOOGLE_CLIENT_ID,
     googleClientSecret: vars.GOOGLE_CLIENT_SECRET,
+    telegramClientId: vars.TELEGRAM_CLIENT_ID,
+    telegramClientSecret: vars.TELEGRAM_CLIENT_SECRET,
     appUrl: vars.APP_URL,
     database: {
       host: vars.PGHOST,

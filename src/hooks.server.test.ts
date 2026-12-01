@@ -1,18 +1,28 @@
 import type { Handle } from '@sveltejs/kit/hooks';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   environment: { dev: false, building: false },
   attachLocals: vi.fn(),
   getConfig: vi.fn(() => ({ appUrl: 'https://exodus.ing' })),
+  buildServices: vi.fn(),
+  services: { db: {} as object | undefined, signInProviders: {} as object | undefined },
 }));
 
 vi.mock('$app/env', () => mocks.environment);
 vi.mock('#lib/server/transport/auth.js', () => ({ attachLocals: mocks.attachLocals }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: mocks.getConfig }));
-vi.mock('#lib/server/registry.js', () => ({ db: {}, adapters: {}, buildServices: vi.fn() }));
+vi.mock('#lib/server/registry.js', () => ({
+  get db() {
+    return mocks.services.db;
+  },
+  get signInProviders() {
+    return mocks.services.signInProviders;
+  },
+  buildServices: mocks.buildServices,
+}));
 
-import { handle } from './hooks.server';
+import { handle, init } from './hooks.server';
 import { GET } from './routes/healthcheck/+server';
 
 beforeEach(() => {
@@ -20,6 +30,23 @@ beforeEach(() => {
   mocks.environment.dev = false;
   mocks.environment.building = false;
   mocks.getConfig.mockReturnValue({ appUrl: 'https://exodus.ing' });
+});
+
+describe('init', () => {
+  it.each([
+    { db: {}, signInProviders: undefined },
+    { db: undefined, signInProviders: {} },
+  ])('builds services when either binding is missing (%o)', async (services) => {
+    mocks.services = services;
+    await init();
+    expect(mocks.buildServices).toHaveBeenCalledOnce();
+  });
+
+  it('keeps existing services when both bindings are present', async () => {
+    mocks.services = { db: {}, signInProviders: {} };
+    await init();
+    expect(mocks.buildServices).not.toHaveBeenCalled();
+  });
 });
 
 function request(url: string, method = 'GET') {

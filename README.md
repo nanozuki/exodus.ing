@@ -31,9 +31,18 @@ export GITHUB_CLIENT_ID=<your-github-client-id>
 export GITHUB_CLIENT_SECRET=<your-github-client-secret>
 export GOOGLE_CLIENT_ID=<your-google-client-id>
 export GOOGLE_CLIENT_SECRET=<your-google-client-secret>
+export TELEGRAM_CLIENT_ID=<your-telegram-client-id>
+export TELEGRAM_CLIENT_SECRET=<your-telegram-client-secret>
 ```
 
-And execute `direnv allow` to load the environment variables.
+Run `direnv allow` to load the environment variables.
+
+For Telegram sign-in, get the credentials from **Login Widget** in
+[@BotFather](https://t.me/botfather). Keep the default RS256 signing algorithm
+and register `/auth/telegram/callback` on each deployed `APP_URL` origin as an
+Allowed URL (for example, `https://exodus.ing/auth/telegram/callback`). Set both
+Telegram environment variables before deploying. Telegram's authorization page
+may offer to open the app; the website does not force an app launch.
 
 ### Setup database
 

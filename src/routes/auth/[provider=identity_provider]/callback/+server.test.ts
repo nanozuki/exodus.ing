@@ -5,15 +5,23 @@ import { createUser, findUserByIdentity } from '#lib/server/repositories/user.js
 import { validateSession } from '#lib/server/use-cases/session.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
+import type { IdentityProvider } from '#lib/models/user.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, verifyCallback: vi.fn(), verifyGoogle: vi.fn() }));
+const state = vi.hoisted(() => ({
+  db: undefined as unknown,
+  verifyCallback: vi.fn(),
+  verifyGoogle: vi.fn(),
+  verifyTelegram: vi.fn(),
+}));
 
 vi.mock('#lib/server/registry.js', () => ({
   get db() {
     return state.db;
   },
-  adapters: {
-    signIn: { github: { verifyCallback: state.verifyCallback }, google: { verifyCallback: state.verifyGoogle } },
+  signInProviders: {
+    github: { verifyCallback: state.verifyCallback },
+    google: { verifyCallback: state.verifyGoogle },
+    telegram: { verifyCallback: state.verifyTelegram },
   },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
@@ -34,6 +42,7 @@ afterAll(async () => {
 beforeEach(() => {
   state.verifyCallback.mockReset();
   state.verifyGoogle.mockReset();
+  state.verifyTelegram.mockReset();
 });
 
 const checks = { state: 'state', codeVerifier: 'verifier' };
@@ -45,8 +54,8 @@ const googleIssuer = 'https://accounts.google.com';
 function callback(
   next?: string,
   query = 'code=code&state=state',
-  provider: 'github' | 'google' = 'github',
-  stored: Partial<Record<'github' | 'google', object>> = {
+  provider: IdentityProvider = 'github',
+  stored: Partial<Record<IdentityProvider, object>> = {
     [provider]: { checks: provider === 'google' ? googleChecks : checks, next },
   },
 ) {
@@ -207,6 +216,40 @@ describe('GET', () => {
       hints: { name: 'Google Newcomer' },
       next: '/console',
     });
+  });
+
+  it('signs a known Telegram identity in with its own stored checks', async () => {
+    const identity = { provider: 'telegram', subject: 'telegram-returning' } as const;
+    const user = await createUser(database.db, {
+      username: 'returning-telegram',
+      name: 'Returning Telegram',
+      aboutMe: '',
+      identity,
+    });
+    state.verifyTelegram.mockResolvedValue({ identity, hints: {} });
+    const { event, values } = callback('/console', undefined, 'telegram');
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console');
+    const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
+    expect(session?.session.userId).toBe(user.id);
+    expect(values.has('telegram_oauth_state')).toBe(false);
+    expect(state.verifyTelegram).toHaveBeenCalledWith({ response: { code: 'code' }, checks });
+  });
+
+  it('hands a new Telegram identity and its hints to sign-up', async () => {
+    const identity = { provider: 'telegram', subject: 'telegram-new' } as const;
+    const hints = { name: 'Telegram Newcomer', username: 'newcomer' };
+    state.verifyTelegram.mockResolvedValue({ identity, hints });
+    const { event, values } = callback('/console', undefined, 'telegram');
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth/sign-up');
+    expect(values.has('auth_session')).toBe(false);
+    expect(await findUserByIdentity(database.db, identity)).toBeNull();
+    expect(await storedPayload(values)).toEqual({ identity, hints, next: '/console' });
   });
 
   it('sets no session cookie when the provider rejects the callback as BAD_REQUEST', async () => {

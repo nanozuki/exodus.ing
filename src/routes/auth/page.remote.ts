@@ -1,5 +1,5 @@
 import { form, getRequestEvent } from '$app/server';
-import { adapters } from '#lib/server/registry.js';
+import { signInProviders } from '#lib/server/registry.js';
 import { setSignInState, type SignInState } from '#lib/server/transport/auth.js';
 import { redirect } from '@sveltejs/kit';
 import z from 'zod';
@@ -16,11 +16,13 @@ const startSignInSchema = z.object({
  * signs in a known identity or continues to sign-up.
  */
 export const startSignIn = form(startSignInSchema, async ({ provider, next }) => {
-  const { url, checks } = await adapters.signIn[provider].createAuthUrl();
+  const { url, checks } = await signInProviders[provider].createAuthUrl();
   const state: SignInState = { checks };
   if (next && next.length > 0) {
     state.next = next;
   }
   setSignInState(getRequestEvent().cookies, provider, state);
-  redirect(302, url.toString(), { external: ['https://github.com', 'https://accounts.google.com'] });
+  redirect(302, url.toString(), {
+    external: ['https://github.com', 'https://accounts.google.com', 'https://oauth.telegram.org'],
+  });
 });

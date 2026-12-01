@@ -1,20 +1,28 @@
-import { createAdapterSet, type AdapterSet } from '#lib/server/adapters/index.js';
+import type { IdentityProvider } from '#lib/models/user.js';
+import { GitHubSignIn } from '#lib/server/adapters/github_auth.js';
+import { GoogleSignIn } from '#lib/server/adapters/google_auth.js';
+import type { SignInProvider } from '#lib/server/adapters/sign_in_provider.js';
+import { TelegramSignIn } from '#lib/server/adapters/telegram_auth.js';
 import { getDatabase } from '#lib/server/db/index.js';
 import type { AppDatabase } from '#lib/server/db/schema.js';
 import { getConfig } from './config';
 
 /**
- * Reads configuration, constructs the database and adapter set, and assigns `db` and `adapters`. Await it before using
- * either binding. Calling it again replaces both without closing the previous pool.
+ * Reads configuration and initializes `db` and `signInProviders`. Await it before using either binding. Calling it
+ * again replaces both without closing the previous database pool.
  */
 export async function buildServices(): Promise<void> {
   const config = getConfig();
   db = await getDatabase(config);
-  adapters = createAdapterSet(config);
+  signInProviders = {
+    github: new GitHubSignIn(config),
+    google: new GoogleSignIn(config),
+    telegram: new TelegramSignIn(config),
+  };
 }
 
 /** Set by `buildServices`. Request entry points pass it explicitly to repository operations and use cases. */
 export let db: AppDatabase;
 
-/** Set by `buildServices`; undefined until startup succeeds. */
-export let adapters: AdapterSet;
+/** The configured sign-in adapter for each identity provider, assigned by `buildServices`. */
+export let signInProviders: Record<IdentityProvider, SignInProvider>;

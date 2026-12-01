@@ -1,10 +1,13 @@
 <!--
   @component
-  Starts sign-in with Google or GitHub, submitting the chosen provider and the optional `next` search parameter.
+  Starts sign-in with Google, GitHub, or Telegram, submitting the chosen provider and the optional `next` search
+  parameter.
   Submission errors go to the error page. The simulated-login link appears only when `PROD` is false; the testing remote
   enforces its own environment check.
 
-  - `startSignIn` form: "continue with Google" and "continue with GitHub" submit `Button`s, simulated-login `ButtonLink`
+  - `startSignIn` form:
+    - Submit `Button`s for Google, GitHub, and Telegram
+    - Simulated-login `ButtonLink` outside production builds
 -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -28,6 +31,9 @@
   </Button>
   <Button variant="primary" pending={startSignIn.pending} {...startSignIn.fields.provider.as('submit', 'github')}>
     使用 GitHub 账号继续
+  </Button>
+  <Button variant="primary" pending={startSignIn.pending} {...startSignIn.fields.provider.as('submit', 'telegram')}>
+    使用 Telegram 账号继续
   </Button>
   {#if !import.meta.env.PROD}
     <ButtonLink class="text-center" variant="normal" href={`/auth/testing?next=${next || ''}`}>模拟登录</ButtonLink>

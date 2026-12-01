@@ -4,7 +4,7 @@ import { throwError } from '#lib/errors.js';
 import type { AuthResponse } from '#lib/server/adapters/sign_in_provider.js';
 import { sanitizeNext, setSessionCookie, takeSignInState } from '#lib/server/transport/auth.js';
 import { getConfig } from '#lib/server/config.js';
-import { adapters, db } from '#lib/server/registry.js';
+import { db, signInProviders } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
 import { signInWithIdentity } from '#lib/server/use-cases/user.js';
@@ -33,7 +33,7 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
   }
 
   const authResponse: AuthResponse = { code, iss };
-  const verified = await adapters.signIn[request.params.provider].verifyCallback({ response: authResponse, checks });
+  const verified = await signInProviders[request.params.provider].verifyCallback({ response: authResponse, checks });
   const result = await signInWithIdentity({ db, clock, random }, { ...verified, next });
 
   const { appUrl } = getConfig();

@@ -18,7 +18,7 @@ export const authChecksSchema = z.object({
  * The per-sign-in secrets a provider generates with its authorization URL. Keep them where only this browser can
  * return them, such as an HTTP-only cookie, and pass them back unchanged with the callback. `state` binds the callback
  * to this browser; `codeVerifier` is the PKCE verifier (RFC 7636) whose challenge the URL carries;
- * `nonce`, present only for OpenID Connect providers, is the value the provider must echo in its ID token.
+ * `nonce`, when the adapter sends it in the authorization request, is the value the provider must echo in its ID token.
  */
 export type AuthChecks = z.infer<typeof authChecksSchema>;
 
