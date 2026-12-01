@@ -68,8 +68,8 @@
   "type": "module",
   "dependencies": {
     "date-fns": "4.4.0",
-    "drizzle-kit": "1.0.0-rc.5-ab785fc",
-    "drizzle-orm": "1.0.0-rc.5-ab785fc",
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
     "modern-normalize": "3.0.1",
     "nanoid": "6.0.2",
     "openid-client": "6.9.1",
