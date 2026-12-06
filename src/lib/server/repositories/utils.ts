@@ -15,12 +15,17 @@ const fieldConflicts: Record<string, Record<string, Record<string, string>>> = {
   updateUser: userConflicts,
   createArticle: { article_title_idx: { title: '你已经发布过同名文章' } },
   updateArticle: { article_title_idx: { title: '你已经发布过同名文章' } },
+  createUserIdentity: {
+    user_identity_pkey: { identity: '该登录方式已绑定到某个账户' },
+    user_identity_user_id_provider_unique: { provider: '已绑定该提供方的登录方式' },
+  },
 };
 
 /**
  * Runs a repository operation, logging its duration on success. Pass the exported operation's name, which keys the
  * conflict mapping: a PostgreSQL unique violation on a known constraint becomes PARAMETER_INVALID on the field
- * (`createUser` and `updateUser`: `username`, `name`; `createArticle` and `updateArticle`: `title`). HTTP errors
+ * (`createUser` and `updateUser`: `username`, `name`; `createArticle` and `updateArticle`: `title`;
+ * `createUserIdentity`: `identity` for the primary key, `provider` for the per-user provider index). HTTP errors
  * propagate unchanged; other errors become DATABASE_ERROR with the operation name and the error message, or the
  * JSON-serialized value for non-Error throws. A value that cannot be serialized propagates the serialization failure.
  */

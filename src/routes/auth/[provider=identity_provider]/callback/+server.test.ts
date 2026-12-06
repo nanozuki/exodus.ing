@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
-import { createUser, findUserByIdentity } from '#lib/server/repositories/user.js';
+import { createUser, createUserIdentity, findUserByIdentity } from '#lib/server/repositories/user.js';
 import { validateSession } from '#lib/server/use-cases/session.js';
+import { confirmReauthentication } from '#lib/server/use-cases/user.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
 import type { IdentityProvider } from '#lib/models/user.js';
@@ -11,6 +12,7 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   verifyCallback: vi.fn(),
   verifyGoogle: vi.fn(),
+  googleAuthUrl: vi.fn(),
 }));
 
 vi.mock('#lib/server/registry.js', () => ({
@@ -19,7 +21,7 @@ vi.mock('#lib/server/registry.js', () => ({
   },
   signInProviders: {
     github: { verifyCallback: state.verifyCallback },
-    google: { verifyCallback: state.verifyGoogle },
+    google: { verifyCallback: state.verifyGoogle, createAuthUrl: state.googleAuthUrl },
   },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
@@ -40,6 +42,7 @@ afterAll(async () => {
 beforeEach(() => {
   state.verifyCallback.mockReset();
   state.verifyGoogle.mockReset();
+  state.googleAuthUrl.mockReset();
 });
 
 const checks = { state: 'state', codeVerifier: 'verifier' };
@@ -53,7 +56,7 @@ function callback(
   query = 'code=code&state=state',
   provider: IdentityProvider = 'github',
   stored: Partial<Record<IdentityProvider, object>> = {
-    [provider]: { checks: provider === 'google' ? googleChecks : checks, next },
+    [provider]: { checks: provider === 'google' ? googleChecks : checks, intent: { kind: 'sign_in', next } },
   },
 ) {
   const values = new Map<string, string>(
@@ -226,10 +229,147 @@ describe('GET', () => {
   });
 
   it("rejects a Google callback as BAD_REQUEST when only GitHub's state is stored, keeping it", async () => {
-    const { event, values } = callback('/console', undefined, 'google', { github: { checks } });
+    const { event, values } = callback('/console', undefined, 'google', {
+      github: { checks, intent: { kind: 'sign_in' } },
+    });
 
     await expect(GET(event)).rejects.toMatchObject({ status: 400 });
     expect(state.verifyGoogle).not.toHaveBeenCalled();
     expect(values.has('github_oauth_state')).toBe(true);
+  });
+});
+
+// A callback request for `provider` continuing `intent`, made by `viewer` (anonymous when absent) whose browser holds
+// `preAuthToken` in the pre-auth cookie when given.
+function flowCallback(
+  provider: IdentityProvider,
+  intent: object,
+  viewer?: { userId: string; authSessionId: string },
+  preAuthToken?: string,
+) {
+  const { event, values } = callback(undefined, undefined, provider, {
+    [provider]: { checks: provider === 'google' ? googleChecks : checks, intent },
+  });
+  if (preAuthToken) values.set('pre_auth_session', preAuthToken);
+  const locals = viewer
+    ? { loggedInUser: { id: viewer.userId }, authSessionId: viewer.authSessionId }
+    : { loggedInUser: null, authSessionId: null };
+  Object.assign(event, { locals });
+  return { event, values };
+}
+
+// Creates a user signed up with GitHub `subject` and returns them as a viewer of auth session `auth-<subject>`.
+async function viewer(subject: string) {
+  const user = await createUser(database.db, {
+    username: `viewer-${subject}`,
+    name: `Viewer ${subject}`,
+    aboutMe: '',
+    identity: { provider: 'github', subject },
+  });
+  return { userId: user.id, authSessionId: `auth-${subject}` };
+}
+
+// Re-authenticates `actor` with GitHub `subject` to link Google and returns the account link token.
+async function accountLinkToken(actor: { userId: string; authSessionId: string }, subject: string) {
+  const result = await confirmReauthentication(
+    { db: database.db, clock: { now }, random: { sessionId: () => `link-${subject}`, sessionSecret: () => 'secret' } },
+    { ...actor, identity: { provider: 'github', subject }, target: 'google' },
+  );
+  if (result.status !== 'confirmed') throw new Error('expected a confirmed re-authentication');
+  return result.token;
+}
+
+const reauthGoogle = { kind: 'reauth', target: 'google' };
+
+describe('GET', () => {
+  it('chains a confirmed re-authentication to the target provider with a link intent', async () => {
+    const actor = await viewer('9300');
+    state.verifyCallback.mockResolvedValue({ identity: { provider: 'github', subject: '9300' }, hints: {} });
+    state.googleAuthUrl.mockResolvedValue({
+      url: new URL('https://accounts.google.com/o/auth?x=1'),
+      checks: googleChecks,
+    });
+    const { event, values } = flowCallback('github', reauthGoogle, actor);
+
+    const response = await GET(event);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('https://accounts.google.com/o/auth?x=1');
+    expect(JSON.parse(values.get('google_oauth_state')!)).toEqual({ checks: googleChecks, intent: { kind: 'link' } });
+    const [id] = values.get('pre_auth_session')!.split('.');
+    expect(await findPreAuthSessionById(database.db, id, PreAuthPurpose.AccountLink)).toMatchObject({
+      payload: { ...actor, provider: 'google' },
+    });
+    expect(values.has('auth_session')).toBe(false);
+  });
+
+  it('redirects a re-authentication with another account to the account page with reauth_mismatch', async () => {
+    const actor = await viewer('9301');
+    await viewer('9302');
+    state.verifyCallback.mockResolvedValue({ identity: { provider: 'github', subject: '9302' }, hints: {} });
+    const { event, values } = flowCallback('github', reauthGoogle, actor);
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=reauth_mismatch');
+    expect(values.has('pre_auth_session')).toBe(false);
+    expect(values.has('google_oauth_state')).toBe(false);
+    expect(values.has('auth_session')).toBe(false);
+  });
+
+  it.each([
+    ['reauth', reauthGoogle],
+    ['link', { kind: 'link' }],
+  ])('rejects a %s callback without an auth session as UNAUTHORIZED, verifying nothing', async (_, intent) => {
+    const { event, values } = flowCallback('github', intent);
+
+    await expect(GET(event)).rejects.toMatchObject({ status: 401 });
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+    expect(values.has('auth_session')).toBe(false);
+  });
+
+  it('links the verified identity and redirects to the account page with linked', async () => {
+    const actor = await viewer('9310');
+    const token = await accountLinkToken(actor, '9310');
+    state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9310' }, hints: {} });
+    const { event, values } = flowCallback('google', { kind: 'link' }, actor, token);
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?linked=google');
+    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9310' })).toMatchObject({
+      id: actor.userId,
+    });
+    expect(values.has('pre_auth_session')).toBe(false);
+  });
+
+  it('redirects an identity another account holds to the account page with identity_taken', async () => {
+    const holder = await viewer('9311-holder');
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-9311', userId: holder.userId });
+    const actor = await viewer('9311');
+    const token = await accountLinkToken(actor, '9311');
+    state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9311' }, hints: {} });
+    const { event, values } = flowCallback('google', { kind: 'link' }, actor, token);
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=identity_taken');
+    expect(values.has('pre_auth_session')).toBe(false);
+  });
+
+  it.each([
+    ['a missing pre-auth cookie', undefined],
+    ['a pre-auth cookie naming no account link', 'absent.secret'],
+  ])('redirects a link callback with %s to link_expired without signing in', async (_, token) => {
+    const actor = await viewer(`9312-${token ?? 'none'}`);
+    state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9312' }, hints: {} });
+    const { event, values } = flowCallback('google', { kind: 'link' }, actor, token);
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_expired');
+    expect(values.has('pre_auth_session')).toBe(false);
+    expect(values.has('auth_session')).toBe(false);
+    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9312' })).toBeNull();
   });
 });

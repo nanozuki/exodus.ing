@@ -56,6 +56,7 @@ it('attaches anonymous locals and enforces authentication for missing sessions',
   await attachLocals(event);
   expect(event.locals).toBe(locals);
   expect(event.locals.loggedInUser).toBeNull();
+  expect(event.locals.authSessionId).toBeNull();
   expect(() => event.locals.requireLoggedInUser('test')).toThrow();
   expect(mocks.validateSession).not.toHaveBeenCalled();
 });
@@ -69,6 +70,7 @@ it('refreshes the cookie with the same token on renewal and loads current identi
   const event = { cookies, locals: {} } as unknown as RequestEvent;
   await attachLocals(event);
   expect(event.locals.loggedInUser).toEqual({ id: 'user', name: 'Current', roles: [] });
+  expect(event.locals.authSessionId).toBe('session');
   expect(mocks.validateSession).toHaveBeenCalledWith(expect.anything(), { token: 'session.secret' });
   expect(cookies.set).toHaveBeenCalledTimes(1);
   expect(cookies.set).toHaveBeenCalledWith(
@@ -76,6 +78,20 @@ it('refreshes the cookie with the same token on renewal and loads current identi
     'session.secret',
     expect.objectContaining({ expires: session.expiresAt }),
   );
+});
+
+describe('attachLocals', () => {
+  it('attaches no user and no auth session ID for a session whose user no longer exists', async () => {
+    cookies.get.mockReturnValue('session.secret');
+    const session = { id: 'session', userId: 'gone', secretHash: 'hash', expiresAt: new Date('2026-05-01') };
+    mocks.validateSession.mockResolvedValue({ session, refresh: false });
+    mocks.findUser.mockResolvedValue(null);
+    mocks.roles.mockResolvedValue([]);
+    const event = { cookies, locals: {} } as unknown as RequestEvent;
+    await attachLocals(event);
+    expect(event.locals.loggedInUser).toBeNull();
+    expect(event.locals.authSessionId).toBeNull();
+  });
 });
 
 // A cookie jar that keeps values by name, so reads observe earlier writes and deletions.
@@ -126,8 +142,12 @@ const badRequest = expect.objectContaining({
   body: expect.objectContaining({ detail: expect.objectContaining({ tag: 'BAD_REQUEST' }) }),
 });
 
-const authState = { checks: { state: 'state', codeVerifier: 'verifier' }, next: '/console' };
-const googleState = { checks: { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' }, next: '/console' };
+const checks = { state: 'state', codeVerifier: 'verifier' };
+const authState = { checks, intent: { kind: 'sign_in', next: '/console' } } as const;
+const googleState = {
+  checks: { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' },
+  intent: { kind: 'sign_in', next: '/console' },
+} as const;
 
 describe('setSignInState', () => {
   it.each([
@@ -150,8 +170,10 @@ describe('setSignInState', () => {
 // Covers: setSignInState, takeSignInState
 it.each([
   ['github', authState],
-  ['github', { checks: authState.checks }],
+  ['github', { checks, intent: { kind: 'sign_in' } }],
   ['google', googleState],
+  ['telegram', { checks, intent: { kind: 'reauth', target: 'google' } }],
+  ['google', { checks, intent: { kind: 'link' } }],
 ] as const)('takes back the stored %s state %j once', (provider, state) => {
   const cookieJar = jar();
   setSignInState(cookieJar, provider, state);
@@ -179,6 +201,10 @@ describe('takeSignInState', () => {
   it.each([
     ['malformed JSON', '{'],
     ['a cookie written before PKCE', JSON.stringify({ state: 'state', next: '/console' })],
+    ['a cookie written before intents', JSON.stringify({ checks, next: '/console' })],
+    ['an unknown intent', JSON.stringify({ checks, intent: { kind: 'sudo' } })],
+    ['a reauth intent without a target', JSON.stringify({ checks, intent: { kind: 'reauth' } })],
+    ['a reauth intent with an unknown target', JSON.stringify({ checks, intent: { kind: 'reauth', target: 'x' } })],
     ['checks without a code verifier', JSON.stringify({ checks: { state: 'state' } })],
     ['checks with an empty code verifier', JSON.stringify({ checks: { state: 'state', codeVerifier: '' } })],
     ['checks with an empty nonce', JSON.stringify({ checks: { state: 'state', codeVerifier: 'v', nonce: '' } })],

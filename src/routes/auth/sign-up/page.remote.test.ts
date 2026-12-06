@@ -76,9 +76,9 @@ const toAuth = { status: 303, location: '/auth' };
 const github605 = { provider: 'github' as const, subject: '605' };
 
 describe('loadPageData', () => {
-  it('returns the prefill of the pending sign-up', async () => {
-    await pendingSignUp('500');
-    expect(await load()).toEqual({ username: 'login-500', name: 'GitHub Name' });
+  it('returns the pending sign-up for the pre-auth cookie', async () => {
+    await pendingSignUp('500', '/console');
+    expect(await load()).toEqual({ username: 'login-500', name: 'GitHub Name', provider: 'github', next: '/console' });
   });
 
   it.each([undefined, 'absent.secret'])('redirects the cookie %j to /auth without writing cookies', async (token) => {

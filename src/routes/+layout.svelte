@@ -2,8 +2,8 @@
   @component
   The application shell. Imports the application stylesheet and Google Fonts, renders the shared header and the page,
   and shows a spinner while navigating. The viewer comes from `loadLayoutData()`: a signed-in viewer gets a UserBadge
-  linking to their profile; a visitor gets a sign-in link whose `next` is the encoded current path, query, and hash,
-  except on the `/auth` sign-in page itself. On `/auth` the header's site logo is centered.
+  linking to their profile; a visitor gets a sign-in link whose `next` is the encoded current path, query, and hash.
+  On the `/auth` and `/auth/sign-up` pages the header shows only the site logo, centered, for every viewer.
 -->
 <script lang="ts">
   import '../app.css';
@@ -16,6 +16,7 @@
   let { children } = $props();
 
   const { user } = $derived(await loadLayoutData());
+  const isAuthPage = $derived(page.url.pathname === '/auth' || page.url.pathname === '/auth/sign-up');
 
   let current = $derived.by(() => {
     let url = page.url;
@@ -33,9 +34,7 @@
 </svelte:head>
 
 <div class="max-w-article mx-page-horizontal gap-y-l page:mx-auto flex min-h-svh flex-col">
-  <header
-    class="py-xs flex flex-row items-center {page.url.pathname === '/auth' ? 'justify-center' : 'justify-between'}"
-  >
+  <header class="py-xs flex flex-row items-center {isAuthPage ? 'justify-center' : 'justify-between'}">
     <a href="/" class="gap-x-xs flex flex-row items-center">
       <Logo --size="var(--spacing-xl)" />
       <p id="site-name" class="font-title text-4xl font-bold">EXODUS</p>
@@ -43,9 +42,11 @@
         <Loading --size="calc(var(--spacing) * 6)" />
       {/if}
     </a>
-    {#if user}
+    {#if isAuthPage}
+      <!-- Sign-in and sign-up pages show only the centered logo, whoever is viewing. -->
+    {:else if user}
       <UserBadge {user} />
-    {:else if page.url.pathname !== '/auth'}
+    {:else}
       <a class="text-accent" href={`/auth?next=${current}`}>登录或注册</a>
     {/if}
   </header>

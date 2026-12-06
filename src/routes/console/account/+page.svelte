@@ -1,14 +1,28 @@
 <!--
   @component
-  Shows the viewer from the console layout query, with the GitHub ID from `loadPageData`, and edits the username in a
-  dialog. The dialog form starts from the current username and shows field issues; Cancel closes it without
+  Shows the viewer's account as one table: the username from the console layout query, edited in a dialog, then one
+  row per sign-in method from `loadPageData`. The dialog form starts from the current username and shows field issues; Cancel closes it without
   submitting. Reopening the dialog resets the form, discarding the closed dialog's edits and issues, while the first
   mount keeps native-submission feedback. A successful submission navigates to the renamed profile; other submission
   errors go to the error page.
 
-  - username row: the username, edit `Dialog`
-    - `updateUsername` form: `Input` username, cancel `Button`, submit `Button`
-  - GitHub ID row: the GitHub ID
+  Each method row shows the provider and its subject, or 未绑定 when unlinked. Linking an unlinked
+  provider re-authenticates first: with one linked method, a dialog explains that the viewer verifies with that method
+  first, and that providers they are signed in to and have authorized may pass without showing a page; continuing
+  submits `startReauth` with that method. Otherwise it goes to `/auth?providers=<linked methods>&link=<provider>`. Unlinking asks for confirmation in a dialog
+  that names the methods left to sign in with; the unlink control is hidden while only one method is linked. A
+  `linked=<provider>` search parameter shows a success notice; `error=reauth_mismatch`, `provider_taken`,
+  `identity_taken`, or `link_expired` shows that failure's explanation, and other values show nothing.
+
+  - the link notice and the error, each when present
+  - account table:
+    - username row: the username, edit `Dialog`
+      - `updateUsername` form: `Input` username, cancel `Button`, submit `Button`
+    - one row per provider, in `loadPageData` order:
+      - linked: the provider, its subject, unlink `Dialog` when another method is linked
+        - `unlinkIdentity` form: the remaining-methods warning, form issues, cancel `Button`, submit `Button`
+      - unlinked: the provider, 未绑定, then a link `Dialog` with one linked method, or a link `ButtonLink` to `/auth`
+        - `startReauth` form: the re-authentication explanation, cancel `Button`, continue `Button`
 -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -16,10 +30,27 @@
   import Button from '#lib/component/Button.svelte';
   import Input from '#lib/component/Input.svelte';
   import Dialog from '#lib/component/Dialog.svelte';
-  import { loadPageData, updateUsername } from './page.remote';
+  import ButtonLink from '#lib/component/ButtonLink.svelte';
+  import type { IdentityProvider } from '#lib/models/user.js';
+  import { startReauth } from '../../auth/page.remote';
+  import { loadPageData, unlinkIdentity, updateUsername } from './page.remote';
+
+  const labels: Record<IdentityProvider, string> = { telegram: 'Telegram', google: 'Google', github: 'GitHub' };
+  const errors: Record<string, string> = {
+    reauth_mismatch: '验证身份时使用的账户不属于你，未绑定新的登录方式。',
+    provider_taken: '你已经绑定过这个提供方的登录方式。',
+    identity_taken: '这个账户已绑定到其他用户，无法绑定。',
+    link_expired: '绑定已过期或失效，请重新开始。',
+  };
 
   const { user } = $derived(await loadLayoutData({ pathname: page.url.pathname }));
-  const { githubId } = $derived(await loadPageData());
+  const { methods } = $derived(await loadPageData());
+  const linked = $derived(methods.filter((method) => method.subject !== null).map((method) => method.provider));
+  const linkedNotice = $derived.by(() => {
+    const provider = page.url.searchParams.get('linked');
+    return provider && provider in labels ? `已绑定 ${labels[provider as IdentityProvider]}。` : null;
+  });
+  const errorNotice = $derived(errors[page.url.searchParams.get('error') ?? ''] ?? null);
   let hasMountedUsernameForm = false;
 
   function resetUsernameOnRemount(form: HTMLFormElement) {
@@ -34,7 +65,13 @@
   <meta property="og:title" content="账户设置" />
 </svelte:head>
 
-<div id="account-setting" class="gap-x-m items-center">
+{#if linkedNotice}
+  <p role="status" class="text-accent">{linkedNotice}</p>
+{/if}
+{#if errorNotice}
+  <p role="alert" class="text-error">{errorNotice}</p>
+{/if}
+<div id="account-setting" class="gap-x-m gap-y-xs items-center">
   <p class="font-serif font-bold">用户名:</p>
   <p>{user.username}</p>
   <Dialog labelledby="username-dialog-title">
@@ -64,14 +101,94 @@
       </form>
     {/snippet}
   </Dialog>
-  <p class="font-serif font-bold">GitHub ID:</p>
-  <p>{githubId}</p>
+  {#each methods as { provider, subject } (provider)}
+    <p class="font-serif font-bold">{labels[provider]}:</p>
+    {#if subject !== null}
+      <p>{subject}</p>
+      {#if linked.length > 1}
+        {@const unlinkForm = unlinkIdentity.for(provider)}
+        {@const remaining = linked.filter((other) => other !== provider).map((other) => labels[other])}
+        {@const remainingList = remaining.join('、')}
+        <Dialog labelledby="unlink-{provider}-title">
+          {#snippet trigger()}
+            解绑
+          {/snippet}
+          {#snippet content(close)}
+            <div>
+              <h2 id="unlink-{provider}-title" class="font-serif font-bold">解绑 {labels[provider]}</h2>
+              <p class="text-warn">
+                {#if remaining.length === 1}
+                  解绑 {labels[provider]} 后，你将只能用 {remaining[0]} 登录，请确认你仍能登录此账户。
+                {:else}
+                  解绑 {labels[provider]} 后，你将只能用以下方式登录：{remainingList}。请确认你仍能登录这些账户。
+                {/if}
+              </p>
+            </div>
+            <form class="gap-y-m flex flex-col" {...unlinkForm}>
+              <input {...unlinkForm.fields.provider.as('hidden', provider)} />
+              {#each unlinkForm.fields.allIssues() ?? [] as issue (issue.message)}
+                <p class="text-error">{issue.message}</p>
+              {/each}
+              <div class="gap-x-m flex flex-row">
+                <div class="flex-1">
+                  <Button type="button" onclick={close}>取消</Button>
+                </div>
+                <div class="flex-1">
+                  <Button variant="danger" pending={unlinkForm.pending} type="submit">解绑</Button>
+                </div>
+              </div>
+            </form>
+          {/snippet}
+        </Dialog>
+      {:else}
+        <span></span>
+      {/if}
+    {:else}
+      <p class="text-subtle">未绑定</p>
+      {#if linked.length === 1}
+        {@const linkForm = startReauth.for(provider)}
+        {@const verifier = labels[linked[0]]}
+        <Dialog labelledby="link-{provider}-title">
+          {#snippet trigger()}
+            绑定
+          {/snippet}
+          {#snippet content(close)}
+            <div>
+              <h2 id="link-{provider}-title" class="font-serif font-bold">绑定 {labels[provider]}</h2>
+              <p>
+                为确保账户安全，需要先用你的 {verifier} 账户验证身份，验证通过后会继续跳转到 {labels[provider]}
+                完成绑定。如果你已登录并授权过这些网站，相应页面可能会一闪而过或不显示。
+              </p>
+            </div>
+            <form class="gap-x-m flex flex-row" {...linkForm}>
+              <input {...linkForm.fields.link.as('hidden', provider)} />
+              <div class="flex-1">
+                <Button type="button" onclick={close}>取消</Button>
+              </div>
+              <div class="flex-1">
+                <Button
+                  variant="primary"
+                  pending={linkForm.pending}
+                  {...linkForm.fields.provider.as('submit', linked[0])}
+                >
+                  继续
+                </Button>
+              </div>
+            </form>
+          {/snippet}
+        </Dialog>
+      {:else}
+        <ButtonLink class="text-center" href="/auth?providers={linked.join(',')}&link={provider}">绑定</ButtonLink>
+      {/if}
+    {/if}
+  {/each}
 </div>
 
 <style>
   #account-setting {
     display: grid;
     grid-template-columns: max-content max-content max-content;
-    grid-template-rows: auto auto;
+    /* In an auto-height grid, equal fractions size every row to the tallest one, so rows without a button match. */
+    grid-auto-rows: 1fr;
   }
 </style>

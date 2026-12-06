@@ -6,20 +6,24 @@ import { db } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
 import { deleteSessionCookie, readSessionCookie, sanitizeNext, setSessionCookie } from '#lib/server/transport/auth.js';
-import { cancelSignUp as cancelSignUpUseCase, completeSignUp, fetchSignUpPrefill } from '#lib/server/use-cases/user.js';
+import {
+  cancelSignUp as cancelSignUpUseCase,
+  completeSignUp,
+  fetchPendingSignUp,
+  type PendingSignUp,
+} from '#lib/server/use-cases/user.js';
 import { findUserById } from '#lib/server/repositories/user.js';
 import { getRolesOfUser } from '#lib/server/repositories/role.js';
 import { loadLayoutData } from '../../layout.remote';
 
 /**
- * Returns the sign-up form's initial `username` and `name` from `fetchSignUpPrefill` for the pre-auth cookie's token.
- * Without a live pending sign-up, redirects 302 to `/auth` and leaves the cookie, since a query cannot write cookies;
- * it expires with the pending sign-up.
+ * Returns `fetchPendingSignUp` for the pre-auth cookie's token. Without a live pending sign-up, redirects 302 to
+ * `/auth` and leaves the cookie, since a query cannot write cookies; it expires with the pending sign-up.
  */
-export const loadPageData = query(async (): Promise<{ username: string; name: string }> => {
+export const loadPageData = query(async (): Promise<PendingSignUp> => {
   const { cookies } = getRequestEvent();
   const token = readSessionCookie(cookies, 'pre_auth');
-  const prefill = token ? await fetchSignUpPrefill({ db, clock }, { token }) : null;
+  const prefill = token ? await fetchPendingSignUp({ db, clock }, { token }) : null;
   if (!prefill) redirect(302, '/auth');
   return prefill;
 });

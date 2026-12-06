@@ -5,11 +5,13 @@ const mocks = vi.hoisted(() => ({
   github: { createAuthUrl: vi.fn() },
   google: { createAuthUrl: vi.fn() },
   telegram: { createAuthUrl: vi.fn() },
+  locals: { requireLoggedInUser: vi.fn() },
+  getIdentitiesOfUser: vi.fn(),
 }));
 
 vi.mock('$app/server', () => ({
   form: (_schema: unknown, handler: object) => Object.assign(handler, { __: { type: 'form' } }),
-  getRequestEvent: () => ({ cookies: mocks.cookies }),
+  getRequestEvent: () => ({ cookies: mocks.cookies, locals: mocks.locals }),
 }));
 
 vi.mock('#lib/server/registry.js', () => ({
@@ -17,7 +19,9 @@ vi.mock('#lib/server/registry.js', () => ({
   signInProviders: { github: mocks.github, google: mocks.google, telegram: mocks.telegram },
 }));
 
-import { startSignIn } from './page.remote';
+vi.mock('#lib/server/repositories/user.js', () => ({ getIdentitiesOfUser: mocks.getIdentitiesOfUser }));
+
+import { startReauth, startSignIn } from './page.remote';
 
 const githubUrl = 'https://github.com/login/oauth/authorize?state=state';
 const googleUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=g-state';
@@ -36,6 +40,7 @@ beforeEach(() => {
 // The form mock exposes each server handler so the real cookie and redirect helpers run.
 type Handler = (input: object) => Promise<never>;
 const start = startSignIn as unknown as Handler;
+const reauth = startReauth as unknown as Handler;
 
 describe('startSignIn', () => {
   it.each([
@@ -47,17 +52,67 @@ describe('startSignIn', () => {
     async (provider, url, cookie, stored) => {
       await expect(start({ provider, next: '/console' })).rejects.toMatchObject({ status: 302, location: url });
       expect(mocks.cookies.set).toHaveBeenCalledWith(cookie, expect.any(String), expect.anything());
-      expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks: stored, next: '/console' });
+      expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({
+        checks: stored,
+        intent: { kind: 'sign_in', next: '/console' },
+      });
     },
   );
 
   it('leaves an empty next out of the stored state', async () => {
     await expect(start({ provider: 'github', next: '' })).rejects.toMatchObject({ status: 302 });
-    expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks });
+    expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks, intent: { kind: 'sign_in' } });
   });
 
   it('rejects an authorization URL outside the redirect allowlist', async () => {
     mocks.google.createAuthUrl.mockResolvedValue({ url: new URL('https://unexpected.example/authorize'), checks });
     await expect(start({ provider: 'google', next: '/console' })).rejects.toThrow('redirect_external_not_in_allowlist');
+  });
+});
+
+describe('startReauth', () => {
+  beforeEach(() => {
+    mocks.locals.requireLoggedInUser.mockReturnValue({ id: 'viewer' });
+    mocks.getIdentitiesOfUser.mockResolvedValue([{ provider: 'github', subject: '1', userId: 'viewer' }]);
+  });
+
+  it("redirects to the linked provider's authorization URL with a reauth intent for the target", async () => {
+    await expect(reauth({ provider: 'github', link: 'google' })).rejects.toMatchObject({
+      status: 302,
+      location: githubUrl,
+    });
+    expect(mocks.getIdentitiesOfUser).toHaveBeenCalledWith({}, 'viewer');
+    expect(mocks.cookies.set).toHaveBeenCalledWith('github_oauth_state', expect.any(String), expect.anything());
+    expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({
+      checks,
+      intent: { kind: 'reauth', target: 'google' },
+    });
+  });
+
+  it('propagates UNAUTHORIZED for an anonymous viewer without starting a round trip', async () => {
+    const unauthorized = { status: 401 };
+    mocks.locals.requireLoggedInUser.mockImplementation(() => {
+      throw unauthorized;
+    });
+    await expect(reauth({ provider: 'github', link: 'google' })).rejects.toBe(unauthorized);
+    expect(mocks.github.createAuthUrl).not.toHaveBeenCalled();
+  });
+
+  it('throws BAD_REQUEST for a provider the viewer has not linked', async () => {
+    await expect(reauth({ provider: 'telegram', link: 'google' })).rejects.toMatchObject({ status: 400 });
+    expect(mocks.telegram.createAuthUrl).not.toHaveBeenCalled();
+    expect(mocks.cookies.set).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the account page with provider_taken when the target is already linked', async () => {
+    mocks.getIdentitiesOfUser.mockResolvedValue([
+      { provider: 'github', subject: '1', userId: 'viewer' },
+      { provider: 'google', subject: 'g', userId: 'viewer' },
+    ]);
+    await expect(reauth({ provider: 'github', link: 'google' })).rejects.toMatchObject({
+      status: 303,
+      location: '/console/account?error=provider_taken',
+    });
+    expect(mocks.cookies.set).not.toHaveBeenCalled();
   });
 });

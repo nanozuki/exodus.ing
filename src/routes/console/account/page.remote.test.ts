@@ -1,21 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { throwError } from '#lib/errors.js';
 
-const mocks = vi.hoisted(() => ({ requireLoggedInUser: vi.fn(), getIdentitiesOfUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  requireLoggedInUser: vi.fn(),
+  getIdentitiesOfUser: vi.fn(),
+  deleteUserIdentity: vi.fn(),
+  refresh: vi.fn(),
+}));
 
 vi.mock('$app/server', () => ({
   form: (...args: unknown[]) => Object.assign(args.at(-1) as object, { __: { type: 'form' } }),
-  query: (...args: unknown[]) => Object.assign(args.at(-1) as object, { __: { type: 'query' } }),
+  // Each call runs the handler and exposes `refresh`, as a remote query's call result does.
+  query: (...args: unknown[]) => {
+    const handler = args.at(-1) as () => Promise<unknown>;
+    const call = () => Object.assign(handler(), { refresh: mocks.refresh });
+    return Object.assign(call, { __: { type: 'query' } });
+  },
   getRequestEvent: () => ({ locals: { requireLoggedInUser: mocks.requireLoggedInUser } }),
 }));
 
 vi.mock('#lib/server/registry.js', () => ({ db: { name: 'registry' } }));
 
-vi.mock('#lib/server/repositories/user.js', () => ({ getIdentitiesOfUser: mocks.getIdentitiesOfUser }));
+vi.mock('#lib/server/repositories/user.js', () => ({
+  getIdentitiesOfUser: mocks.getIdentitiesOfUser,
+  deleteUserIdentity: mocks.deleteUserIdentity,
+}));
 
-import { loadPageData } from './page.remote';
+import { loadPageData, unlinkIdentity, type AccountPageData } from './page.remote';
 
-const load = loadPageData as unknown as () => Promise<{ githubId: string | null }>;
+const load = loadPageData as unknown as () => Promise<AccountPageData>;
+const unlink = unlinkIdentity as unknown as (input: { provider: string }) => Promise<void>;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -23,20 +37,52 @@ beforeEach(() => {
 });
 
 describe('loadPageData', () => {
-  it("returns the subject of the viewer's github identity", async () => {
-    mocks.getIdentitiesOfUser.mockResolvedValue([{ provider: 'github', subject: '583231', userId: 'viewer' }]);
-    expect(await load()).toEqual({ githubId: '583231' });
+  it("lists every provider in display order with the viewer's subject, or null when unlinked", async () => {
+    mocks.getIdentitiesOfUser.mockResolvedValue([
+      { provider: 'github', subject: '583231', userId: 'viewer' },
+      { provider: 'telegram', subject: '42', userId: 'viewer' },
+    ]);
+    expect(await load()).toEqual({
+      methods: [
+        { provider: 'telegram', subject: '42' },
+        { provider: 'google', subject: null },
+        { provider: 'github', subject: '583231' },
+      ],
+    });
     expect(mocks.getIdentitiesOfUser).toHaveBeenCalledWith({ name: 'registry' }, 'viewer');
-  });
-
-  it('returns null for a viewer without a github identity', async () => {
-    mocks.getIdentitiesOfUser.mockResolvedValue([]);
-    expect(await load()).toEqual({ githubId: null });
   });
 
   it('requires login', async () => {
     mocks.requireLoggedInUser.mockImplementation(() => throwError('UNAUTHORIZED', { operation: 'settings' }));
     await expect(load()).rejects.toMatchObject({ status: 401 });
     expect(mocks.getIdentitiesOfUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('unlinkIdentity', () => {
+  it('removes the method and refreshes the page data', async () => {
+    mocks.deleteUserIdentity.mockResolvedValue(true);
+    mocks.getIdentitiesOfUser.mockResolvedValue([]);
+    await expect(unlink({ provider: 'google' })).resolves.toBeUndefined();
+    expect(mocks.deleteUserIdentity).toHaveBeenCalledWith(
+      { name: 'registry' },
+      { userId: 'viewer', provider: 'google' },
+    );
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it('raises a form issue and refreshes the page data when nothing was removed', async () => {
+    mocks.deleteUserIdentity.mockResolvedValue(false);
+    mocks.getIdentitiesOfUser.mockResolvedValue([]);
+    await expect(unlink({ provider: 'github' })).rejects.toMatchObject({
+      issues: [expect.objectContaining({ message: expect.any(String) })],
+    });
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it('requires login', async () => {
+    mocks.requireLoggedInUser.mockImplementation(() => throwError('UNAUTHORIZED', { operation: 'unlink' }));
+    await expect(unlink({ provider: 'github' })).rejects.toMatchObject({ status: 401 });
+    expect(mocks.deleteUserIdentity).not.toHaveBeenCalled();
   });
 });
