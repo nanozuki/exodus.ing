@@ -11,6 +11,8 @@ provider's sign-in state chooses the flow:
 - `link`: links the verified identity to the signed-in user.
 
 Linking flows end on `/console/account` with `linked=<provider>` or an `error`
-search parameter that the account page explains. The intent never grants
-anything by itself, and a callback whose flow preconditions fail never falls
-back to signing in.
+search parameter that the account page explains. A provider that returns without
+authorizing, because the user cancelled or it refused, sends sign-in back to
+`/auth` and linking back to `/console/account`, each with a notice, and discards
+any pending link. The intent never grants anything by itself, and a callback
+whose flow preconditions fail never falls back to signing in.

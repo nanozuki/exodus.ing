@@ -26,6 +26,15 @@ document until a complete review pass finds no remaining actionable issues.
 
 ## Approval boundary
 
+Work within the **agreed scope**: what the user asked for or approved, including
+plans, contracts, user-facing copy, and UI. Making the implementation meet the
+agreed scope stays within it, such as fixing a bug that makes code break an
+approved contract. When implementation, tests, or a review raise a problem or
+question that the agreed scope does not settle, including a gap or contradiction
+within it, report it to the user before changing anything for it: what you
+found, why it matters, the options, and your recommendation. Apply a fix after
+the user chooses one.
+
 Change the database schema in `src/lib/server/db/schema.ts` only when the user
 initiates or approves the change. When another task needs it, present the
 proposed diff and apply it after the user approves.

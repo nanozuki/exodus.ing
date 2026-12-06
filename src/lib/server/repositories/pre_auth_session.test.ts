@@ -74,13 +74,19 @@ describe('findPreAuthSessionById', () => {
 });
 
 describe('deletePreAuthSession', () => {
-  it('deletes the session', async () => {
+  it('deletes the session and returns true', async () => {
     await createPreAuthSession(database.db, signUpSession('deleted'), early);
-    await deletePreAuthSession(database.db, 'deleted');
+    expect(await deletePreAuthSession(database.db, 'deleted')).toBe(true);
     expect(await findPreAuthSessionById(database.db, 'deleted', PreAuthPurpose.SignUp)).toBeNull();
   });
 
-  it('does nothing for an unknown ID', async () => {
-    await expect(deletePreAuthSession(database.db, 'absent')).resolves.toBeUndefined();
+  it('returns false for an unknown ID', async () => {
+    expect(await deletePreAuthSession(database.db, 'absent')).toBe(false);
+  });
+
+  it('returns true to exactly one of several concurrent deletes', async () => {
+    await createPreAuthSession(database.db, signUpSession('contested'), early);
+    const results = await Promise.all([1, 2, 3].map(() => deletePreAuthSession(database.db, 'contested')));
+    expect(results.filter(Boolean)).toHaveLength(1);
   });
 });

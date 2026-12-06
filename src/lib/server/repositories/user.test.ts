@@ -124,7 +124,9 @@ describe('deleteUserIdentity', () => {
   it('deletes one of several identities and returns true', async () => {
     const user = await createUser(database.db, profile('unlinks-github'));
     await createUserIdentity(database.db, { provider: 'google', subject: 'g-unlinks-github', userId: user.id });
-    expect(await deleteUserIdentity(database.db, { userId: user.id, provider: 'github' })).toBe(true);
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-unlinks-github' }),
+    ).toBe(true);
     expect(await getIdentitiesOfUser(database.db, user.id)).toEqual([
       { provider: 'google', subject: 'g-unlinks-github', userId: user.id },
     ]);
@@ -132,14 +134,27 @@ describe('deleteUserIdentity', () => {
 
   it("keeps the user's only identity and returns false", async () => {
     const user = await createUser(database.db, profile('only-github'));
-    expect(await deleteUserIdentity(database.db, { userId: user.id, provider: 'github' })).toBe(false);
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-only-github' }),
+    ).toBe(false);
     expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);
   });
 
   it('returns false for a provider the user has no identity at', async () => {
     const user = await createUser(database.db, profile('no-telegram'));
     await createUserIdentity(database.db, { provider: 'google', subject: 'g-no-telegram', userId: user.id });
-    expect(await deleteUserIdentity(database.db, { userId: user.id, provider: 'telegram' })).toBe(false);
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'telegram', subject: 't-no-telegram' }),
+    ).toBe(false);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(2);
+  });
+
+  it('returns false, deleting nothing, when the identity at provider has another subject', async () => {
+    const user = await createUser(database.db, profile('relinked'));
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-relinked-new', userId: user.id });
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-relinked-old' }),
+    ).toBe(false);
     expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(2);
   });
 
@@ -147,8 +162,8 @@ describe('deleteUserIdentity', () => {
     const user = await createUser(database.db, profile('concurrent-unlink'));
     await createUserIdentity(database.db, { provider: 'google', subject: 'g-concurrent-unlink', userId: user.id });
     const results = await Promise.all([
-      deleteUserIdentity(database.db, { userId: user.id, provider: 'github' }),
-      deleteUserIdentity(database.db, { userId: user.id, provider: 'google' }),
+      deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-concurrent-unlink' }),
+      deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-concurrent-unlink' }),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);

@@ -150,14 +150,31 @@ describe('GET', () => {
   });
 
   it.each([
-    ['a missing code', 'state=state'],
     ['a missing state', 'code=code'],
     ['a state other than the stored one', 'code=code&state=forged'],
+    ['a cancellation without state', 'error=access_denied'],
+    ['a cancellation with a state other than the stored one', 'error=access_denied&state=forged'],
   ])('rejects %s as BAD_REQUEST without verifying the code', async (_name, query) => {
     const { event, values } = callback('/console', query);
 
     await expect(GET(event)).rejects.toMatchObject({ status: 400, body: { detail: { tag: 'BAD_REQUEST' } } });
     expect(state.verifyCallback).not.toHaveBeenCalled();
+    expect(values.has('github_oauth_state')).toBe(false);
+  });
+
+  it.each([
+    ['an error', 'error=access_denied&state=state', '/console', '/auth?error=sign_in_cancelled&next=%2Fconsole'],
+    ['neither code nor error', 'state=state', undefined, '/auth?error=sign_in_cancelled'],
+  ])('returns a cancelled sign-in with %s to the sign-in page', async (_name, query, next, location) => {
+    const { event, values } = callback(next, query);
+
+    const response = await GET(event);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(`https://exodus.test${location}`);
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+    expect(values.has('auth_session')).toBe(false);
+    expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('github_oauth_state')).toBe(false);
   });
 
@@ -239,15 +256,16 @@ describe('GET', () => {
   });
 });
 
-// A callback request for `provider` continuing `intent`, made by `viewer` (anonymous when absent) whose browser holds
-// `preAuthToken` in the pre-auth cookie when given.
+// A callback request for `provider` continuing `intent` with `query`, made by `viewer` (anonymous when absent) whose
+// browser holds `preAuthToken` in the pre-auth cookie when given.
 function flowCallback(
   provider: IdentityProvider,
   intent: object,
   viewer?: { userId: string; authSessionId: string },
   preAuthToken?: string,
+  query?: string,
 ) {
-  const { event, values } = callback(undefined, undefined, provider, {
+  const { event, values } = callback(undefined, query, provider, {
     [provider]: { checks: provider === 'google' ? googleChecks : checks, intent },
   });
   if (preAuthToken) values.set('pre_auth_session', preAuthToken);
@@ -318,10 +336,11 @@ describe('GET', () => {
   });
 
   it.each([
-    ['reauth', reauthGoogle],
-    ['link', { kind: 'link' }],
-  ])('rejects a %s callback without an auth session as UNAUTHORIZED, verifying nothing', async (_, intent) => {
-    const { event, values } = flowCallback('github', intent);
+    ['reauth', reauthGoogle, 'code=code&state=state'],
+    ['link', { kind: 'link' }, 'code=code&state=state'],
+    ['cancelled link', { kind: 'link' }, 'error=access_denied&state=state'],
+  ])('rejects a %s callback without an auth session as UNAUTHORIZED, verifying nothing', async (_, intent, query) => {
+    const { event, values } = flowCallback('github', intent, undefined, undefined, query);
 
     await expect(GET(event)).rejects.toMatchObject({ status: 401 });
     expect(state.verifyCallback).not.toHaveBeenCalled();
@@ -371,5 +390,30 @@ describe('GET', () => {
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('auth_session')).toBe(false);
     expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9312' })).toBeNull();
+  });
+
+  it('returns a cancelled re-authentication to the account page with link_cancelled', async () => {
+    const actor = await viewer('9320');
+    const { event, values } = flowCallback('github', reauthGoogle, actor, undefined, 'error=access_denied&state=state');
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_cancelled');
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+    expect(state.googleAuthUrl).not.toHaveBeenCalled();
+    expect(values.has('pre_auth_session')).toBe(false);
+  });
+
+  it('discards the account link of a cancelled link and returns to the account page with link_cancelled', async () => {
+    const actor = await viewer('9321');
+    const token = await accountLinkToken(actor, '9321');
+    const { event, values } = flowCallback('google', { kind: 'link' }, actor, token, 'error=access_denied&state=state');
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_cancelled');
+    expect(state.verifyGoogle).not.toHaveBeenCalled();
+    expect(values.has('pre_auth_session')).toBe(false);
+    expect(await findPreAuthSessionById(database.db, 'link-9321', PreAuthPurpose.AccountLink)).toBeNull();
   });
 });

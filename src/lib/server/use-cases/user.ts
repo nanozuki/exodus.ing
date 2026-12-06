@@ -183,9 +183,10 @@ export type AccountLinkResult = { status: 'linked' } | { status: 'identity_taken
  * Links `identity`, which the provider adapter has just verified, to the signed-in user, consuming the `account_link`
  * pre-auth session `token` names. `userId` and `authSessionId` come from the request's valid auth session. Returns
  * null, writing nothing, when the token names no live `account_link` session, or names one whose user, auth session,
- * or provider differs from `userId`, `authSessionId`, or `identity.provider`. Otherwise deletes that session on every
- * outcome, so each re-authentication links at most once, and adds the identity with `createUserIdentity`; its
- * conflicts become `identity_taken` and `provider_taken`, and other failures propagate.
+ * or provider differs from `userId`, `authSessionId`, or `identity.provider`. Otherwise claims that session by deleting
+ * it, so each re-authentication links at most once: a request that loses the claim to a concurrent one also returns
+ * null, adding nothing. The winner adds the identity with `createUserIdentity`, and the session stays deleted on every
+ * outcome; its conflicts become `identity_taken` and `provider_taken`, and other failures propagate.
  */
 export async function completeAccountLink(
   deps: { db: AppDatabase; clock: Clock },
@@ -205,7 +206,7 @@ export async function completeAccountLink(
   ) {
     return null;
   }
-  await deletePreAuthSession(deps.db, link.id);
+  if (!(await deletePreAuthSession(deps.db, link.id))) return null;
   try {
     await createUserIdentity(deps.db, { ...params.identity, userId: params.userId });
   } catch (error) {
@@ -216,4 +217,25 @@ export async function completeAccountLink(
     throw error;
   }
   return { status: 'linked' };
+}
+
+/**
+ * Discards the `account_link` pre-auth session `token` names, as when the provider being linked returns without
+ * authorizing. Deletes it only when it is live and its user, auth session, and provider equal `userId`,
+ * `authSessionId`, and `provider`, the checks `completeAccountLink` applies; any other token is a no-op, since an
+ * expired session is cleared when a pre-auth session is next created.
+ */
+export async function cancelAccountLink(
+  deps: { db: AppDatabase; clock: Clock },
+  params: { token: string; userId: string; authSessionId: string; provider: IdentityProvider },
+): Promise<void> {
+  const link = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.AccountLink });
+  if (
+    link &&
+    link.payload.userId === params.userId &&
+    link.payload.authSessionId === params.authSessionId &&
+    link.payload.provider === params.provider
+  ) {
+    await deletePreAuthSession(deps.db, link.id);
+  }
 }

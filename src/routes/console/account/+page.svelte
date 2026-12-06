@@ -12,7 +12,8 @@
   submits `startReauth` with that method. Otherwise it goes to `/auth?providers=<linked methods>&link=<provider>`. Unlinking asks for confirmation in a dialog
   that names the methods left to sign in with; the unlink control is hidden while only one method is linked. A
   `linked=<provider>` search parameter shows a success notice; `error=reauth_mismatch`, `provider_taken`,
-  `identity_taken`, or `link_expired` shows that failure's explanation, and other values show nothing.
+  `identity_taken`, or `link_expired` shows that failure's explanation, `link_cancelled` shows 未完成授权, and other values show
+  nothing. The unlink form submits the subject the page showed, so a method changed elsewhere is not removed.
 
   - the link notice and the error, each when present
   - account table:
@@ -41,6 +42,7 @@
     provider_taken: '你已经绑定过这个提供方的登录方式。',
     identity_taken: '这个账户已绑定到其他用户，无法绑定。',
     link_expired: '绑定已过期或失效，请重新开始。',
+    link_cancelled: '未完成授权',
   };
 
   const { user } = $derived(await loadLayoutData({ pathname: page.url.pathname }));
@@ -126,6 +128,7 @@
             </div>
             <form class="gap-y-m flex flex-col" {...unlinkForm}>
               <input {...unlinkForm.fields.provider.as('hidden', provider)} />
+              <input {...unlinkForm.fields.subject.as('hidden', subject)} />
               {#each unlinkForm.fields.allIssues() ?? [] as issue (issue.message)}
                 <p class="text-error">{issue.message}</p>
               {/each}

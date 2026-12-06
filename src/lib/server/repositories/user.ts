@@ -75,13 +75,14 @@ export async function createUserIdentity(db: AppDatabase, identity: UserIdentity
 }
 
 /**
- * Deletes the user's identity at `provider` unless it is the user's only identity, and returns whether it deleted one.
- * The count and the delete run in one transaction, so concurrent deletes never leave the user without an identity.
- * Returns false, deleting nothing, when the user has no identity at `provider` or has no other identity.
+ * Deletes the user's identity at `provider` whose provider user ID is `subject`, unless it is the user's only identity,
+ * and returns whether it deleted one. The count and the delete run in one transaction, so concurrent deletes never
+ * leave the user without an identity. Returns false, deleting nothing, when the user has no identity at `provider`, has
+ * one with another subject, as after unlinking and relinking elsewhere, or has no other identity.
  */
 export async function deleteUserIdentity(
   db: AppDatabase,
-  params: { userId: string; provider: IdentityProvider },
+  params: { userId: string; provider: IdentityProvider; subject: string },
 ): Promise<boolean> {
   return wrap('deleteUserIdentity', async () =>
     db.transaction(async (tx) => {
@@ -90,7 +91,13 @@ export async function deleteUserIdentity(
       if ((await tx.$count(tUserIdentity, eq(tUserIdentity.userId, params.userId))) < 2) return false;
       const deleted = await tx
         .delete(tUserIdentity)
-        .where(and(eq(tUserIdentity.userId, params.userId), eq(tUserIdentity.provider, params.provider)))
+        .where(
+          and(
+            eq(tUserIdentity.userId, params.userId),
+            eq(tUserIdentity.provider, params.provider),
+            eq(tUserIdentity.subject, params.subject),
+          ),
+        )
         .returning({ subject: tUserIdentity.subject });
       return deleted.length > 0;
     }),

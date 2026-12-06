@@ -8,9 +8,11 @@
   With a known provider in the `link` search parameter, the page is titled 验证身份 instead and its buttons submit
   `startReauth` with that `link`, which re-checks it; `next` and the simulated-login link are then omitted.
 
-  Submission errors go to the error page. The simulated-login link appears only when `PROD` is false; the testing remote
+  `error=sign_in_cancelled`, set when a provider returns without authorizing, shows 未完成授权; other values show
+  nothing. Submission errors go to the error page. The simulated-login link appears only when `PROD` is false; the testing remote
   enforces its own environment check.
 
+  - the cancellation notice, when present
   - `startSignIn` form, or `startReauth` form in link mode:
     - In link mode, a note to verify with a linked method first, and that providers the viewer is signed in to and
       has authorized may pass without showing a page
@@ -39,6 +41,7 @@
     return known.length > 0 ? known : providers;
   });
   const title = $derived(link ? '验证身份' : '登录或注册');
+  const cancelled = $derived(page.url.searchParams.get('error') === 'sign_in_cancelled');
 </script>
 
 <svelte:head>
@@ -67,6 +70,9 @@
 {/snippet}
 
 <p class="text-center font-serif text-2xl font-bold">{title}</p>
+{#if cancelled}
+  <p role="alert" class="text-error text-center">未完成授权</p>
+{/if}
 {#if link}
   <form {...startReauth} class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]">
     <p class="text-muted">

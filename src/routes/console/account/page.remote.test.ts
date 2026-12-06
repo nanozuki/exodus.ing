@@ -29,7 +29,7 @@ vi.mock('#lib/server/repositories/user.js', () => ({
 import { loadPageData, unlinkIdentity, type AccountPageData } from './page.remote';
 
 const load = loadPageData as unknown as () => Promise<AccountPageData>;
-const unlink = unlinkIdentity as unknown as (input: { provider: string }) => Promise<void>;
+const unlink = unlinkIdentity as unknown as (input: { provider: string; subject: string }) => Promise<void>;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -63,26 +63,25 @@ describe('unlinkIdentity', () => {
   it('removes the method and refreshes the page data', async () => {
     mocks.deleteUserIdentity.mockResolvedValue(true);
     mocks.getIdentitiesOfUser.mockResolvedValue([]);
-    await expect(unlink({ provider: 'google' })).resolves.toBeUndefined();
+    await expect(unlink({ provider: 'google', subject: 'g-1' })).resolves.toBeUndefined();
     expect(mocks.deleteUserIdentity).toHaveBeenCalledWith(
       { name: 'registry' },
-      { userId: 'viewer', provider: 'google' },
+      { userId: 'viewer', provider: 'google', subject: 'g-1' },
     );
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
-  it('raises a form issue and refreshes the page data when nothing was removed', async () => {
+  it('raises a form issue without refreshing the page data when nothing was removed', async () => {
     mocks.deleteUserIdentity.mockResolvedValue(false);
-    mocks.getIdentitiesOfUser.mockResolvedValue([]);
-    await expect(unlink({ provider: 'github' })).rejects.toMatchObject({
-      issues: [expect.objectContaining({ message: expect.any(String) })],
+    await expect(unlink({ provider: 'github', subject: '1' })).rejects.toMatchObject({
+      issues: [expect.objectContaining({ message: '解绑失败：登录方式已变更，请刷新界面' })],
     });
-    expect(mocks.refresh).toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('requires login', async () => {
     mocks.requireLoggedInUser.mockImplementation(() => throwError('UNAUTHORIZED', { operation: 'unlink' }));
-    await expect(unlink({ provider: 'github' })).rejects.toMatchObject({ status: 401 });
+    await expect(unlink({ provider: 'github', subject: '1' })).rejects.toMatchObject({ status: 401 });
     expect(mocks.deleteUserIdentity).not.toHaveBeenCalled();
   });
 });
