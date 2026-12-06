@@ -16,3 +16,8 @@ authorizing, because the user cancelled or it refused, sends sign-in back to
 `/auth` and linking back to `/console/account`, each with a notice, and discards
 any pending link. The intent never grants anything by itself, and a callback
 whose flow preconditions fail never falls back to signing in.
+
+Each provider keeps one round trip in progress, and a newer one replaces the
+older. Replacement is one-way: a callback from a replaced round trip fails
+without consuming, cancelling, or clearing the newer one, and linking never
+touches a pending sign-up.

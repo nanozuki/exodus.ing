@@ -173,13 +173,13 @@ it.each([
   ['github', { checks, intent: { kind: 'sign_in' } }],
   ['google', googleState],
   ['telegram', { checks, intent: { kind: 'reauth', target: 'google' } }],
-  ['google', { checks, intent: { kind: 'link' } }],
+  ['google', { checks, intent: { kind: 'link', token: 'link.secret' } }],
 ] as const)('takes back the stored %s state %j once', (provider, state) => {
   const cookieJar = jar();
   setSignInState(cookieJar, provider, state);
-  expect(takeSignInState(cookieJar, provider)).toEqual(state);
+  expect(takeSignInState(cookieJar, provider, state.checks.state)).toEqual(state);
   expect(cookieJar.delete).toHaveBeenCalledWith(`${provider}_oauth_state`, { path: '/' });
-  expect(() => takeSignInState(cookieJar, provider)).toThrow(badRequest);
+  expect(() => takeSignInState(cookieJar, provider, state.checks.state)).toThrow(badRequest);
 });
 
 // Covers: setSignInState, takeSignInState
@@ -187,15 +187,28 @@ it("keeps one provider's state when another provider's state is taken", () => {
   const cookieJar = jar();
   setSignInState(cookieJar, 'github', authState);
   setSignInState(cookieJar, 'google', googleState);
-  expect(takeSignInState(cookieJar, 'google')).toEqual(googleState);
-  expect(takeSignInState(cookieJar, 'github')).toEqual(authState);
+  expect(takeSignInState(cookieJar, 'google', 'g-state')).toEqual(googleState);
+  expect(takeSignInState(cookieJar, 'github', 'state')).toEqual(authState);
 });
 
 describe('takeSignInState', () => {
   it('throws BAD_REQUEST when only another provider has a stored state', () => {
     const cookieJar = jar();
     setSignInState(cookieJar, 'github', authState);
-    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
+    expect(() => takeSignInState(cookieJar, 'google', 'state')).toThrow(badRequest);
+    expect(cookieJar.get('github_oauth_state')).toBeDefined();
+  });
+
+  it.each([
+    ['a missing state', null],
+    ['an empty state', ''],
+    ['a state other than the stored one', 'forged'],
+  ])('throws BAD_REQUEST for %s and keeps the stored state for its own callback', (_name, state) => {
+    const cookieJar = jar();
+    setSignInState(cookieJar, 'google', googleState);
+    expect(() => takeSignInState(cookieJar, 'google', state)).toThrow(badRequest);
+    expect(cookieJar.delete).not.toHaveBeenCalled();
+    expect(takeSignInState(cookieJar, 'google', 'g-state')).toEqual(googleState);
   });
 
   it.each([
@@ -205,13 +218,14 @@ describe('takeSignInState', () => {
     ['an unknown intent', JSON.stringify({ checks, intent: { kind: 'sudo' } })],
     ['a reauth intent without a target', JSON.stringify({ checks, intent: { kind: 'reauth' } })],
     ['a reauth intent with an unknown target', JSON.stringify({ checks, intent: { kind: 'reauth', target: 'x' } })],
+    ['a link intent without a token', JSON.stringify({ checks, intent: { kind: 'link' } })],
     ['checks without a code verifier', JSON.stringify({ checks: { state: 'state' } })],
     ['checks with an empty code verifier', JSON.stringify({ checks: { state: 'state', codeVerifier: '' } })],
     ['checks with an empty nonce', JSON.stringify({ checks: { state: 'state', codeVerifier: 'v', nonce: '' } })],
-  ])('throws BAD_REQUEST for %s and deletes the cookie', (_name, value) => {
+  ])('throws BAD_REQUEST for %s and keeps the cookie', (_name, value) => {
     const cookieJar = jar();
     cookieJar.set('google_oauth_state', value, { path: '/' });
-    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
-    expect(cookieJar.get('google_oauth_state')).toBeUndefined();
+    expect(() => takeSignInState(cookieJar, 'google', 'state')).toThrow(badRequest);
+    expect(cookieJar.get('google_oauth_state')).toBe(value);
   });
 });
