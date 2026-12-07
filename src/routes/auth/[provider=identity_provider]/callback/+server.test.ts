@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
-import { createUser, createUserIdentity, findUserByIdentity } from '#lib/server/repositories/user.js';
+import { createUser, createUserIdentity, findUserIdentity } from '#lib/server/repositories/user.js';
 import { validateSession } from '#lib/server/use-cases/session.js';
 import { confirmReauthentication } from '#lib/server/use-cases/user.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
@@ -83,15 +83,16 @@ async function storedPayload(values: Map<string, string>) {
 }
 
 describe('GET', () => {
-  it('signs a known GitHub identity in and redirects to next', async () => {
+  it('signs a known GitHub identity in, refreshing its display name, and redirects to next', async () => {
     const user = await createUser(database.db, {
       username: 'returning',
       name: 'Returning',
       aboutMe: '',
-      identity: { provider: 'github', subject: '9001' },
+      identity: { provider: 'github', subject: '9001', displayName: null },
     });
     state.verifyCallback.mockResolvedValue({
       identity: { provider: 'github', subject: '9001' },
+      displayName: 'renamed-login',
       hints: { username: 'renamed-login', name: 'Renamed' },
     });
     const { event, values } = callback('/console');
@@ -105,11 +106,15 @@ describe('GET', () => {
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('state.state')).toBe(false);
     expect(state.verifyCallback).toHaveBeenCalledWith({ response: { code: 'code' }, checks });
+    expect(await findUserIdentity(database.db, { provider: 'github', subject: '9001' })).toMatchObject({
+      displayName: 'renamed-login',
+    });
   });
 
   it('sends an unknown GitHub identity to the sign-up page without creating a user', async () => {
     state.verifyCallback.mockResolvedValue({
       identity: { provider: 'github', subject: '9002' },
+      displayName: 'newcomer',
       hints: { username: 'newcomer', name: 'New Comer' },
     });
     const { event, values } = callback('/console');
@@ -119,9 +124,10 @@ describe('GET', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('https://exodus.test/auth/sign-up');
     expect(values.has('auth_session')).toBe(false);
-    expect(await findUserByIdentity(database.db, { provider: 'github', subject: '9002' })).toBeNull();
+    expect(await findUserIdentity(database.db, { provider: 'github', subject: '9002' })).toBeNull();
     expect(await storedPayload(values)).toEqual({
       identity: { provider: 'github', subject: '9002' },
+      displayName: 'newcomer',
       hints: { username: 'newcomer', name: 'New Comer' },
       next: '/console',
     });
@@ -132,7 +138,7 @@ describe('GET', () => {
       username: 'returning-unsafe',
       name: 'Returning Unsafe',
       aboutMe: '',
-      identity: { provider: 'github', subject: '9100' },
+      identity: { provider: 'github', subject: '9100', displayName: null },
     });
     state.verifyCallback.mockResolvedValue({
       identity: { provider: 'github', subject: '9100' },
@@ -212,7 +218,7 @@ describe('GET', () => {
       username: 'returning-google',
       name: 'Returning Google',
       aboutMe: '',
-      identity: { provider: 'google', subject: 'google-sub-1' },
+      identity: { provider: 'google', subject: 'google-sub-1', displayName: null },
     });
     state.verifyGoogle.mockResolvedValue({
       identity: { provider: 'google', subject: 'google-sub-1' },
@@ -248,7 +254,7 @@ describe('GET', () => {
 
     expect(response.headers.get('location')).toBe('https://exodus.test/auth/sign-up');
     expect(values.has('auth_session')).toBe(false);
-    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'google-sub-2' })).toBeNull();
+    expect(await findUserIdentity(database.db, { provider: 'google', subject: 'google-sub-2' })).toBeNull();
     expect(await storedPayload(values)).toEqual({
       identity: { provider: 'google', subject: 'google-sub-2' },
       hints: { name: 'Google Newcomer' },
@@ -295,7 +301,7 @@ async function viewer(subject: string) {
     username: `viewer-${subject}`,
     name: `Viewer ${subject}`,
     aboutMe: '',
-    identity: { provider: 'github', subject },
+    identity: { provider: 'github', subject, displayName: null },
   });
   return { userId: user.id, authSessionId: `auth-${subject}` };
 }
@@ -321,7 +327,11 @@ const pendingSignUp = 'sign-up.secret';
 describe('GET', () => {
   it('chains a confirmed re-authentication to the target provider with a link intent carrying the grant', async () => {
     const actor = await viewer('9300');
-    state.verifyCallback.mockResolvedValue({ identity: { provider: 'github', subject: '9300' }, hints: {} });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9300' },
+      displayName: 'login-9300',
+      hints: {},
+    });
     const targetChecks = { ...googleChecks, state: 'google-state' };
     state.googleAuthUrl.mockResolvedValue({
       url: new URL('https://accounts.google.com/o/auth?x=1'),
@@ -343,6 +353,9 @@ describe('GET', () => {
     });
     expect(values.get('pre_auth_session')).toBe(pendingSignUp);
     expect(values.has('auth_session')).toBe(false);
+    expect(await findUserIdentity(database.db, { provider: 'github', subject: '9300' })).toMatchObject({
+      displayName: 'login-9300',
+    });
   });
 
   it('redirects a re-authentication with another account to the account page with reauth_mismatch', async () => {
@@ -374,15 +387,20 @@ describe('GET', () => {
   it("links the verified identity with the intent's grant, leaving a pending sign-up cookie", async () => {
     const actor = await viewer('9310');
     const token = await accountLinkToken(actor, '9310');
-    state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9310' }, hints: {} });
+    state.verifyGoogle.mockResolvedValue({
+      identity: { provider: 'google', subject: 'g-9310' },
+      displayName: 'Google 9310',
+      hints: {},
+    });
     const { event, values } = flowCallback('google', { kind: 'link', token }, actor);
     values.set('pre_auth_session', pendingSignUp);
 
     const response = await GET(event);
 
     expect(response.headers.get('location')).toBe('https://exodus.test/console/account?linked=google');
-    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9310' })).toMatchObject({
-      id: actor.userId,
+    expect(await findUserIdentity(database.db, { provider: 'google', subject: 'g-9310' })).toMatchObject({
+      userId: actor.userId,
+      displayName: 'Google 9310',
     });
     expect(values.get('pre_auth_session')).toBe(pendingSignUp);
     expect(values.has('state.state')).toBe(false);
@@ -390,7 +408,12 @@ describe('GET', () => {
 
   it('redirects an identity another account holds to the account page with identity_taken', async () => {
     const holder = await viewer('9311-holder');
-    await createUserIdentity(database.db, { provider: 'google', subject: 'g-9311', userId: holder.userId });
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-9311',
+      userId: holder.userId,
+      displayName: null,
+    });
     const actor = await viewer('9311');
     const token = await accountLinkToken(actor, '9311');
     state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9311' }, hints: {} });
@@ -410,7 +433,7 @@ describe('GET', () => {
 
     expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=expired');
     expect(values.has('auth_session')).toBe(false);
-    expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9312' })).toBeNull();
+    expect(await findUserIdentity(database.db, { provider: 'google', subject: 'g-9312' })).toBeNull();
   });
 
   it('returns a cancelled re-authentication to the account page with cancelled', async () => {

@@ -69,8 +69,8 @@ export class GoogleSignIn implements SignInProvider {
    * Checks `response.iss` against Google's issuer, which Google's discovery announces under RFC 9207, then exchanges
    * `response.code` with `checks.codeVerifier` and the redirect URI, and validates the ID token in the token response:
    * its signature against Google's published keys, `iss`, `aud` equal to the client ID, `exp`, and `nonce` equal to
-   * `checks.nonce`. Returns provider `google` with the token's `sub` as the subject, its `name` as both the username
-   * and name hints when set; email is neither requested nor used. Checks without a `nonce` throw BAD_REQUEST. A
+   * `checks.nonce`. Returns provider `google` with the token's `sub` as the subject, and its nonempty `name` as the
+   * display name and both the username and name hints when set; email is neither requested nor used. Checks without a `nonce` throw BAD_REQUEST. A
    * failed discovery throws EXTERNAL_API_ERROR for the operation `Google OIDC 发现`. Any other failure throws
    * EXTERNAL_API_ERROR for the operation `Google 登录`: a missing or different `response.iss`, rejected before the token
    * request, a token response carrying an OAuth `error`, a missing ID token, an ID token failing any check, a network
@@ -99,9 +99,11 @@ export class GoogleSignIn implements SignInProvider {
       });
       const claims = tokens.claims()!;
       const name = typeof claims.name === 'string' && claims.name.length > 0 ? claims.name : undefined;
+      if (name === undefined) return { identity: { provider: 'google', subject: claims.sub }, hints: {} };
       return {
         identity: { provider: 'google', subject: claims.sub },
-        hints: name === undefined ? {} : { username: name, name },
+        displayName: name,
+        hints: { username: name, name },
       };
     } catch (e) {
       return throwError('EXTERNAL_API_ERROR', {

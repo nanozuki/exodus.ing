@@ -6,10 +6,11 @@ import {
   createUserIdentity,
   deleteUserIdentity,
   findUserById,
-  findUserByIdentity,
+  findUserIdentity,
   getIdentitiesOfUser,
   getUsers,
   updateUser,
+  updateUserIdentity,
 } from './user';
 
 let database: TestDatabase;
@@ -23,7 +24,12 @@ afterAll(async () => {
 }, 120_000);
 
 function profile(username: string) {
-  return { username, name: `Name of ${username}`, aboutMe: '', identity: githubIdentity(`gh-${username}`) };
+  return {
+    username,
+    name: `Name of ${username}`,
+    aboutMe: '',
+    identity: { ...githubIdentity(`gh-${username}`), displayName: null },
+  };
 }
 
 function githubIdentity(subject: string) {
@@ -41,23 +47,27 @@ describe('createUser', () => {
     expect(user.verifyCode).toMatch(/^[a-z0-9]{32}$/);
   });
 
-  it('stores the identity so it finds the new user', async () => {
-    const user = await createUser(database.db, profile('with-identity'));
-    expect(await findUserByIdentity(database.db, githubIdentity('gh-with-identity'))).toEqual(user);
+  it('stores the identity, with its display name, for the new user', async () => {
+    const attempt = profile('with-identity');
+    const user = await createUser(database.db, { ...attempt, identity: { ...attempt.identity, displayName: 'octo' } });
     expect(await getIdentitiesOfUser(database.db, user.id)).toEqual([
-      { ...githubIdentity('gh-with-identity'), userId: user.id },
+      { ...githubIdentity('gh-with-identity'), userId: user.id, displayName: 'octo' },
     ]);
   });
 
   it('throws PARAMETER_INVALID on username for a taken username and stores no identity', async () => {
     const db = database.db;
     await createUser(db, profile('taken-on-create'));
-    const attempt = { ...profile('taken-on-create'), name: 'Other', identity: githubIdentity('gh-taken-retry') };
+    const attempt = {
+      ...profile('taken-on-create'),
+      name: 'Other',
+      identity: { ...githubIdentity('gh-taken-retry'), displayName: null },
+    };
     await expect(createUser(db, attempt)).rejects.toMatchObject({
       status: 400,
       body: { detail: { tag: 'PARAMETER_INVALID', value: { username: '用户名已存在' } } },
     });
-    expect(await findUserByIdentity(db, githubIdentity('gh-taken-retry'))).toBeNull();
+    expect(await findUserIdentity(db, githubIdentity('gh-taken-retry'))).toBeNull();
   });
 
   it('throws PARAMETER_INVALID on name for a taken name', async () => {
@@ -71,7 +81,10 @@ describe('createUser', () => {
   it('throws DATABASE_ERROR for an identity another user holds and stores no user', async () => {
     const db = database.db;
     await createUser(db, profile('identity-owner'));
-    const attempt = { ...profile('identity-copy'), identity: githubIdentity('gh-identity-owner') };
+    const attempt = {
+      ...profile('identity-copy'),
+      identity: { ...githubIdentity('gh-identity-owner'), displayName: null },
+    };
     await expect(createUser(db, attempt)).rejects.toMatchObject({
       body: { detail: { tag: 'DATABASE_ERROR', value: { operation: 'createUser' } } },
     });
@@ -80,29 +93,31 @@ describe('createUser', () => {
 });
 
 describe('createUserIdentity', () => {
-  it('adds a sign-in method that finds the user', async () => {
+  it('adds a sign-in method, with its display name, to the user', async () => {
     const user = await createUser(database.db, profile('links-google'));
-    const identity = { provider: 'google' as const, subject: 'g-links-google', userId: user.id };
+    const identity = { provider: 'google' as const, subject: 'g-links-google', userId: user.id, displayName: 'G' };
     expect(await createUserIdentity(database.db, identity)).toEqual(identity);
-    expect(await findUserByIdentity(database.db, identity)).toEqual(user);
+    expect(await findUserIdentity(database.db, identity)).toEqual(identity);
   });
 
   it('throws PARAMETER_INVALID on identity for an identity another user holds, writing nothing', async () => {
     const owner = await createUser(database.db, profile('identity-holder'));
     const other = await createUser(database.db, profile('identity-taker'));
     await expect(
-      createUserIdentity(database.db, { ...githubIdentity('gh-identity-holder'), userId: other.id }),
+      createUserIdentity(database.db, { ...githubIdentity('gh-identity-holder'), userId: other.id, displayName: null }),
     ).rejects.toMatchObject({
       status: 400,
       body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
     });
-    expect(await findUserByIdentity(database.db, githubIdentity('gh-identity-holder'))).toEqual(owner);
+    expect(await findUserIdentity(database.db, githubIdentity('gh-identity-holder'))).toMatchObject({
+      userId: owner.id,
+    });
   });
 
   it("throws PARAMETER_INVALID on identity for the user's own identity", async () => {
     const user = await createUser(database.db, profile('readds-own'));
     await expect(
-      createUserIdentity(database.db, { ...githubIdentity('gh-readds-own'), userId: user.id }),
+      createUserIdentity(database.db, { ...githubIdentity('gh-readds-own'), userId: user.id, displayName: null }),
     ).rejects.toMatchObject({
       body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
     });
@@ -111,7 +126,7 @@ describe('createUserIdentity', () => {
   it('throws PARAMETER_INVALID on provider when the user already has that provider, writing nothing', async () => {
     const user = await createUser(database.db, profile('second-github'));
     await expect(
-      createUserIdentity(database.db, { ...githubIdentity('gh-second-github-2'), userId: user.id }),
+      createUserIdentity(database.db, { ...githubIdentity('gh-second-github-2'), userId: user.id, displayName: null }),
     ).rejects.toMatchObject({
       status: 400,
       body: { detail: { tag: 'PARAMETER_INVALID', value: { provider: expect.any(String) } } },
@@ -123,12 +138,17 @@ describe('createUserIdentity', () => {
 describe('deleteUserIdentity', () => {
   it('deletes one of several identities and returns true', async () => {
     const user = await createUser(database.db, profile('unlinks-github'));
-    await createUserIdentity(database.db, { provider: 'google', subject: 'g-unlinks-github', userId: user.id });
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-unlinks-github',
+      userId: user.id,
+      displayName: null,
+    });
     expect(
       await deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-unlinks-github' }),
     ).toBe(true);
     expect(await getIdentitiesOfUser(database.db, user.id)).toEqual([
-      { provider: 'google', subject: 'g-unlinks-github', userId: user.id },
+      { provider: 'google', subject: 'g-unlinks-github', userId: user.id, displayName: null },
     ]);
   });
 
@@ -142,7 +162,12 @@ describe('deleteUserIdentity', () => {
 
   it('returns false for a provider the user has no identity at', async () => {
     const user = await createUser(database.db, profile('no-telegram'));
-    await createUserIdentity(database.db, { provider: 'google', subject: 'g-no-telegram', userId: user.id });
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-no-telegram',
+      userId: user.id,
+      displayName: null,
+    });
     expect(
       await deleteUserIdentity(database.db, { userId: user.id, provider: 'telegram', subject: 't-no-telegram' }),
     ).toBe(false);
@@ -151,7 +176,12 @@ describe('deleteUserIdentity', () => {
 
   it('returns false, deleting nothing, when the identity at provider has another subject', async () => {
     const user = await createUser(database.db, profile('relinked'));
-    await createUserIdentity(database.db, { provider: 'google', subject: 'g-relinked-new', userId: user.id });
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-relinked-new',
+      userId: user.id,
+      displayName: null,
+    });
     expect(
       await deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-relinked-old' }),
     ).toBe(false);
@@ -160,7 +190,12 @@ describe('deleteUserIdentity', () => {
 
   it('leaves one identity when both of two are deleted concurrently', async () => {
     const user = await createUser(database.db, profile('concurrent-unlink'));
-    await createUserIdentity(database.db, { provider: 'google', subject: 'g-concurrent-unlink', userId: user.id });
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-concurrent-unlink',
+      userId: user.id,
+      displayName: null,
+    });
     const results = await Promise.all([
       deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-concurrent-unlink' }),
       deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-concurrent-unlink' }),
@@ -170,9 +205,57 @@ describe('deleteUserIdentity', () => {
   });
 });
 
-describe('findUserByIdentity', () => {
+describe('findUserIdentity', () => {
+  it('returns the identity naming its owner', async () => {
+    const user = await createUser(database.db, profile('found-identity'));
+    expect(await findUserIdentity(database.db, githubIdentity('gh-found-identity'))).toEqual({
+      ...githubIdentity('gh-found-identity'),
+      userId: user.id,
+      displayName: null,
+    });
+  });
+
   it('returns null for an unknown subject', async () => {
-    expect(await findUserByIdentity(database.db, githubIdentity('gh-nobody'))).toBeNull();
+    expect(await findUserIdentity(database.db, githubIdentity('gh-nobody'))).toBeNull();
+  });
+
+  it('returns null for a known subject at another provider', async () => {
+    await createUser(database.db, profile('other-provider'));
+    expect(await findUserIdentity(database.db, { provider: 'google', subject: 'gh-other-provider' })).toBeNull();
+  });
+});
+
+describe('updateUserIdentity', () => {
+  it('sets the display name of only the given identity', async () => {
+    const user = await createUser(database.db, profile('renamed'));
+    await createUserIdentity(database.db, {
+      provider: 'google',
+      subject: 'g-renamed',
+      userId: user.id,
+      displayName: 'G',
+    });
+    await updateUserIdentity(database.db, { ...githubIdentity('gh-renamed'), displayName: 'renamed-login' });
+    expect(await findUserIdentity(database.db, githubIdentity('gh-renamed'))).toMatchObject({
+      displayName: 'renamed-login',
+    });
+    expect(await findUserIdentity(database.db, { provider: 'google', subject: 'g-renamed' })).toMatchObject({
+      displayName: 'G',
+    });
+  });
+
+  it('clears the display name with null', async () => {
+    const user = await createUser(database.db, profile('cleared'));
+    await updateUserIdentity(database.db, { ...githubIdentity('gh-cleared'), displayName: 'named' });
+    await updateUserIdentity(database.db, { ...githubIdentity('gh-cleared'), displayName: null });
+    expect(await findUserIdentity(database.db, githubIdentity('gh-cleared'))).toMatchObject({
+      userId: user.id,
+      displayName: null,
+    });
+  });
+
+  it('does nothing for an unknown identity', async () => {
+    await updateUserIdentity(database.db, { ...githubIdentity('gh-absent'), displayName: 'x' });
+    expect(await findUserIdentity(database.db, githubIdentity('gh-absent'))).toBeNull();
   });
 });
 

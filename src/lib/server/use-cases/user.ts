@@ -1,4 +1,4 @@
-import type { IdentityProvider, LoggedInUser } from '#lib/models/user.js';
+import type { IdentityProvider, LoggedInUser, UserIdentity } from '#lib/models/user.js';
 import { PreAuthPurpose, type PreAuthSession, type Session } from '#lib/models/session.js';
 import { throwError } from '#lib/errors.js';
 import { isHttpError } from '@sveltejs/kit';
@@ -8,11 +8,12 @@ import type { Random } from '#lib/server/adapters/random.js';
 import {
   findUserByUsername,
   findUserByName,
-  findUserByIdentity,
+  findUserIdentity,
   createUser,
   createUserIdentity,
   getIdentitiesOfUser,
   updateUser,
+  updateUserIdentity,
 } from '#lib/server/repositories/user.js';
 import { deletePreAuthSession } from '#lib/server/repositories/pre_auth_session.js';
 import { createPreAuthSession, createSession, validatePreAuthSession } from './session';
@@ -50,27 +51,41 @@ export type SignInResult =
   | { status: 'signed_in'; session: Session; token: string }
   | { status: 'sign_up_required'; session: PreAuthSession<PreAuthPurpose.SignUp>; token: string };
 
+// Display names rarely change, so comparing with the stored value skips the write on almost every sign-in.
+async function refreshDisplayName(
+  deps: { db: AppDatabase },
+  identity: UserIdentity,
+  displayName: string | undefined,
+): Promise<void> {
+  if (displayName === undefined || identity.displayName === displayName) return;
+  await updateUserIdentity(deps.db, { provider: identity.provider, subject: identity.subject, displayName });
+}
+
 /**
- * Signs in an identity the provider adapter has verified. When the identity belongs to a user, creates an auth session
- * with `createSession` and changes nothing else. Otherwise creates no user: it starts a pending sign-up, a `sign_up`
- * pre-auth session expiring 10 minutes after `clock.now()` that holds `identity`, the provider's suggested `username`
- * and `name` in `hints`, and `next`, stored unsanitized. OAuth state, cookies, and redirects stay with the caller.
+ * Signs in an identity the provider adapter has verified. When the identity belongs to a user, updates its stored display
+ * name to `displayName` when one is given and differs from the stored value, creates an auth session with
+ * `createSession`, and changes nothing else.
+ * Otherwise creates no user: it starts a pending sign-up, a `sign_up` pre-auth session expiring 10 minutes after
+ * `clock.now()` that holds `identity`, `displayName`, the provider's suggested `username` and `name` in `hints`, and
+ * `next`, stored unsanitized. OAuth state, cookies, and redirects stay with the caller.
  */
 export async function signInWithIdentity(
   deps: { db: AppDatabase; clock: Clock; random: Random },
   params: {
     identity: { provider: IdentityProvider; subject: string };
+    displayName?: string;
     hints: { username?: string; name?: string };
     next?: string;
   },
 ): Promise<SignInResult> {
-  const user = await findUserByIdentity(deps.db, params.identity);
-  if (user) {
-    return { status: 'signed_in', ...(await createSession(deps, { userId: user.id })) };
+  const known = await findUserIdentity(deps.db, params.identity);
+  if (known) {
+    await refreshDisplayName(deps, known, params.displayName);
+    return { status: 'signed_in', ...(await createSession(deps, { userId: known.userId })) };
   }
   const { session, token } = await createPreAuthSession(deps, {
     purpose: PreAuthPurpose.SignUp,
-    payload: { identity: params.identity, hints: params.hints, next: params.next },
+    payload: { identity: params.identity, displayName: params.displayName, hints: params.hints, next: params.next },
   });
   return { status: 'sign_up_required', session, token };
 }
@@ -105,7 +120,8 @@ export async function fetchPendingSignUp(
  * and `name`. Returns null, creating nothing, when the token names no live pending sign-up, as for
  * `fetchPendingSignUp`. A `username` starting with `@`, or a taken `username` or `name`, throws PARAMETER_INVALID on
  * that field; an identity that already belongs to a user throws DATABASE_ERROR. Every failure creates nothing and
- * keeps the pending sign-up. Otherwise writes the user, with an empty bio, and its identity in one transaction,
+ * keeps the pending sign-up. Otherwise writes the user, with an empty bio, and its identity, with the pending
+ * sign-up's display name or null without one, in one transaction,
  * deletes the pending sign-up, and returns a new auth session with its token and the stored, unsanitized `next`.
  * Concurrent completions of one pending sign-up create at most one account; the others fail with one of these errors.
  * The writes after the user's creation are separate.
@@ -121,7 +137,7 @@ export async function completeSignUp(
     username: params.username,
     name: params.name,
     aboutMe: '',
-    identity: pending.payload.identity,
+    identity: { ...pending.payload.identity, displayName: pending.payload.displayName ?? null },
   });
   await deletePreAuthSession(deps.db, pending.id);
   return { ...(await createSession(deps, { userId: user.id })), next: pending.payload.next };
@@ -139,7 +155,8 @@ export async function cancelSignUp(deps: { db: AppDatabase; clock: Clock }, para
 /**
  * `confirmed` carries a new `account_link` pre-auth session and its token, for the caller to keep until the target
  * provider's callback completes the link. `reauth_mismatch` means the verified identity is not the user's own;
- * `provider_taken` means the user already has an identity at the target provider. Neither failure writes anything.
+ * `provider_taken` means the user already has an identity at the target provider. `reauth_mismatch` writes nothing,
+ * and `provider_taken` writes at most the display name.
  */
 export type ReauthResult =
   | { status: 'confirmed'; session: PreAuthSession<PreAuthPurpose.AccountLink>; token: string }
@@ -149,7 +166,9 @@ export type ReauthResult =
 /**
  * Confirms that the signed-in user has just re-authenticated before linking an identity at `target`. `identity` is the
  * one a provider adapter has just verified; `userId` and `authSessionId` come from the request's valid auth session.
- * When `identity` belongs to `userId` and the user has no identity at `target`, starts an `account_link` pre-auth
+ * When `identity` belongs to `userId`, updates its stored display name to `displayName` when one is given and differs
+ * from the stored value, since the user has just signed in with it. When the user also has no identity at `target`,
+ * starts an `account_link` pre-auth
  * session for (`userId`, `authSessionId`, `target`) expiring 10 minutes after `clock.now()`. It is the only grant
  * `completeAccountLink` accepts, so linking always follows a fresh re-authentication in the same auth session. OAuth
  * state, cookies, and redirects stay with the caller.
@@ -160,11 +179,13 @@ export async function confirmReauthentication(
     userId: string;
     authSessionId: string;
     identity: { provider: IdentityProvider; subject: string };
+    displayName?: string;
     target: IdentityProvider;
   },
 ): Promise<ReauthResult> {
-  const owner = await findUserByIdentity(deps.db, params.identity);
-  if (owner?.id !== params.userId) return { status: 'reauth_mismatch' };
+  const owner = await findUserIdentity(deps.db, params.identity);
+  if (owner?.userId !== params.userId) return { status: 'reauth_mismatch' };
+  await refreshDisplayName(deps, owner, params.displayName);
   const identities = await getIdentitiesOfUser(deps.db, params.userId);
   if (identities.some((identity) => identity.provider === params.target)) return { status: 'provider_taken' };
   const { session, token } = await createPreAuthSession(deps, {
@@ -185,7 +206,8 @@ export type AccountLinkResult = { status: 'linked' } | { status: 'identity_taken
  * pre-auth session `token` names. `userId` and `authSessionId` come from the request's valid auth session. Returns
  * null, writing nothing, when the token names no live `account_link` session, or names one whose user, auth session,
  * or provider differs from `userId`, `authSessionId`, or `identity.provider`. Otherwise deletes that session, so a
- * re-authentication links once, and adds the identity with `createUserIdentity`; the session stays deleted on every
+ * re-authentication links once, and adds the identity with `displayName`, or null without one, with
+ * `createUserIdentity`; the session stays deleted on every
  * outcome. Its conflicts become `identity_taken` and `provider_taken`, and other failures propagate. Concurrent
  * requests with one token are not serialized, but a user holds at most one identity per provider, so at most one of
  * them links; the others get null, `identity_taken`, or `provider_taken`.
@@ -197,6 +219,7 @@ export async function completeAccountLink(
     userId: string;
     authSessionId: string;
     identity: { provider: IdentityProvider; subject: string };
+    displayName?: string;
   },
 ): Promise<AccountLinkResult | null> {
   const link = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.AccountLink });
@@ -210,7 +233,11 @@ export async function completeAccountLink(
   }
   await deletePreAuthSession(deps.db, link.id);
   try {
-    await createUserIdentity(deps.db, { ...params.identity, userId: params.userId });
+    await createUserIdentity(deps.db, {
+      ...params.identity,
+      userId: params.userId,
+      displayName: params.displayName ?? null,
+    });
   } catch (error) {
     if (isHttpError(error) && error.body.detail?.tag === 'PARAMETER_INVALID') {
       if (error.body.detail.value.identity) return { status: 'identity_taken' };

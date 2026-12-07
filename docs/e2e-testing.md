@@ -265,24 +265,35 @@ assertions on the behavior they change.
 ### User reviews, links, and unlinks sign-in methods
 
 - operation: As a user with GitHub and Google linked, open account settings.
-- assertion: Both providers' user IDs appear, Telegram is unlinked, and both
-  linked methods can be unlinked.
+- assertion: GitHub appears by its display name and Google, whose name is
+  unknown, by its user ID; Telegram is unlinked, and both linked methods can be
+  unlinked.
 - operation: Start linking Telegram.
 - assertion: The authentication page asks to verify identity first, offering
   only the linked methods.
-- operation: Unlink Google, confirming a warning that names GitHub as the only
-  remaining method, then reload.
-- assertion: Google is unlinked, GitHub can no longer be unlinked, and the
-  change persists.
+- operation: Unlink Google from a dialog that shows its user ID under the title,
+  confirming a warning that names GitHub as the only remaining method, then
+  reload.
+- assertion: A notice confirms that Google is unlinked, replacing any earlier
+  notice; Google is unlinked, GitHub can no longer be unlinked, and the change
+  persists.
 - operation: Start linking Telegram again.
-- assertion: A dialog explains that GitHub verifies identity first; cancelling
-  it stays on account settings.
+- assertion: A dialog explains that GitHub, named with its display name,
+  verifies identity first; cancelling it stays on account settings.
 - operation: Open the unlink dialog for a method that another tab then removes,
   and confirm.
 - assertion: Nothing changes, a notice explains that the authorization changed,
   the dialog closes, and the current methods appear.
 - operation: Return to account settings from a failed link.
 - assertion: A notice explains the failure.
+
+### Long sign-in method names wrap on a narrow screen
+
+- operation: As a user whose GitHub login and Telegram username are the longest
+  unbreakable names, open account settings at phone width, then open an unlink
+  dialog.
+- assertion: The page has no horizontal overflow, every unlink button is in
+  view, and the dialog fits the name.
 
 ### Username dialog fits its content while opening and typing
 
@@ -363,7 +374,8 @@ assertions on the behavior they change.
   and no account exists for the identity.
 - operation: Submit an available username.
 - assertion: The browser arrives at the requested destination signed in as the
-  new account, which holds the identity.
+  new account, which holds the identity and lists it by the display name the
+  provider returned.
 - operation: Open the sign-up page again.
 - assertion: The authentication page appears; the pending sign-up is spent.
 

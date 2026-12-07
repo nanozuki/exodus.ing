@@ -13,12 +13,16 @@ export type IdentityProvider = z.infer<typeof identityProviderSchema>;
 
 /**
  * A sign-in method that belongs to one user. `subject` is the provider's user ID as text, unique within its provider;
- * for GitHub it is the numeric account ID in decimal, and for Google and Telegram the ID token's `sub`.
+ * for GitHub it is the numeric account ID in decimal, and for Google and Telegram the ID token's `sub`. `displayName`
+ * is the latest `VerifiedIdentity.displayName` the provider returned when the identity was added or its owner signed in
+ * or re-authenticated with it; a sign-in that returns none keeps the stored value. It is null until a name is
+ * returned.
  */
 export interface UserIdentity {
   provider: IdentityProvider;
   subject: string;
   userId: string;
+  displayName: string | null;
 }
 
 export interface LoggedInUser extends User {

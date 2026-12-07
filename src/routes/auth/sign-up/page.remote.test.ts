@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
-import { createUser, findUserByIdentity } from '#lib/server/repositories/user.js';
+import { createUser, findUserByUsername, findUserIdentity } from '#lib/server/repositories/user.js';
 import { validateSession } from '#lib/server/use-cases/session.js';
 import { signInWithIdentity } from '#lib/server/use-cases/user.js';
 import { random } from '#lib/server/adapters/random.js';
@@ -76,7 +76,7 @@ function issue(): Issue {
 
 const toAuth = { status: 303, location: '/auth' };
 const toExpired = { status: 303, location: '/auth?error=expired' };
-const github605 = { provider: 'github' as const, subject: '605' };
+const github605 = { provider: 'github' as const, subject: '605', displayName: null };
 
 describe('loadPageData', () => {
   it('returns the pending sign-up for the pre-auth cookie', async () => {
@@ -107,8 +107,11 @@ describe('submitSignUp', () => {
       status: 303,
       location: 'https://exodus.test/console',
     });
-    const user = await findUserByIdentity(database.db, { provider: 'github', subject: '600' });
-    expect(user).toMatchObject({ username: 'page-user', name: 'Page User' });
+    const user = await findUserByUsername(database.db, 'page-user');
+    expect(user).toMatchObject({ name: 'Page User' });
+    expect(await findUserIdentity(database.db, { provider: 'github', subject: '600' })).toMatchObject({
+      userId: user!.id,
+    });
     const session = await validateSession(
       { db: database.db, clock: { now: () => new Date() } },
       { token: values.get('auth_session')! },
@@ -172,7 +175,7 @@ describe('submitSignUp', () => {
       toChanged,
     );
     expect(values.get('pre_auth_session')).toBe(token);
-    expect(await findUserByIdentity(database.db, { provider: 'github', subject: '607' })).toBeNull();
+    expect(await findUserIdentity(database.db, { provider: 'github', subject: '607' })).toBeNull();
     expect(await findPreAuthSessionById(database.db, current, PreAuthPurpose.SignUp)).not.toBeNull();
     expect(values.has('auth_session')).toBe(false);
   });
