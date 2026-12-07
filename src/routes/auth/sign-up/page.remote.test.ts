@@ -29,8 +29,8 @@ import { cancelSignUp, loadPageData, submitSignUp } from './page.remote';
 type Fields = { username: string; name: string };
 type Issue = { [K in keyof Fields]: ReturnType<typeof vi.fn> };
 const load = loadPageData as unknown as () => Promise<Fields>;
-const submit = submitSignUp as unknown as (input: Fields, issue: Issue) => Promise<never>;
-const cancel = cancelSignUp as unknown as () => Promise<never>;
+const submit = submitSignUp as unknown as (input: Fields & { id: string }, issue: Issue) => Promise<never>;
+const cancel = cancelSignUp as unknown as (input: { id: string }) => Promise<never>;
 
 let database: TestDatabase;
 let values: Map<string, string>;
@@ -54,7 +54,7 @@ beforeEach(() => {
   } as unknown as Cookies;
 });
 
-// Starts a pending sign-up as the OAuth callback does and stores its token in the sign-up cookie.
+// Starts a pending sign-up as the OAuth callback does, stores its token in the sign-up cookie, and returns its ID.
 async function pendingSignUp(subject: string, next?: string) {
   const result = await signInWithIdentity(
     { db: database.db, clock: { now: () => new Date() }, random },
@@ -62,8 +62,10 @@ async function pendingSignUp(subject: string, next?: string) {
   );
   if (result.status !== 'sign_up_required') throw new Error('expected a pending sign-up');
   values.set('pre_auth_session', result.token);
-  return result.token;
+  return result.session.id;
 }
+
+const replaced = { issues: [expect.objectContaining({ message: '授权信息已变更，请刷新页面' })] };
 
 function issue(): Issue {
   return {
@@ -78,8 +80,14 @@ const github605 = { provider: 'github' as const, subject: '605' };
 
 describe('loadPageData', () => {
   it('returns the pending sign-up for the pre-auth cookie', async () => {
-    await pendingSignUp('500', '/console');
-    expect(await load()).toEqual({ username: 'login-500', name: 'GitHub Name', provider: 'github', next: '/console' });
+    const id = await pendingSignUp('500', '/console');
+    expect(await load()).toEqual({
+      id,
+      username: 'login-500',
+      name: 'GitHub Name',
+      provider: 'github',
+      next: '/console',
+    });
   });
 
   it.each([undefined, 'absent.secret'])('redirects the cookie %j to /auth without writing cookies', async (token) => {
@@ -94,8 +102,8 @@ describe('loadPageData', () => {
 
 describe('submitSignUp', () => {
   it('creates the account, swaps the sign-up cookie for a session, sets the viewer, and returns to next', async () => {
-    await pendingSignUp('600', '/console');
-    await expect(submit({ username: 'page-user', name: 'Page User' }, issue())).rejects.toMatchObject({
+    const id = await pendingSignUp('600', '/console');
+    await expect(submit({ id, username: 'page-user', name: 'Page User' }, issue())).rejects.toMatchObject({
       status: 303,
       location: 'https://exodus.test/console',
     });
@@ -113,16 +121,16 @@ describe('submitSignUp', () => {
   });
 
   it('redirects a non-path next to the app home page', async () => {
-    await pendingSignUp('601', 'https://evil.example');
-    await expect(submit({ username: 'page-safe', name: 'Page Safe' }, issue())).rejects.toMatchObject({
+    const id = await pendingSignUp('601', 'https://evil.example');
+    await expect(submit({ id, username: 'page-safe', name: 'Page Safe' }, issue())).rejects.toMatchObject({
       location: 'https://exodus.test/',
     });
   });
 
   it('reports a taken username on its field and keeps the pending sign-up', async () => {
-    await pendingSignUp('602');
+    const id = await pendingSignUp('602');
     const issues = issue();
-    await expect(submit({ username: 'alice', name: 'Not Alice' }, issues)).rejects.toMatchObject({
+    await expect(submit({ id, username: 'alice', name: 'Not Alice' }, issues)).rejects.toMatchObject({
       issues: [{ path: ['username'], message: '用户名已存在' }],
     });
     expect(values.has('pre_auth_session')).toBe(true);
@@ -130,16 +138,16 @@ describe('submitSignUp', () => {
   });
 
   it('reports a taken name on its field', async () => {
-    await pendingSignUp('604');
-    await expect(submit({ username: 'page-name-taken', name: 'Alice' }, issue())).rejects.toMatchObject({
+    const id = await pendingSignUp('604');
+    await expect(submit({ id, username: 'page-name-taken', name: 'Alice' }, issue())).rejects.toMatchObject({
       issues: [{ path: ['name'], message: '昵称已存在' }],
     });
   });
 
   it('propagates other failures and keeps the pending sign-up', async () => {
-    await pendingSignUp('605');
+    const id = await pendingSignUp('605');
     await createUser(database.db, { username: 'owner-605', name: 'Owner 605', aboutMe: '', identity: github605 });
-    await expect(submit({ username: 'page-raced', name: 'Page Raced' }, issue())).rejects.toMatchObject({
+    await expect(submit({ id, username: 'page-raced', name: 'Page Raced' }, issue())).rejects.toMatchObject({
       body: { detail: { tag: 'DATABASE_ERROR' } },
     });
     expect(values.has('pre_auth_session')).toBe(true);
@@ -148,14 +156,31 @@ describe('submitSignUp', () => {
 
   it('deletes a cookie naming no live pending sign-up and returns to /auth with expired', async () => {
     values.set('pre_auth_session', 'absent.secret');
-    await expect(submit({ username: 'no-pending', name: 'No Pending' }, issue())).rejects.toMatchObject(toExpired);
+    await expect(submit({ id: 'absent', username: 'no-pending', name: 'No Pending' }, issue())).rejects.toMatchObject(
+      toExpired,
+    );
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('auth_session')).toBe(false);
     expect(state.setLayout).not.toHaveBeenCalled();
   });
 
+  it("raises an issue for another tab's sign-up and changes nothing", async () => {
+    const stale = await pendingSignUp('606');
+    const current = await pendingSignUp('607');
+    const token = values.get('pre_auth_session');
+    await expect(submit({ id: stale, username: 'page-stale', name: 'Page Stale' }, issue())).rejects.toMatchObject(
+      replaced,
+    );
+    expect(values.get('pre_auth_session')).toBe(token);
+    expect(await findUserByIdentity(database.db, { provider: 'github', subject: '607' })).toBeNull();
+    expect(await findPreAuthSessionById(database.db, current, PreAuthPurpose.SignUp)).not.toBeNull();
+    expect(values.has('auth_session')).toBe(false);
+  });
+
   it('returns to /auth with expired without a sign-up cookie', async () => {
-    await expect(submit({ username: 'no-cookie', name: 'No Cookie' }, issue())).rejects.toMatchObject(toExpired);
+    await expect(submit({ id: 'absent', username: 'no-cookie', name: 'No Cookie' }, issue())).rejects.toMatchObject(
+      toExpired,
+    );
     expect(values.has('auth_session')).toBe(false);
     expect(state.setLayout).not.toHaveBeenCalled();
   });
@@ -163,13 +188,28 @@ describe('submitSignUp', () => {
 
 describe('cancelSignUp', () => {
   it('ends the pending sign-up its cookie names, deletes the cookie, and returns to /auth', async () => {
-    const [id] = (await pendingSignUp('700')).split('.');
-    await expect(cancel()).rejects.toMatchObject(toAuth);
+    const id = await pendingSignUp('700');
+    await expect(cancel({ id })).rejects.toMatchObject(toAuth);
     expect(values.has('pre_auth_session')).toBe(false);
     expect(await findPreAuthSessionById(database.db, id, PreAuthPurpose.SignUp)).toBeNull();
   });
 
+  it("raises an issue for another tab's sign-up and changes nothing", async () => {
+    const stale = await pendingSignUp('701');
+    const current = await pendingSignUp('702');
+    const token = values.get('pre_auth_session');
+    await expect(cancel({ id: stale })).rejects.toMatchObject(replaced);
+    expect(values.get('pre_auth_session')).toBe(token);
+    expect(await findPreAuthSessionById(database.db, current, PreAuthPurpose.SignUp)).not.toBeNull();
+  });
+
+  it('deletes a cookie naming no live pending sign-up and returns to /auth', async () => {
+    values.set('pre_auth_session', 'absent.secret');
+    await expect(cancel({ id: 'absent' })).rejects.toMatchObject(toAuth);
+    expect(values.has('pre_auth_session')).toBe(false);
+  });
+
   it('returns to /auth without a sign-up cookie', async () => {
-    await expect(cancel()).rejects.toMatchObject(toAuth);
+    await expect(cancel({ id: 'absent' })).rejects.toMatchObject(toAuth);
   });
 });

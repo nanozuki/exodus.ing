@@ -74,7 +74,7 @@ describe('unlinkIdentity', () => {
   it('raises a form issue without refreshing the page data when nothing was removed', async () => {
     mocks.deleteUserIdentity.mockResolvedValue(false);
     await expect(unlink({ provider: 'github', subject: '1' })).rejects.toMatchObject({
-      issues: [expect.objectContaining({ message: '解绑失败：登录方式已变更，请刷新界面' })],
+      issues: [expect.objectContaining({ message: '授权信息已变更，请刷新页面' })],
     });
     expect(mocks.refresh).not.toHaveBeenCalled();
   });

@@ -180,8 +180,8 @@ next.
   carries, so runs in other tabs never disturb it. Each sign-in round trip, for
   example, keeps its state in a cookie named for its OAuth `state`.
 - A form that acts on an item it displayed submits that item's identifier, and
-  the operation proceeds only while it still matches, as unlinking a sign-in
-  method submits the subject shown.
+  the operation proceeds only while it still matches: unlinking a sign-in method
+  submits the subject shown, and sign-up submits the pending sign-up's ID.
 - When a person acts on a flow that has expired, the action redirects to where
   the flow started, with an `error` search parameter the page explains, instead
   of reaching the error page.

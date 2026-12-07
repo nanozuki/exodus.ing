@@ -76,11 +76,12 @@ export async function signInWithIdentity(
 }
 
 /**
- * What the sign-up page shows for a pending sign-up. `username` and `name` are the form's initial values. `provider` is
- * the provider of the verified identity, and `next` the stored post-sign-in destination, unsanitized; the page uses
- * both to offer signing in with another provider instead.
+ * What the sign-up page shows for a pending sign-up. `id` is the pending sign-up's non-secret session ID, which the page
+ * submits back so its actions apply only to the sign-up it showed. `username` and `name` are the form's initial values.
+ * `provider` is the provider of the verified identity, and `next` the stored post-sign-in destination, unsanitized;
+ * the page uses both to offer signing in with another provider instead.
  */
-export type PendingSignUp = { username: string; name: string; provider: IdentityProvider; next?: string };
+export type PendingSignUp = { id: string; username: string; name: string; provider: IdentityProvider; next?: string };
 
 /**
  * Returns the pending sign-up `token` names: `username` is the username hint, or empty without one, and `name` the name
@@ -96,7 +97,7 @@ export async function fetchPendingSignUp(
   if (!session) return null;
   const username = session.payload.hints.username ?? '';
   const { hints, identity, next } = session.payload;
-  return { username, name: hints.name || username, provider: identity.provider, next };
+  return { id: session.id, username, name: hints.name || username, provider: identity.provider, next };
 }
 
 /**

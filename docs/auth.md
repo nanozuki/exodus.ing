@@ -75,9 +75,12 @@ session link one provider.
     |<----------------------------------------|                                     |
 ```
 
-A new identity continues on `/auth/sign-up`. There `cancelSignUp` deletes the
-pending sign-up and its cookie and redirects to `/auth`, and `loadPageData`
-redirects to `/auth` once no pending sign-up is live.
+A new identity continues on `/auth/sign-up`. A browser keeps one pending sign-up
+at a time, so one person ends with one account; a newer sign-up replaces the
+older, and a page still showing the older one changes nothing. There
+`cancelSignUp` deletes the pending sign-up and its cookie and redirects to
+`/auth`, and `loadPageData` redirects to `/auth` once no pending sign-up is
+live.
 
 ```text
  Browser                                     App
@@ -86,13 +89,17 @@ redirects to `/auth` once no pending sign-up is live.
     | Cookie: pre_auth_session                |
     |---------------------------------------->|
     |                                         | loadPageData: fetchPendingSignUp
-    | form prefilled with provider hints      |
+    | form with the pending sign-up id,       |
+    |   prefilled from provider hints         |
     |<----------------------------------------|
-    | submitSignUp {username, name}           |
+    | submitSignUp {id, username, name}       |
     |---------------------------------------->|
-    |                                         | completeSignUp: create the user and
-    |                                         |   its identity, delete the pending
-    |                                         |   sign-up, create a session
+    |                                         | [cookie names a live sign-up other
+    |                                         |   than id] form issue, no change
+    |                                         | [otherwise] completeSignUp: create
+    |                                         |   the user and its identity, delete
+    |                                         |   the pending sign-up, create a
+    |                                         |   session
     | 303 sanitizeNext(next)                  |
     | Set-Cookie auth_session                 |
     | delete pre_auth_session cookie          |

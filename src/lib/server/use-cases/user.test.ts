@@ -107,7 +107,13 @@ describe('fetchPendingSignUp', () => {
 
   it('returns the hints, provider, and next, and keeps the pending sign-up', async () => {
     const token = await startSignUp('200', { username: 'hinted', name: 'Hinted Name' }, '//evil.example');
-    const pending = { username: 'hinted', name: 'Hinted Name', provider: 'github', next: '//evil.example' };
+    const pending = {
+      id: token.split('.')[0],
+      username: 'hinted',
+      name: 'Hinted Name',
+      provider: 'github',
+      next: '//evil.example',
+    };
     expect(await prefill(token)).toEqual(pending);
     expect(await prefill(token)).toEqual(pending);
   });
