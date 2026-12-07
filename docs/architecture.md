@@ -317,8 +317,8 @@ tests cover it.
 - `submitSignUp` calls `completeSignUp`, whose tests cover taken usernames and
   spent pending sign-ups. The remote's tests cover what it does with each
   outcome: a PARAMETER_INVALID field becomes that field's issue, a null result
-  deletes the pre-auth cookie and redirects to `/auth?error=sign_up_expired`,
-  and success sets the auth cookie and the viewer.
+  deletes the pre-auth cookie and redirects to `/auth?error=expired`, and
+  success sets the auth cookie and the viewer.
 - The GitHub callback, the simulated login, and `submitSignUp` each redirect to
   `sanitizeNext(next, appUrl)`, whose tests cover every unsafe `next`. Each
   caller needs one unsafe `next` to show that it applies the function.

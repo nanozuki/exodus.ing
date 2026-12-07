@@ -313,7 +313,7 @@ test.describe('sign-in methods', () => {
     });
     await test.step('A failed link is explained on return', async () => {
       await page.goto('/console/account?error=identity_taken');
-      await expect(page.getByRole('alert')).toHaveText('这个账户已绑定到其他用户，无法绑定。');
+      await expect(page.getByRole('alert')).toHaveText('该账户已被其他用户绑定');
     });
   });
 });

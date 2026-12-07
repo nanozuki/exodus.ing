@@ -11,9 +11,9 @@
   first, and that providers they are signed in to and have authorized may pass without showing a page; continuing
   submits `startReauth` with that method. Otherwise it goes to `/auth?providers=<linked methods>&link=<provider>`. Unlinking asks for confirmation in a dialog
   that names the methods left to sign in with; the unlink control is hidden while only one method is linked. A
-  `linked=<provider>` search parameter shows a success notice; `error=reauth_mismatch`, `provider_taken`,
-  `identity_taken`, or `link_expired` shows that failure's explanation, `link_cancelled` shows 未完成授权, and other values show
-  nothing. The unlink form submits the subject the page showed, so a method changed elsewhere is not removed.
+  `linked=<provider>` search parameter shows a success notice. The `error` search parameter `cancelled`, `expired`,
+  `reauth_mismatch`, `provider_taken`, or `identity_taken` shows its notice from
+  [Authentication Flows](../../../../docs/auth.md#error-notices); other values show nothing. The unlink form submits the subject the page showed, so a method changed elsewhere is not removed.
 
   - the link notice and the error, each when present
   - account table:
@@ -38,11 +38,11 @@
 
   const labels: Record<IdentityProvider, string> = { telegram: 'Telegram', google: 'Google', github: 'GitHub' };
   const errors: Record<string, string> = {
-    reauth_mismatch: '验证身份时使用的账户不属于你，未绑定新的登录方式。',
-    provider_taken: '你已经绑定过这个提供方的登录方式。',
-    identity_taken: '这个账户已绑定到其他用户，无法绑定。',
-    link_expired: '绑定已过期或失效，请重新开始。',
-    link_cancelled: '未完成授权',
+    cancelled: '已取消授权',
+    expired: '操作已超时，请重试',
+    reauth_mismatch: '验证身份的账户未绑定到 Exodus',
+    provider_taken: '已绑定过该登录方式，绑定中止',
+    identity_taken: '该账户已被其他用户绑定',
   };
 
   const { user } = $derived(await loadLayoutData({ pathname: page.url.pathname }));

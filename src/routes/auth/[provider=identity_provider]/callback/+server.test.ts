@@ -164,15 +164,15 @@ describe('GET', () => {
     const response = await GET(event);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=sign_in_expired');
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=expired');
     expect(state.verifyCallback).not.toHaveBeenCalled();
     expect(values.get('state.state')).toBe(stored);
     expect(values.has('auth_session')).toBe(false);
   });
 
   it.each([
-    ['an error', 'error=access_denied&state=state', '/console', '/auth?error=sign_in_cancelled&next=%2Fconsole'],
-    ['neither code nor error', 'state=state', undefined, '/auth?error=sign_in_cancelled'],
+    ['an error', 'error=access_denied&state=state', '/console', '/auth?error=cancelled&next=%2Fconsole'],
+    ['neither code nor error', 'state=state', undefined, '/auth?error=cancelled'],
   ])('returns a cancelled sign-in with %s to the sign-in page', async (_name, query, next, location) => {
     const { event, values } = callback(next, query);
 
@@ -192,18 +192,18 @@ describe('GET', () => {
 
     const response = await GET(event);
 
-    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=sign_in_expired');
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=expired');
     expect(state.verifyCallback).not.toHaveBeenCalled();
   });
 
-  it('returns a signed-in viewer whose round trip expired to the account page with link_expired', async () => {
+  it('returns a signed-in viewer whose round trip expired to the account page with expired', async () => {
     const { event, values } = callback();
     values.delete('state.state');
     asViewer(event, { userId: 'user', authSessionId: 'session' });
 
     const response = await GET(event);
 
-    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_expired');
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=expired');
     expect(state.verifyCallback).not.toHaveBeenCalled();
   });
 
@@ -401,25 +401,25 @@ describe('GET', () => {
     expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=identity_taken');
   });
 
-  it('redirects a link callback whose grant is gone to link_expired without signing in', async () => {
+  it('redirects a link callback whose grant is gone to expired without signing in', async () => {
     const actor = await viewer('9312');
     state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9312' }, hints: {} });
     const { event, values } = flowCallback('google', { kind: 'link', token: 'absent.secret' }, actor);
 
     const response = await GET(event);
 
-    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_expired');
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=expired');
     expect(values.has('auth_session')).toBe(false);
     expect(await findUserByIdentity(database.db, { provider: 'google', subject: 'g-9312' })).toBeNull();
   });
 
-  it('returns a cancelled re-authentication to the account page with link_cancelled', async () => {
+  it('returns a cancelled re-authentication to the account page with cancelled', async () => {
     const actor = await viewer('9320');
     const { event, values } = flowCallback('github', reauthGoogle, actor, 'error=access_denied&state=state');
 
     const response = await GET(event);
 
-    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_cancelled');
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=cancelled');
     expect(state.verifyCallback).not.toHaveBeenCalled();
     expect(state.googleAuthUrl).not.toHaveBeenCalled();
     expect(values.has('pre_auth_session')).toBe(false);
@@ -433,7 +433,7 @@ describe('GET', () => {
 
     const response = await GET(event);
 
-    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_cancelled');
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=cancelled');
     expect(state.verifyGoogle).not.toHaveBeenCalled();
     expect(values.get('pre_auth_session')).toBe(pendingSignUp);
     expect(values.has('state.state')).toBe(false);
@@ -464,9 +464,7 @@ describe('GET', () => {
     );
 
     state.verifyGoogle.mockClear();
-    expect((await GET(firstEvent)).headers.get('location')).toBe(
-      'https://exodus.test/console/account?error=link_expired',
-    );
+    expect((await GET(firstEvent)).headers.get('location')).toBe('https://exodus.test/console/account?error=expired');
     expect(state.verifyGoogle).not.toHaveBeenCalled();
   });
 });

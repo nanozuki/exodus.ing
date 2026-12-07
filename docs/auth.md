@@ -26,7 +26,8 @@ session link one provider.
   cookie. Rows are created after a provider verifies an identity (`sign_up`) or
   after a signed-in user re-authenticates (`account_link`).
 - **The intent routes; the server grants.** The `intent` in a state cookie only
-  tells the callback which flow to continue. A `link` intent carries the
+  tells the callback which flow to continue, and a callback whose flow
+  preconditions fail never falls back to signing in. A `link` intent carries the
   `account_link` token, which works only for the user and auth session that
   re-authenticated, and only within that link round trip.
 - **Linking leaves sign-up alone.** Linking never reads or writes the
@@ -184,20 +185,20 @@ at least one method, so a stolen session cannot take the account over this way.
     |<----------------------------------------|
 ```
 
-## When a Flow Cannot Continue
+## Error Notices
 
-| Situation                                                                    | Result                                                                                                      |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The provider returns without `code`: the user cancelled or it refused        | Sign-in: `/auth?error=sign_in_cancelled`, keeping `next`. Linking: `/console/account?error=link_cancelled`. |
-| No state cookie matches: the round trip expired, or its callback already ran | Signed in: `/console/account?error=link_expired`. Otherwise: `/auth?error=sign_in_expired`.                 |
-| A `reauth` or `link` callback without an auth session                        | UNAUTHORIZED, before the provider verifies anything                                                         |
-| The re-authenticated identity is not the viewer's                            | `/console/account?error=reauth_mismatch`                                                                    |
-| The viewer already has a method at the target provider                       | `/console/account?error=provider_taken`                                                                     |
-| The identity to link belongs to an account                                   | `/console/account?error=identity_taken`                                                                     |
-| The `account_link` grant is missing, expired, or another session's           | `/console/account?error=link_expired`                                                                       |
-| A sign-up is submitted after its pending sign-up expired                     | `/auth?error=sign_up_expired`                                                                               |
-| `startReauth` names a method the viewer no longer has                        | BAD_REQUEST                                                                                                 |
-| An unlink targets a method that changed or is the last one                   | A form issue asking the viewer to refresh the page                                                          |
+A flow that cannot continue returns to a page with an `error` search parameter,
+and the page shows the notice below. Each notice names the root cause, not the
+step that failed. The doc comments of the callback's `GET`, `startReauth`, and
+`submitSignUp` define exactly when each is set.
+
+| `error`           | Page                          | Root cause                                                                                                                                      | Notice                        |
+| ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `cancelled`       | `/auth` or `/console/account` | The provider returned without authorizing: the user cancelled or the provider refused.                                                          | 已取消授权                    |
+| `expired`         | `/auth` or `/console/account` | The flow timed out or already finished: no state cookie matches the callback, the `account_link` grant is gone, or the pending sign-up is gone. | 操作已超时，请重试            |
+| `reauth_mismatch` | `/console/account`            | The account used to verify identity is not linked to the viewer's Exodus account.                                                               | 验证身份的账户未绑定到 Exodus |
+| `provider_taken`  | `/console/account`            | The viewer already has a sign-in method at the provider being linked.                                                                           | 已绑定过该登录方式，绑定中止  |
+| `identity_taken`  | `/console/account`            | The account to link already belongs to another user.                                                                                            | 该账户已被其他用户绑定        |
 
 A cancelled or abandoned link leaves its `account_link` row to expire. Races
 faster than a person can act, such as one callback sent twice at once, rely on

@@ -8,10 +8,8 @@
   With a known provider in the `link` search parameter, the page is titled 验证身份 instead and its buttons submit
   `startReauth` with that `link`, which re-checks it; `next` and the simulated-login link are then omitted.
 
-  The `error` search parameter shows a notice: `sign_in_cancelled`, set when a provider returns without authorizing,
-  shows 未完成授权; `sign_in_expired`, set when a callback's round trip expired or already finished, shows
-  登录已超时，请重新登录; `sign_up_expired`, set when a sign-up is submitted after it expired, shows
-  注册已失效，请重新登录. Other values show nothing. Submission errors go to the error page. The simulated-login link
+  The `error` search parameter `cancelled` or `expired` shows its notice from
+  [Authentication Flows](../../../docs/auth.md#error-notices); other values show nothing. Submission errors go to the error page. The simulated-login link
   appears only when `PROD` is false; the testing remote enforces its own environment check.
 
   - the error notice, when present
@@ -44,9 +42,8 @@
   });
   const title = $derived(link ? '验证身份' : '登录或注册');
   const notices: Record<string, string> = {
-    sign_in_cancelled: '未完成授权',
-    sign_in_expired: '登录已超时，请重新登录',
-    sign_up_expired: '注册已失效，请重新登录',
+    cancelled: '已取消授权',
+    expired: '操作已超时，请重试',
   };
   const notice = $derived.by(() => {
     const error = page.url.searchParams.get('error') ?? '';
