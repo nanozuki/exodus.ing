@@ -61,6 +61,49 @@ export async function getIdentitiesOfUser(db: AppDatabase, userId: string): Prom
   );
 }
 
+/**
+ * Adds `identity` as a sign-in method of its `userId`, with the current time as its creation time, and returns it. An
+ * identity that already belongs to a user, this one included, throws PARAMETER_INVALID on `identity`; a user who
+ * already has an identity at `provider` throws PARAMETER_INVALID on `provider`. Either failure writes nothing. It does
+ * not check that the user exists.
+ */
+export async function createUserIdentity(db: AppDatabase, identity: UserIdentity): Promise<UserIdentity> {
+  return wrap('createUserIdentity', async () => {
+    await db.insert(tUserIdentity).values({ ...identity, createdAt: new Date() });
+    return identity;
+  });
+}
+
+/**
+ * Deletes the user's identity at `provider` whose provider user ID is `subject`, unless it is the user's only identity,
+ * and returns whether it deleted one. The count and the delete run in one transaction, so concurrent deletes never
+ * leave the user without an identity. Returns false, deleting nothing, when the user has no identity at `provider`, has
+ * one with another subject, as after unlinking and relinking elsewhere, or has no other identity.
+ */
+export async function deleteUserIdentity(
+  db: AppDatabase,
+  params: { userId: string; provider: IdentityProvider; subject: string },
+): Promise<boolean> {
+  return wrap('deleteUserIdentity', async () =>
+    db.transaction(async (tx) => {
+      // Locking the user row serializes concurrent deletes for one user, so each sees the others' results.
+      await tx.select({ id: tUser.id }).from(tUser).where(eq(tUser.id, params.userId)).for('update');
+      if ((await tx.$count(tUserIdentity, eq(tUserIdentity.userId, params.userId))) < 2) return false;
+      const deleted = await tx
+        .delete(tUserIdentity)
+        .where(
+          and(
+            eq(tUserIdentity.userId, params.userId),
+            eq(tUserIdentity.provider, params.provider),
+            eq(tUserIdentity.subject, params.subject),
+          ),
+        )
+        .returning({ subject: tUserIdentity.subject });
+      return deleted.length > 0;
+    }),
+  );
+}
+
 /** Returns every user ordered by ID, without truncation. */
 export async function getUsers(db: AppDatabase): Promise<User[]> {
   return wrap('getUsers', async () => (await db.select().from(tUser).orderBy(asc(tUser.id))).map(model));

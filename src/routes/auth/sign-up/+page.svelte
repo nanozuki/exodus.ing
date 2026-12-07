@@ -1,17 +1,31 @@
 <!--
   @component
-  Completes or cancels a pending sign-up, with the form prefilled from `loadPageData`. Field issues show beside their
-  inputs; other submission errors go to the error page.
+  Completes or cancels a pending sign-up, with the form prefilled from `loadPageData`. Both forms submit the pending
+  sign-up's `id` in a hidden field, so a page whose sign-up another tab replaced changes nothing and returns to
+  `/auth`. Field issues show beside their inputs; other submission errors go to the error page. A visitor who already has an account under another provider follows the footer link to `/auth`,
+  listing every provider except the pending sign-up's in `providers` and carrying its `next`; following it leaves the
+  pending sign-up to expire or be replaced.
 
-  - `submitSignUp` form: `Input` username, `Input` display name, submit `Button`
-  - `cancelSignUp` form: cancel `Button`
+  - `submitSignUp` form:
+    - hidden pending sign-up ID, `Input` username, `Input` display name
+    - submit `Button`; cancel `Button`, which belongs to the `cancelSignUp` form through its `form` attribute
+  - `cancelSignUp` form: hidden pending sign-up ID
+  - footer: 已经有账户了？ with the 使用其他方式登录 link
 -->
 <script lang="ts">
   import Button from '#lib/component/Button.svelte';
   import Input from '#lib/component/Input.svelte';
+  import { identityProviderSchema } from '#lib/models/user.js';
   import { cancelSignUp, loadPageData, submitSignUp } from './page.remote';
 
   const prefill = $derived(await loadPageData());
+  const otherSignIn = $derived.by(() => {
+    const params = new URLSearchParams();
+    const others = identityProviderSchema.options.filter((provider) => provider !== prefill.provider);
+    params.set('providers', others.join(','));
+    if (prefill.next) params.set('next', prefill.next);
+    return `/auth?${params}`;
+  });
 
   // Cancelling ends the pending sign-up, after which `loadPageData` redirects; the default post-submit refresh would
   // rerun it, so take over updates. `submitSignUp` sets the viewer on the server, which skips that refresh itself.
@@ -25,23 +39,34 @@
   <meta property="og:title" content="注册" />
 </svelte:head>
 
-<p class="font-serif text-2xl font-bold">注册</p>
-<form {...submitSignUp} class="gap-y-m flex flex-col sm:max-w-[60%]">
-  <Input
-    {...submitSignUp.fields.username.as('text', prefill.username)}
-    label="用户名"
-    description="账户唯一 ID，也是个人主页地址"
-    issues={submitSignUp.fields.username.issues()}
-    required
-  />
-  <Input
-    {...submitSignUp.fields.name.as('text', prefill.name)}
-    label="昵称"
-    issues={submitSignUp.fields.name.issues()}
-    required
-  />
-  <Button variant="primary" pending={submitSignUp.pending} type="submit">注册</Button>
+<p class="text-center font-serif text-2xl font-bold">注册</p>
+<form {...submitSignUp} class="gap-y-l flex w-full flex-col self-center sm:max-w-[60%]">
+  <input {...submitSignUp.fields.id.as('hidden', prefill.id)} />
+  <div class="gap-y-xs flex flex-col">
+    <Input
+      {...submitSignUp.fields.username.as('text', prefill.username)}
+      label="用户名"
+      description="账户唯一 ID，也是个人主页地址"
+      issues={submitSignUp.fields.username.issues()}
+      required
+    />
+    <Input
+      {...submitSignUp.fields.name.as('text', prefill.name)}
+      label="昵称"
+      issues={submitSignUp.fields.name.issues()}
+      required
+    />
+  </div>
+  <div class="gap-y-s flex flex-col">
+    <Button variant="primary" pending={submitSignUp.pending} type="submit">注册</Button>
+    <!-- Remote form fields are bound to their own form, so cancelling must not post the sign-up fields. -->
+    <Button variant="normal" pending={cancelSignUp.pending} type="submit" form="cancel-sign-up">取消</Button>
+  </div>
 </form>
-<form {...cancel} class="flex flex-col sm:max-w-[60%]">
-  <Button variant="normal" pending={cancelSignUp.pending} type="submit">取消</Button>
+<form {...cancel} id="cancel-sign-up" hidden>
+  <input {...cancelSignUp.fields.id.as('hidden', prefill.id)} />
 </form>
+<hr class="border-muted w-full self-center sm:max-w-[60%]" />
+<p class="text-muted text-center">
+  已经有账户了？<a class="text-link underline" href={otherSignIn}>使用其他方式登录</a>
+</p>

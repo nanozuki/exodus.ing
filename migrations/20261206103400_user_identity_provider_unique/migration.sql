@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "user_identity_user_id_provider_unique" ON "user_identity" ("user_id","provider");

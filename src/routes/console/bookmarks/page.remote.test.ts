@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.event.locals = {
     loggedInUser: actor,
+    authSessionId: 'session',
     requireLoggedInUser: vi.fn(() => actor),
     requirePermission: vi.fn(() => actor),
     hasPermission: vi.fn(() => true),

@@ -2,14 +2,46 @@ import { form, getRequestEvent, query } from '$app/server';
 import z from 'zod';
 import { invalid, isHttpError, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/registry.js';
-import { getIdentitiesOfUser } from '#lib/server/repositories/user.js';
+import type { IdentityProvider } from '#lib/models/user.js';
+import { identityProviderSchema } from '#lib/models/user.js';
+import { deleteUserIdentity, getIdentitiesOfUser } from '#lib/server/repositories/user.js';
 import { updateUsername as updateUsernameUseCase } from '#lib/server/use-cases/user.js';
 
-/** Requires login and returns the viewer's GitHub ID from their `github` identity, or null when they have none. */
-export const loadPageData = query(async (): Promise<{ githubId: string | null }> => {
+/**
+ * The viewer's sign-in method at `provider`: `subject` is their identity's provider user ID, as `UserIdentity` stores
+ * it, or null when they have no identity at `provider`.
+ */
+export type SignInMethod = { provider: IdentityProvider; subject: string | null };
+
+/** What the account page shows: every provider's `SignInMethod`, in the order Telegram, Google, GitHub. */
+export type AccountPageData = { methods: SignInMethod[] };
+
+/** Requires login and returns the viewer's `AccountPageData`. */
+export const loadPageData = query(async (): Promise<AccountPageData> => {
   const user = getRequestEvent().locals.requireLoggedInUser('settings');
   const identities = await getIdentitiesOfUser(db, user.id);
-  return { githubId: identities.find((identity) => identity.provider === 'github')?.subject ?? null };
+  const subjects = new Map(identities.map((identity) => [identity.provider, identity.subject]));
+  const providers: IdentityProvider[] = ['telegram', 'google', 'github'];
+  return { methods: providers.map((provider) => ({ provider, subject: subjects.get(provider) ?? null })) };
+});
+
+const unlinkIdentitySchema = z.object({
+  provider: identityProviderSchema,
+  subject: z.string().min(1),
+});
+
+/**
+ * Requires login and removes the viewer's sign-in method at `provider` with `deleteUserIdentity`, only while its
+ * subject is still the submitted `subject`, the one the page showed; it needs no re-authentication and signs
+ * out no session. When nothing was deleted, because the method is no longer that identity or is the viewer's last one,
+ * as on a stale page, redirects 303 to `/console/account?error=changed`, which reloads the page with current data.
+ * Refreshes `loadPageData` after a removal.
+ */
+export const unlinkIdentity = form(unlinkIdentitySchema, async ({ provider, subject }) => {
+  const user = getRequestEvent().locals.requireLoggedInUser('解绑登录方式');
+  const deleted = await deleteUserIdentity(db, { userId: user.id, provider, subject });
+  if (!deleted) redirect(303, '/console/account?error=changed');
+  loadPageData().refresh();
 });
 
 const updateUsernameSchema = z.object({

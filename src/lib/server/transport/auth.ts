@@ -5,7 +5,7 @@ import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Permission } from '#lib/models/role.js';
 import type { IdentityProvider } from '#lib/models/user.js';
-import { userHasPermission, type LoggedInUser } from '#lib/models/user.js';
+import { identityProviderSchema, userHasPermission, type LoggedInUser } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import { authChecksSchema } from '#lib/server/adapters/sign_in_provider.js';
 import { db } from '#lib/server/registry.js';
@@ -14,16 +14,31 @@ import { validateSession } from '#lib/server/use-cases/session.js';
 import { findUserById } from '#lib/server/repositories/user.js';
 import { getRolesOfUser } from '#lib/server/repositories/role.js';
 
-const signInStateSchema = z.object({ checks: authChecksSchema, next: z.string().optional() });
+const signInIntentSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sign_in'), next: z.string().optional() }),
+  z.object({ kind: z.literal('reauth'), target: identityProviderSchema }),
+  z.object({ kind: z.literal('link'), token: z.string() }),
+]);
 
 /**
- * What sign-in keeps between the redirect to a provider and its callback: the provider's `checks` and the requested
- * `next`, unsanitized.
+ * What a provider round trip is for, which tells its callback which flow to continue. The intent only routes the
+ * callback: each flow re-checks its own server-side preconditions.
+ *
+ * - `sign_in`: sign in or sign up, then go to `next`, unsanitized.
+ * - `reauth`: the signed-in user re-authenticates before linking an identity at `target`.
+ * - `link`: the signed-in user verifies the identity to link; `token` names the `account_link` pre-auth session that
+ *   the `reauth` callback started, which accepts only that user and auth session. It travels only in this round trip's
+ *   state, so it ends with the round trip.
  */
+export type SignInIntent = z.infer<typeof signInIntentSchema>;
+
+const signInStateSchema = z.object({ checks: authChecksSchema, intent: signInIntentSchema });
+
+/** What a provider round trip keeps between the redirect and the callback: the provider's `checks` and the `intent`. */
 export type SignInState = z.infer<typeof signInStateSchema>;
 
-function signInStateCookieName(provider: IdentityProvider): string {
-  return `${provider}_oauth_state`;
+function signInStateCookie(provider: IdentityProvider, state: string): { name: string; path: string } {
+  return { name: `state.${state}`, path: `/auth/${provider}/callback` };
 }
 
 /** Which session a session cookie carries; the cookie is named `<kind>_session`. */
@@ -72,14 +87,16 @@ export function sanitizeNext(next: string | undefined, appUrl: string): string {
 }
 
 /**
- * Stores `state` as JSON in the `<provider>_oauth_state` cookie, such as `github_oauth_state`: path `/`, HTTP-only,
- * SameSite lax, secure in production, ten-minute max age. Call before redirecting to `provider`, so its callback can
- * read the state back with `takeSignInState`. Each provider has its own cookie, so starting sign-in with one provider
- * leaves another's pending state in place.
+ * Stores `state` as JSON in a cookie named `state.<checks.state>`, so each round trip in progress has its own cookie
+ * and starting one, in any tab and with any provider, leaves the others in place. The cookie is HTTP-only, SameSite
+ * lax, secure in production, and expires after ten minutes; its path is `provider`'s callback,
+ * `/auth/<provider>/callback`, so no other request carries it. Call before redirecting to `provider`, so its callback
+ * can read the state back with `takeSignInState`.
  */
 export function setSignInState(cookies: Cookies, provider: IdentityProvider, state: SignInState): void {
-  cookies.set(signInStateCookieName(provider), JSON.stringify(state), {
-    path: '/',
+  const { name, path } = signInStateCookie(provider, state.checks.state);
+  cookies.set(name, JSON.stringify(state), {
+    path,
     secure: import.meta.env.PROD,
     httpOnly: true,
     maxAge: 600,
@@ -88,31 +105,33 @@ export function setSignInState(cookies: Cookies, provider: IdentityProvider, sta
 }
 
 /**
- * Returns the state `setSignInState` stored for `provider` and deletes its cookie, on every outcome including failure,
- * so each state serves one callback. A missing cookie, malformed JSON, or contents that fail the schema, such as a
- * cookie written before PKCE, throws BAD_REQUEST.
+ * Returns the state `setSignInState` stored for `provider`'s round trip whose `checks.state` is `state`, the
+ * callback's `state` query parameter, and deletes that round trip's cookie whenever the request carries it, so each
+ * round trip serves one callback. Returns null when no round trip in progress matches: `state` is null or empty, no
+ * cookie carries it, as after the round trip expired or its callback already ran, or the cookie's contents are
+ * malformed JSON, fail the schema, or hold another `checks.state`. Other round trips' cookies are left in place.
  */
-export function takeSignInState(cookies: Cookies, provider: IdentityProvider): SignInState {
-  const name = signInStateCookieName(provider);
+export function takeSignInState(
+  cookies: Cookies,
+  provider: IdentityProvider,
+  state: string | null,
+): SignInState | null {
+  if (!state) return null;
+  const { name, path } = signInStateCookie(provider, state);
   const value = cookies.get(name);
-  cookies.delete(name, { path: '/' });
-  if (!value) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie not found');
-  }
+  if (value === undefined) return null;
+  cookies.delete(name, { path });
   let json: unknown;
   try {
     json = JSON.parse(value);
   } catch {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
+    return null;
   }
   const result = signInStateSchema.safeParse(json);
-  if (!result.success) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
-  }
-  return result.data;
+  return result.success && result.data.checks.state === state ? result.data : null;
 }
 
-async function loadSession(event: RequestEvent): Promise<LoggedInUser | null> {
+async function loadSession(event: RequestEvent): Promise<{ user: LoggedInUser; sessionId: string } | null> {
   const token = readSessionCookie(event.cookies, 'auth');
   if (!token) {
     return null;
@@ -128,18 +147,20 @@ async function loadSession(event: RequestEvent): Promise<LoggedInUser | null> {
     findUserById(db, result.session.userId),
     getRolesOfUser(db, result.session.userId),
   ]);
-  return user ? { ...user, roles } : null;
+  return user ? { user: { ...user, roles }, sessionId: result.session.id } : null;
 }
 
 /**
- * Populates `event.locals` from the `auth_session` cookie: `loggedInUser`, `requireLoggedInUser`, `hasPermission`, and
- * `requirePermission`. When session validation extends the session, rewrites the cookie with the same token and the
- * new expiry. A missing or invalid session, or one whose user no longer exists, yields a null user; invalid cookies
+ * Populates `event.locals` from the `auth_session` cookie: `loggedInUser`, `authSessionId`, `requireLoggedInUser`,
+ * `hasPermission`, and `requirePermission`. When session validation extends the session, rewrites the cookie with the
+ * same token and the new expiry. A missing or invalid session, or one whose user no longer exists, yields a null user
+ * and a null `authSessionId`; invalid cookies
  * are left in place. `requireLoggedInUser` throws UNAUTHORIZED and `requirePermission` throws UNAUTHORIZED or
  * FORBIDDEN, each labeled with the given operation. Database errors propagate.
  */
 export async function attachLocals(event: RequestEvent): Promise<void> {
-  const loggedInUser = await loadSession(event);
+  const loaded = await loadSession(event);
+  const loggedInUser = loaded?.user ?? null;
 
   function requireLoggedInUser(operation: string): LoggedInUser {
     if (!loggedInUser) {
@@ -162,6 +183,7 @@ export async function attachLocals(event: RequestEvent): Promise<void> {
 
   Object.assign(event.locals, {
     loggedInUser,
+    authSessionId: loaded?.sessionId ?? null,
     requireLoggedInUser,
     hasPermission,
     requirePermission,

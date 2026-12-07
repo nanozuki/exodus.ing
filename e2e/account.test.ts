@@ -249,3 +249,87 @@ test('Visitor opening the console is sent to sign in, returning to it next', asy
   await page.goto('/console/bookmarks');
   await expect(page).toHaveURL('/auth?next=%2Fconsole%2Fbookmarks');
 });
+
+test.describe('sign-in methods', () => {
+  test.use({
+    scenario: {
+      prepare: async (db) => {
+        await db.query(
+          `INSERT INTO user_identity (provider, subject, user_id) VALUES ('github', 'gh-dave', $1), ('google', 'g-dave', $1)`,
+          ['user_reader_2'],
+        );
+      },
+    },
+  });
+
+  /**
+   * A user who signs in with GitHub and Google sees both providers' IDs and Telegram unlinked in account settings; linking
+   * Telegram first asks them to verify with a linked method. They unlink Google after a warning naming GitHub as their
+   * only remaining method, after which GitHub can no longer be unlinked, and the change survives a reload. Linking then
+   * explains that GitHub verifies them first, and they can back out. Unlinking from a dialog whose method changed
+   * meanwhile changes nothing and returns with a notice and the current methods. A failed link that returns to the page
+   * is explained.
+   */
+  test('User reviews, links, and unlinks sign-in methods', async ({ actor, db }) => {
+    const page = await actor('dave');
+    await test.step('Linked and unlinked methods are listed', async () => {
+      await page.goto('/console/account');
+      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
+      await expect(page.getByText('g-dave', { exact: true })).toBeVisible();
+      await expect(page.getByText('未绑定', { exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: '解绑', exact: true })).toHaveCount(2);
+    });
+    await test.step('Linking Telegram asks to verify with a linked method first', async () => {
+      await page.getByRole('link', { name: '绑定', exact: true }).click();
+      await expect(page).toHaveURL('/auth?providers=google,github&link=telegram');
+      await expect(page.getByText('验证身份', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /使用 .* 继续/ })).toHaveText([
+        '使用 Google 继续',
+        '使用 GitHub 继续',
+      ]);
+    });
+    await test.step('Unlinking Google warns that only GitHub remains', async () => {
+      await page.goto('/console/account');
+      await page.getByRole('button', { name: '解绑', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: '解绑 Google' });
+      await expect(dialog).toContainText('解绑 Google 后，你将只能用 GitHub 登录，请确认你仍能登录此账户。');
+      await dialog.getByRole('button', { name: '解绑', exact: true }).click();
+      await expect(page.getByText('g-dave', { exact: true })).toBeHidden();
+      await expect(page.getByRole('button', { name: '解绑', exact: true })).toHaveCount(0);
+      expect((await db.query('SELECT provider FROM user_identity WHERE user_id = $1', ['user_reader_2'])).rows).toEqual(
+        [{ provider: 'github' }],
+      );
+      await page.reload();
+      await expect(page.getByText('未绑定', { exact: true })).toHaveCount(2);
+      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '绑定', exact: true })).toHaveCount(2);
+    });
+    await test.step('With one method left, linking first explains the re-authentication', async () => {
+      await page.getByRole('button', { name: '绑定', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: '绑定 Telegram' });
+      await expect(dialog).toContainText('需要先用你的 GitHub 账户验证身份，验证通过后会继续跳转到 Telegram 完成绑定');
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL('/console/account');
+    });
+    await test.step('Unlinking from a stale dialog changes nothing and shows the current methods', async () => {
+      await db.query(`INSERT INTO user_identity (provider, subject, user_id) VALUES ('google', 'g-dave-2', $1)`, [
+        'user_reader_2',
+      ]);
+      await page.reload();
+      await page.getByRole('button', { name: '解绑', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: '解绑 Google' });
+      await db.query(`DELETE FROM user_identity WHERE subject = 'g-dave-2'`);
+      await dialog.getByRole('button', { name: '解绑', exact: true }).click();
+      await expect(page).toHaveURL('/console/account?error=changed');
+      await expect(page.getByRole('alert')).toHaveText('授权信息已变更，请重试');
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('未绑定', { exact: true })).toHaveCount(2);
+      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
+    });
+    await test.step('A failed link is explained on return', async () => {
+      await page.goto('/console/account?error=identity_taken');
+      await expect(page.getByRole('alert')).toHaveText('该账户已被其他用户绑定');
+    });
+  });
+});

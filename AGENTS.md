@@ -11,6 +11,10 @@ Before changing an exported declaration's signature or doc comment, writing
 tests for one, or reviewing an implementation against its contract, use the
 `contracts` skill in `.agents/skills/contracts/`.
 
+Before changing or reviewing an authentication flow (sign-in, sign-up, or
+linking or unlinking a sign-in method) or its cookies and pre-auth sessions,
+read [Authentication Flows](docs/auth.md).
+
 Before adding E2E coverage or changing its fixtures or execution environment,
 read [E2E Testing](docs/e2e-testing.md).
 
@@ -25,6 +29,15 @@ When creating or updating files under `docs/` or `AGENTS.md`, use the
 document until a complete review pass finds no remaining actionable issues.
 
 ## Approval boundary
+
+Work within the **agreed scope**: what the user asked for or approved, including
+plans, contracts, user-facing copy, and UI. Making the implementation meet the
+agreed scope stays within it, such as fixing a bug that makes code break an
+approved contract. When implementation, tests, or a review raise a problem or
+question that the agreed scope does not settle, including a gap or contradiction
+within it, report it to the user before changing anything for it: what you
+found, why it matters, the options, and your recommendation. Apply a fix after
+the user chooses one.
 
 Change the database schema in `src/lib/server/db/schema.ts` only when the user
 initiates or approves the change. When another task needs it, present the

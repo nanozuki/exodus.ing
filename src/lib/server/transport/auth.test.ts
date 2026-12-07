@@ -56,6 +56,7 @@ it('attaches anonymous locals and enforces authentication for missing sessions',
   await attachLocals(event);
   expect(event.locals).toBe(locals);
   expect(event.locals.loggedInUser).toBeNull();
+  expect(event.locals.authSessionId).toBeNull();
   expect(() => event.locals.requireLoggedInUser('test')).toThrow();
   expect(mocks.validateSession).not.toHaveBeenCalled();
 });
@@ -69,6 +70,7 @@ it('refreshes the cookie with the same token on renewal and loads current identi
   const event = { cookies, locals: {} } as unknown as RequestEvent;
   await attachLocals(event);
   expect(event.locals.loggedInUser).toEqual({ id: 'user', name: 'Current', roles: [] });
+  expect(event.locals.authSessionId).toBe('session');
   expect(mocks.validateSession).toHaveBeenCalledWith(expect.anything(), { token: 'session.secret' });
   expect(cookies.set).toHaveBeenCalledTimes(1);
   expect(cookies.set).toHaveBeenCalledWith(
@@ -76,6 +78,20 @@ it('refreshes the cookie with the same token on renewal and loads current identi
     'session.secret',
     expect.objectContaining({ expires: session.expiresAt }),
   );
+});
+
+describe('attachLocals', () => {
+  it('attaches no user and no auth session ID for a session whose user no longer exists', async () => {
+    cookies.get.mockReturnValue('session.secret');
+    const session = { id: 'session', userId: 'gone', secretHash: 'hash', expiresAt: new Date('2026-05-01') };
+    mocks.validateSession.mockResolvedValue({ session, refresh: false });
+    mocks.findUser.mockResolvedValue(null);
+    mocks.roles.mockResolvedValue([]);
+    const event = { cookies, locals: {} } as unknown as RequestEvent;
+    await attachLocals(event);
+    expect(event.locals.loggedInUser).toBeNull();
+    expect(event.locals.authSessionId).toBeNull();
+  });
 });
 
 // A cookie jar that keeps values by name, so reads observe earlier writes and deletions.
@@ -121,27 +137,26 @@ it.each([
   expect(cookieJar.delete).toHaveBeenCalledWith(`${kind}_session`, { path: '/' });
 });
 
-const badRequest = expect.objectContaining({
-  status: 400,
-  body: expect.objectContaining({ detail: expect.objectContaining({ tag: 'BAD_REQUEST' }) }),
-});
-
-const authState = { checks: { state: 'state', codeVerifier: 'verifier' }, next: '/console' };
-const googleState = { checks: { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' }, next: '/console' };
+const checks = { state: 'state', codeVerifier: 'verifier' };
+const authState = { checks, intent: { kind: 'sign_in', next: '/console' } } as const;
+const googleState = {
+  checks: { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' },
+  intent: { kind: 'sign_in', next: '/console' },
+} as const;
 
 describe('setSignInState', () => {
   it.each([
-    ['github', 'github_oauth_state'],
-    ['google', 'google_oauth_state'],
+    ['github', authState, 'state.state'],
+    ['google', googleState, 'state.g-state'],
   ] as const)(
-    'writes the %s state to an HTTP-only, lax cookie %s at / that expires after ten minutes',
-    (provider, name) => {
+    'writes the %s state to an HTTP-only, lax cookie named for its state at its callback that expires after ten minutes',
+    (provider, state, name) => {
       const cookieJar = jar();
-      setSignInState(cookieJar, provider, authState);
+      setSignInState(cookieJar, provider, state);
       expect(cookieJar.set).toHaveBeenCalledWith(
         name,
-        expect.any(String),
-        expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', maxAge: 600 }),
+        JSON.stringify(state),
+        expect.objectContaining({ path: `/auth/${provider}/callback`, httpOnly: true, sameSite: 'lax', maxAge: 600 }),
       );
     },
   );
@@ -150,42 +165,62 @@ describe('setSignInState', () => {
 // Covers: setSignInState, takeSignInState
 it.each([
   ['github', authState],
-  ['github', { checks: authState.checks }],
+  ['github', { checks, intent: { kind: 'sign_in' } }],
   ['google', googleState],
+  ['telegram', { checks, intent: { kind: 'reauth', target: 'google' } }],
+  ['google', { checks, intent: { kind: 'link', token: 'link.secret' } }],
 ] as const)('takes back the stored %s state %j once', (provider, state) => {
   const cookieJar = jar();
   setSignInState(cookieJar, provider, state);
-  expect(takeSignInState(cookieJar, provider)).toEqual(state);
-  expect(cookieJar.delete).toHaveBeenCalledWith(`${provider}_oauth_state`, { path: '/' });
-  expect(() => takeSignInState(cookieJar, provider)).toThrow(badRequest);
+  expect(takeSignInState(cookieJar, provider, state.checks.state)).toEqual(state);
+  expect(cookieJar.delete).toHaveBeenCalledWith(`state.${state.checks.state}`, { path: `/auth/${provider}/callback` });
+  expect(takeSignInState(cookieJar, provider, state.checks.state)).toBeNull();
 });
 
 // Covers: setSignInState, takeSignInState
-it("keeps one provider's state when another provider's state is taken", () => {
+it('takes each of several round trips in progress, whatever their provider and order', () => {
   const cookieJar = jar();
+  const second = { checks: { state: 'state-2', codeVerifier: 'verifier-2' }, intent: { kind: 'sign_in' } } as const;
   setSignInState(cookieJar, 'github', authState);
   setSignInState(cookieJar, 'google', googleState);
-  expect(takeSignInState(cookieJar, 'google')).toEqual(googleState);
-  expect(takeSignInState(cookieJar, 'github')).toEqual(authState);
+  setSignInState(cookieJar, 'github', second);
+  expect(takeSignInState(cookieJar, 'github', 'state')).toEqual(authState);
+  expect(takeSignInState(cookieJar, 'google', 'g-state')).toEqual(googleState);
+  expect(takeSignInState(cookieJar, 'github', 'state-2')).toEqual(second);
 });
 
 describe('takeSignInState', () => {
-  it('throws BAD_REQUEST when only another provider has a stored state', () => {
+  it.each([
+    ['a missing state', null],
+    ['an empty state', ''],
+    ['a state no round trip has', 'forged'],
+  ])('returns null for %s and leaves the stored state for its own callback', (_name, state) => {
     const cookieJar = jar();
-    setSignInState(cookieJar, 'github', authState);
-    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
+    setSignInState(cookieJar, 'google', googleState);
+    expect(takeSignInState(cookieJar, 'google', state)).toBeNull();
+    expect(cookieJar.delete).not.toHaveBeenCalled();
+    expect(takeSignInState(cookieJar, 'google', 'g-state')).toEqual(googleState);
   });
 
   it.each([
     ['malformed JSON', '{'],
     ['a cookie written before PKCE', JSON.stringify({ state: 'state', next: '/console' })],
+    ['a cookie written before intents', JSON.stringify({ checks, next: '/console' })],
+    ['an unknown intent', JSON.stringify({ checks, intent: { kind: 'sudo' } })],
+    ['a reauth intent without a target', JSON.stringify({ checks, intent: { kind: 'reauth' } })],
+    ['a reauth intent with an unknown target', JSON.stringify({ checks, intent: { kind: 'reauth', target: 'x' } })],
+    ['a link intent without a token', JSON.stringify({ checks, intent: { kind: 'link' } })],
     ['checks without a code verifier', JSON.stringify({ checks: { state: 'state' } })],
     ['checks with an empty code verifier', JSON.stringify({ checks: { state: 'state', codeVerifier: '' } })],
     ['checks with an empty nonce', JSON.stringify({ checks: { state: 'state', codeVerifier: 'v', nonce: '' } })],
-  ])('throws BAD_REQUEST for %s and deletes the cookie', (_name, value) => {
+    [
+      'checks for another state',
+      JSON.stringify({ checks: { state: 'other', codeVerifier: 'v' }, intent: { kind: 'sign_in' } }),
+    ],
+  ])('returns null for %s and deletes the cookie', (_name, value) => {
     const cookieJar = jar();
-    cookieJar.set('google_oauth_state', value, { path: '/' });
-    expect(() => takeSignInState(cookieJar, 'google')).toThrow(badRequest);
-    expect(cookieJar.get('google_oauth_state')).toBeUndefined();
+    cookieJar.set('state.state', value, { path: '/auth/google/callback' });
+    expect(takeSignInState(cookieJar, 'google', 'state')).toBeNull();
+    expect(cookieJar.get('state.state')).toBeUndefined();
   });
 });

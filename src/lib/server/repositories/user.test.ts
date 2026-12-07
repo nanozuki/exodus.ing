@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
 import { tUserIdentity } from '#lib/server/db/schema.js';
-import { createUser, findUserById, findUserByIdentity, getIdentitiesOfUser, getUsers, updateUser } from './user';
+import {
+  createUser,
+  createUserIdentity,
+  deleteUserIdentity,
+  findUserById,
+  findUserByIdentity,
+  getIdentitiesOfUser,
+  getUsers,
+  updateUser,
+} from './user';
 
 let database: TestDatabase;
 
@@ -70,6 +79,97 @@ describe('createUser', () => {
   });
 });
 
+describe('createUserIdentity', () => {
+  it('adds a sign-in method that finds the user', async () => {
+    const user = await createUser(database.db, profile('links-google'));
+    const identity = { provider: 'google' as const, subject: 'g-links-google', userId: user.id };
+    expect(await createUserIdentity(database.db, identity)).toEqual(identity);
+    expect(await findUserByIdentity(database.db, identity)).toEqual(user);
+  });
+
+  it('throws PARAMETER_INVALID on identity for an identity another user holds, writing nothing', async () => {
+    const owner = await createUser(database.db, profile('identity-holder'));
+    const other = await createUser(database.db, profile('identity-taker'));
+    await expect(
+      createUserIdentity(database.db, { ...githubIdentity('gh-identity-holder'), userId: other.id }),
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
+    });
+    expect(await findUserByIdentity(database.db, githubIdentity('gh-identity-holder'))).toEqual(owner);
+  });
+
+  it("throws PARAMETER_INVALID on identity for the user's own identity", async () => {
+    const user = await createUser(database.db, profile('readds-own'));
+    await expect(
+      createUserIdentity(database.db, { ...githubIdentity('gh-readds-own'), userId: user.id }),
+    ).rejects.toMatchObject({
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
+    });
+  });
+
+  it('throws PARAMETER_INVALID on provider when the user already has that provider, writing nothing', async () => {
+    const user = await createUser(database.db, profile('second-github'));
+    await expect(
+      createUserIdentity(database.db, { ...githubIdentity('gh-second-github-2'), userId: user.id }),
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { provider: expect.any(String) } } },
+    });
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);
+  });
+});
+
+describe('deleteUserIdentity', () => {
+  it('deletes one of several identities and returns true', async () => {
+    const user = await createUser(database.db, profile('unlinks-github'));
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-unlinks-github', userId: user.id });
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-unlinks-github' }),
+    ).toBe(true);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toEqual([
+      { provider: 'google', subject: 'g-unlinks-github', userId: user.id },
+    ]);
+  });
+
+  it("keeps the user's only identity and returns false", async () => {
+    const user = await createUser(database.db, profile('only-github'));
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-only-github' }),
+    ).toBe(false);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);
+  });
+
+  it('returns false for a provider the user has no identity at', async () => {
+    const user = await createUser(database.db, profile('no-telegram'));
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-no-telegram', userId: user.id });
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'telegram', subject: 't-no-telegram' }),
+    ).toBe(false);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(2);
+  });
+
+  it('returns false, deleting nothing, when the identity at provider has another subject', async () => {
+    const user = await createUser(database.db, profile('relinked'));
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-relinked-new', userId: user.id });
+    expect(
+      await deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-relinked-old' }),
+    ).toBe(false);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(2);
+  });
+
+  it('leaves one identity when both of two are deleted concurrently', async () => {
+    const user = await createUser(database.db, profile('concurrent-unlink'));
+    await createUserIdentity(database.db, { provider: 'google', subject: 'g-concurrent-unlink', userId: user.id });
+    const results = await Promise.all([
+      deleteUserIdentity(database.db, { userId: user.id, provider: 'github', subject: 'gh-concurrent-unlink' }),
+      deleteUserIdentity(database.db, { userId: user.id, provider: 'google', subject: 'g-concurrent-unlink' }),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);
+  });
+});
+
 describe('findUserByIdentity', () => {
   it('returns null for an unknown subject', async () => {
     expect(await findUserByIdentity(database.db, githubIdentity('gh-nobody'))).toBeNull();
@@ -80,12 +180,13 @@ describe('getIdentitiesOfUser', () => {
   it('returns every identity of the user, oldest first', async () => {
     const user = await createUser(database.db, profile('two-identities'));
     await database.db.insert(tUserIdentity).values({
-      ...githubIdentity('gh-earlier'),
+      provider: 'google',
+      subject: 'g-earlier',
       userId: user.id,
       createdAt: new Date('2000-01-01T00:00:00Z'),
     });
     expect((await getIdentitiesOfUser(database.db, user.id)).map((identity) => identity.subject)).toEqual([
-      'gh-earlier',
+      'g-earlier',
       'gh-two-identities',
     ]);
   });

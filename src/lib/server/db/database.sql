@@ -89,5 +89,6 @@ CREATE INDEX "comment_path_idx" ON "comment" ("path");
 CREATE INDEX "invite_code_inviter_id_idx" ON "invite_code" ("inviter_id");
 CREATE INDEX "session_user_id_idx" ON "session" ("user_id");
 CREATE INDEX "expires_at_idx" ON "session" ("expires_at");
+CREATE UNIQUE INDEX "user_identity_user_id_provider_unique" ON "user_identity" ("user_id","provider");
 CREATE INDEX "user_identity_user_id_idx" ON "user_identity" ("user_id");
 CREATE INDEX "user_role_inviter_id_idx" ON "user_role" ("inviter_id");

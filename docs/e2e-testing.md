@@ -262,6 +262,28 @@ assertions on the behavior they change.
 - assertion: The username persists and current profile links use the new
   address.
 
+### User reviews, links, and unlinks sign-in methods
+
+- operation: As a user with GitHub and Google linked, open account settings.
+- assertion: Both providers' user IDs appear, Telegram is unlinked, and both
+  linked methods can be unlinked.
+- operation: Start linking Telegram.
+- assertion: The authentication page asks to verify identity first, offering
+  only the linked methods.
+- operation: Unlink Google, confirming a warning that names GitHub as the only
+  remaining method, then reload.
+- assertion: Google is unlinked, GitHub can no longer be unlinked, and the
+  change persists.
+- operation: Start linking Telegram again.
+- assertion: A dialog explains that GitHub verifies identity first; cancelling
+  it stays on account settings.
+- operation: Open the unlink dialog for a method that another tab then removes,
+  and confirm.
+- assertion: Nothing changes, a notice explains that the authorization changed,
+  the dialog closes, and the current methods appear.
+- operation: Return to account settings from a failed link.
+- assertion: A notice explains the failure.
+
 ### Username dialog fits its content while opening and typing
 
 - operation: Open username editing at desktop and narrow viewport widths.
@@ -352,6 +374,23 @@ assertions on the behavior they change.
   identity.
 - operation: Open the sign-up page again.
 - assertion: The authentication page appears; the pending sign-up is spent.
+
+### Visitor with an account leaves sign-up to sign in with another provider
+
+- operation: With a pending sign-up from GitHub that requested a return
+  destination, open the sign-up page and choose to sign in another way.
+- assertion: The authentication page offers only the other providers and keeps
+  the return destination.
+
+### Visitor submits a sign-up page that another tab replaced
+
+- operation: Open the sign-up page for one pending sign-up, then let another tab
+  start a sign-up for a second new identity.
+- operation: Submit the older page.
+- assertion: The authentication page shows a notice that the authorization
+  changed, and no account exists for either identity.
+- operation: Open the sign-up page again.
+- assertion: The newer pending sign-up appears.
 
 ### Reader and author cannot edit another author's article
 

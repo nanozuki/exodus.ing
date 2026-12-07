@@ -1,0 +1,64 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "13cd87d7-0f87-4c7f-ada3-deb66889d794",
+  "prevIds": [
+    "22cfdd09-a6b2-4bf2-af62-096f8515859f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "user_identity",
+        "user_identity_user_id_provider_unique"
+      ],
+      "writes": [
+        "s|idx|public.user_identity_user_id_provider_unique",
+        "n|idx|public.user_identity_user_id_provider_unique",
+        "e|idx|public.user_identity_user_id_provider_unique",
+        "n|rel|public.user_identity_user_id_provider_unique"
+      ],
+      "reads": [
+        "n|tbl|public.user_identity",
+        "n|sch|public",
+        "n|col|public.user_identity.user_id",
+        "n|col|public.user_identity.provider"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_identity",
+        "name": "user_identity_user_id_provider_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "provider",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

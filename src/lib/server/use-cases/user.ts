@@ -1,6 +1,7 @@
 import type { IdentityProvider, LoggedInUser } from '#lib/models/user.js';
 import { PreAuthPurpose, type PreAuthSession, type Session } from '#lib/models/session.js';
 import { throwError } from '#lib/errors.js';
+import { isHttpError } from '@sveltejs/kit';
 import type { AppDatabase } from '#lib/server/db/schema.js';
 import type { Clock } from '#lib/server/adapters/clock.js';
 import type { Random } from '#lib/server/adapters/random.js';
@@ -9,6 +10,8 @@ import {
   findUserByName,
   findUserByIdentity,
   createUser,
+  createUserIdentity,
+  getIdentitiesOfUser,
   updateUser,
 } from '#lib/server/repositories/user.js';
 import { deletePreAuthSession } from '#lib/server/repositories/pre_auth_session.js';
@@ -73,25 +76,34 @@ export async function signInWithIdentity(
 }
 
 /**
- * Returns the values the sign-up form starts with for the pending sign-up `token` names: the username hint, or empty
- * without one, and the name hint, falling back to the username hint when the name hint is absent or empty. Returns
- * null when the token names no live pending sign-up: it is malformed, carries the wrong secret, belongs to another
- * flow, or has expired. Reading does not consume the pending sign-up.
+ * What the sign-up page shows for a pending sign-up. `id` is the pending sign-up's non-secret session ID, which the page
+ * submits back so its actions apply only to the sign-up it showed. `username` and `name` are the form's initial values.
+ * `provider` is the provider of the verified identity, and `next` the stored post-sign-in destination, unsanitized;
+ * the page uses both to offer signing in with another provider instead.
  */
-export async function fetchSignUpPrefill(
+export type PendingSignUp = { id: string; username: string; name: string; provider: IdentityProvider; next?: string };
+
+/**
+ * Returns the pending sign-up `token` names: `username` is the username hint, or empty without one, and `name` the name
+ * hint, falling back to the username hint when the name hint is absent or empty. Returns null when the token names no
+ * live pending sign-up: it is malformed, carries the wrong secret, belongs to another flow, or has expired. Reading
+ * does not consume the pending sign-up.
+ */
+export async function fetchPendingSignUp(
   deps: { db: AppDatabase; clock: Clock },
   params: { token: string },
-): Promise<{ username: string; name: string } | null> {
+): Promise<PendingSignUp | null> {
   const session = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.SignUp });
   if (!session) return null;
   const username = session.payload.hints.username ?? '';
-  return { username, name: session.payload.hints.name || username };
+  const { hints, identity, next } = session.payload;
+  return { id: session.id, username, name: hints.name || username, provider: identity.provider, next };
 }
 
 /**
  * Creates the account for the pending sign-up `token` names and signs it in. Callers pass trimmed, nonempty `username`
  * and `name`. Returns null, creating nothing, when the token names no live pending sign-up, as for
- * `fetchSignUpPrefill`. A `username` starting with `@`, or a taken `username` or `name`, throws PARAMETER_INVALID on
+ * `fetchPendingSignUp`. A `username` starting with `@`, or a taken `username` or `name`, throws PARAMETER_INVALID on
  * that field; an identity that already belongs to a user throws DATABASE_ERROR. Every failure creates nothing and
  * keeps the pending sign-up. Otherwise writes the user, with an empty bio, and its identity in one transaction,
  * deletes the pending sign-up, and returns a new auth session with its token and the stored, unsanitized `next`.
@@ -122,4 +134,89 @@ export async function completeSignUp(
 export async function cancelSignUp(deps: { db: AppDatabase; clock: Clock }, params: { token: string }): Promise<void> {
   const pending = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.SignUp });
   if (pending) await deletePreAuthSession(deps.db, pending.id);
+}
+
+/**
+ * `confirmed` carries a new `account_link` pre-auth session and its token, for the caller to keep until the target
+ * provider's callback completes the link. `reauth_mismatch` means the verified identity is not the user's own;
+ * `provider_taken` means the user already has an identity at the target provider. Neither failure writes anything.
+ */
+export type ReauthResult =
+  | { status: 'confirmed'; session: PreAuthSession<PreAuthPurpose.AccountLink>; token: string }
+  | { status: 'reauth_mismatch' }
+  | { status: 'provider_taken' };
+
+/**
+ * Confirms that the signed-in user has just re-authenticated before linking an identity at `target`. `identity` is the
+ * one a provider adapter has just verified; `userId` and `authSessionId` come from the request's valid auth session.
+ * When `identity` belongs to `userId` and the user has no identity at `target`, starts an `account_link` pre-auth
+ * session for (`userId`, `authSessionId`, `target`) expiring 10 minutes after `clock.now()`. It is the only grant
+ * `completeAccountLink` accepts, so linking always follows a fresh re-authentication in the same auth session. OAuth
+ * state, cookies, and redirects stay with the caller.
+ */
+export async function confirmReauthentication(
+  deps: { db: AppDatabase; clock: Clock; random: Random },
+  params: {
+    userId: string;
+    authSessionId: string;
+    identity: { provider: IdentityProvider; subject: string };
+    target: IdentityProvider;
+  },
+): Promise<ReauthResult> {
+  const owner = await findUserByIdentity(deps.db, params.identity);
+  if (owner?.id !== params.userId) return { status: 'reauth_mismatch' };
+  const identities = await getIdentitiesOfUser(deps.db, params.userId);
+  if (identities.some((identity) => identity.provider === params.target)) return { status: 'provider_taken' };
+  const { session, token } = await createPreAuthSession(deps, {
+    purpose: PreAuthPurpose.AccountLink,
+    payload: { userId: params.userId, authSessionId: params.authSessionId, provider: params.target },
+  });
+  return { status: 'confirmed', session, token };
+}
+
+/**
+ * `identity_taken` means the verified identity already belongs to an account, this one included; `provider_taken`
+ * means the user gained an identity at that provider after re-authenticating.
+ */
+export type AccountLinkResult = { status: 'linked' } | { status: 'identity_taken' } | { status: 'provider_taken' };
+
+/**
+ * Links `identity`, which the provider adapter has just verified, to the signed-in user, consuming the `account_link`
+ * pre-auth session `token` names. `userId` and `authSessionId` come from the request's valid auth session. Returns
+ * null, writing nothing, when the token names no live `account_link` session, or names one whose user, auth session,
+ * or provider differs from `userId`, `authSessionId`, or `identity.provider`. Otherwise deletes that session, so a
+ * re-authentication links once, and adds the identity with `createUserIdentity`; the session stays deleted on every
+ * outcome. Its conflicts become `identity_taken` and `provider_taken`, and other failures propagate. Concurrent
+ * requests with one token are not serialized, but a user holds at most one identity per provider, so at most one of
+ * them links; the others get null, `identity_taken`, or `provider_taken`.
+ */
+export async function completeAccountLink(
+  deps: { db: AppDatabase; clock: Clock },
+  params: {
+    token: string;
+    userId: string;
+    authSessionId: string;
+    identity: { provider: IdentityProvider; subject: string };
+  },
+): Promise<AccountLinkResult | null> {
+  const link = await validatePreAuthSession(deps, { token: params.token, purpose: PreAuthPurpose.AccountLink });
+  if (
+    !link ||
+    link.payload.userId !== params.userId ||
+    link.payload.authSessionId !== params.authSessionId ||
+    link.payload.provider !== params.identity.provider
+  ) {
+    return null;
+  }
+  await deletePreAuthSession(deps.db, link.id);
+  try {
+    await createUserIdentity(deps.db, { ...params.identity, userId: params.userId });
+  } catch (error) {
+    if (isHttpError(error) && error.body.detail?.tag === 'PARAMETER_INVALID') {
+      if (error.body.detail.value.identity) return { status: 'identity_taken' };
+      if (error.body.detail.value.provider) return { status: 'provider_taken' };
+    }
+    throw error;
+  }
+  return { status: 'linked' };
 }

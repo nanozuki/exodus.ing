@@ -13,6 +13,8 @@ declare global {
     interface Locals {
       /** The authenticated viewer, or null for anonymous requests. */
       loggedInUser: LoggedInUser | null;
+      /** The ID of the auth session that authenticated `loggedInUser`; null exactly when `loggedInUser` is null. */
+      authSessionId: string | null;
       /** Returns the viewer or throws UNAUTHORIZED naming the `context` operation. */
       requireLoggedInUser: (context: string) => LoggedInUser;
       /** Whether the viewer holds `p`; always false for anonymous requests. */

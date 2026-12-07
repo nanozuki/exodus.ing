@@ -15,11 +15,14 @@ export type Session = {
 /** The flow a pre-auth session belongs to; it determines the session's payload shape. */
 export enum PreAuthPurpose {
   SignUp = 'sign_up',
+  AccountLink = 'account_link',
 }
 
 /**
  * Parses each purpose's payload, the source of its `PreAuthPayload` type. A `sign_up` payload holds the verified
- * identity, the provider's suggested `username` and `name`, and the requested post-sign-in `next`, unsanitized.
+ * identity, the provider's suggested `username` and `name`, and the requested post-sign-in `next`, unsanitized. An
+ * `account_link` payload records that the user `userId`, signed in with the auth session `authSessionId`, has just
+ * re-authenticated and may link one identity at `provider`.
  */
 export const preAuthPayloadSchemas = {
   [PreAuthPurpose.SignUp]: z.object({
@@ -27,14 +30,20 @@ export const preAuthPayloadSchemas = {
     hints: z.object({ username: z.string().optional(), name: z.string().optional() }),
     next: z.string().optional(),
   }),
+  [PreAuthPurpose.AccountLink]: z.object({
+    userId: z.string(),
+    authSessionId: z.string(),
+    provider: identityProviderSchema,
+  }),
 } satisfies { [P in PreAuthPurpose]: z.ZodType };
 
 export type PreAuthPayload<P extends PreAuthPurpose> = z.infer<(typeof preAuthPayloadSchemas)[P]>;
 
 /**
- * A persisted pre-auth session: short-lived, single-use state for a flow that runs before an auth session exists. `id`
- * is a non-secret lookup key and `secretHash` is `hashSessionSecret` of the secret; the secret itself is never stored.
- * Without a type argument it is a union discriminated by `purpose`, whose `payload` has that purpose's shape.
+ * A persisted pre-auth session: short-lived, single-use state for a flow that holds a provider round trip's result
+ * before acting on it, such as sign-up or linking a sign-in method. `id` is a non-secret lookup key and `secretHash` is
+ * `hashSessionSecret` of the secret; the secret itself is never stored. Without a type argument it is a union
+ * discriminated by `purpose`, whose `payload` has that purpose's shape.
  */
 export type PreAuthSession<P extends PreAuthPurpose = PreAuthPurpose> = {
   [K in P]: { id: string; purpose: K; secretHash: string; payload: PreAuthPayload<K>; expiresAt: Date };

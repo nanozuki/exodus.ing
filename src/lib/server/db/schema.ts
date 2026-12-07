@@ -36,8 +36,8 @@ export const tSession = pgTable(
 );
 
 /**
- * Short-lived, single-use state for flows that run before an auth session exists, such as sign-up. `id` is a non-secret
- * lookup key and `secret_hash` the hash of the token's secret. The `payload` shape depends on `purpose` and is not
+ * Short-lived, single-use state for flows that hold a provider round trip's result before acting on it, such as sign-up
+ * before an account exists and linking a sign-in method after re-authentication. `id` is a non-secret lookup key and `secret_hash` the hash of the token's secret. The `payload` shape depends on `purpose` and is not
  * validated by the database. Expired rows are deleted whenever a pre-auth session is created. `expires_at` has no
  * index, so that delete scans the table, which stays small because rows expire after a short lifetime.
  */
@@ -52,7 +52,9 @@ export const tPreAuthSession = pgTable('pre_auth_session', {
 
 /**
  * A user's sign-in method. `subject` is the provider's user ID as text. The primary key is (`subject`, `provider`), so
- * an identity belongs to at most one user; `user_id` is indexed to list a user's identities.
+ * an identity belongs to at most one user. The unique index `user_identity_user_id_provider_unique` on (`user_id`,
+ * `provider`) gives a user at most one identity per provider; `user_identity_user_id_idx` on `user_id` lists a user's
+ * identities.
  */
 export const tUserIdentity = pgTable(
   'user_identity',
@@ -64,6 +66,7 @@ export const tUserIdentity = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.subject, table.provider] }),
+    uniqueIndex('user_identity_user_id_provider_unique').on(table.userId, table.provider),
     index('user_identity_user_id_idx').on(table.userId),
   ],
 );
