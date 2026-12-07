@@ -287,6 +287,14 @@ assertions on the behavior they change.
 - operation: Return to account settings from a failed link.
 - assertion: A notice explains the failure.
 
+### Long sign-in method names wrap on a narrow screen
+
+- operation: As a user whose GitHub login and Telegram username are the longest
+  unbreakable names, open account settings at phone width, then open an unlink
+  dialog.
+- assertion: The page has no horizontal overflow, every unlink button is in
+  view, and the dialog fits the name.
+
 ### Username dialog fits its content while opening and typing
 
 - operation: Open username editing at desktop and narrow viewport widths.

@@ -7,7 +7,8 @@
   profile; other submission errors go to the error page.
 
   A linked method's name is its display name, or `id:<subject>` without one. Each method row shows the provider and,
-  below it in a secondary style, `绑定用户名：<name>`, or 未绑定 when unlinked. Linking an unlinked provider
+  below it in a secondary style, `绑定用户名：<name>`, or 未绑定 when unlinked. A name wraps anywhere, so a long one
+  keeps the page and dialogs within a narrow screen. Linking an unlinked provider
   re-authenticates first: with one linked method, a dialog explains that the viewer verifies with that method, its name
   following the provider in a secondary style, first, and that providers they are signed in to and have authorized may
   pass without showing a page; continuing submits `startReauth` with that method. Otherwise it goes to
@@ -92,7 +93,7 @@
   <p role="alert" class="text-error">{errorNotice}</p>
 {/if}
 {#snippet named(method: (typeof methods)[number])}
-  {labels[method.provider]}<span class="text-subtle">（{methodName(method)}）</span>
+  {labels[method.provider]}<span class="text-subtle wrap-anywhere">（{methodName(method)}）</span>
 {/snippet}
 
 <div id="account-setting" class="gap-x-m gap-y-xs items-center">
@@ -134,7 +135,7 @@
     {@const { provider, subject } = method}
     <div>
       <p class="font-serif font-bold">{labels[provider]}</p>
-      <p class="text-subtle">{subject === null ? '未绑定' : `绑定用户名：${methodName(method)}`}</p>
+      <p class="text-subtle wrap-anywhere">{subject === null ? '未绑定' : `绑定用户名：${methodName(method)}`}</p>
     </div>
     <div class="flex w-20">
       {#if subject !== null}
@@ -151,7 +152,7 @@
             {#snippet content(close)}
               <div>
                 <h2 id="unlink-{provider}-title" class="font-serif font-bold">解绑 {labels[provider]}</h2>
-                <p class="text-subtle">绑定用户名：{methodName(method)}</p>
+                <p class="text-subtle wrap-anywhere">绑定用户名：{methodName(method)}</p>
                 <p class="text-warn">
                   {#if remaining.length === 1}
                     解绑 {labels[provider]} 后，你将只能用 {remaining[0]} 登录，请确认你仍能登录此账户。
@@ -229,6 +230,7 @@
 
   #sign-in-methods {
     display: grid;
-    grid-template-columns: max-content max-content;
+    /* The name column hugs its content but shrinks on a narrow screen, so a long name wraps beside its button. */
+    grid-template-columns: minmax(0, max-content) max-content;
   }
 </style>

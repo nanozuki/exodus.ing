@@ -343,3 +343,43 @@ test.describe('sign-in methods', () => {
     });
   });
 });
+
+test.describe('sign-in methods with long names', () => {
+  test.use({
+    scenario: {
+      prepare: async (db) => {
+        await db.query(
+          `INSERT INTO user_identity (provider, subject, user_id, display_name)
+           VALUES ('github', 'gh-dave', $1, $2), ('telegram', 'tg-dave', $1, $3)`,
+          ['user_reader_2', 'a'.repeat(39), 'b'.repeat(32)],
+        );
+      },
+    },
+  });
+
+  /**
+   * On a phone-width screen, sign-in methods whose names are the longest unbreakable GitHub login and Telegram username
+   * wrap instead of widening the page, so every unlink button stays in view, and the unlink dialog fits its name.
+   */
+  test('Long sign-in method names wrap on a narrow screen', async ({ actor }) => {
+    const page = await actor('dave');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/console/account');
+    const unlinkButtons = page.getByRole('button', { name: '解绑', exact: true });
+    await expect(unlinkButtons).toHaveCount(2);
+    const viewport = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.width);
+    for (const button of await unlinkButtons.all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    }
+    await unlinkButtons.first().click();
+    const dialog = page.getByRole('dialog', { name: '解绑 Telegram' });
+    await expect(dialog.getByText(`绑定用户名：${'b'.repeat(32)}`, { exact: true })).toBeVisible();
+    const size = await dialog.evaluate((element) => ({ width: element.clientWidth, scrollWidth: element.scrollWidth }));
+    expect(size.scrollWidth).toBeLessThanOrEqual(size.width);
+  });
+});
