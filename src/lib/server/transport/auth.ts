@@ -21,14 +21,14 @@ const signInIntentSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * What a provider round trip is for, which tells its callback which flow to continue. It grants nothing by itself:
- * each flow re-checks its own server-side preconditions.
+ * What a provider round trip is for, which tells its callback which flow to continue. The intent only routes the
+ * callback: each flow re-checks its own server-side preconditions.
  *
  * - `sign_in`: sign in or sign up, then go to `next`, unsanitized.
  * - `reauth`: the signed-in user re-authenticates before linking an identity at `target`.
- * - `link`: the signed-in user verifies the identity to link under the `account_link` pre-auth session that the
- *   `reauth` callback started; `token` is that session's token. Keeping it in this round trip's state, rather than in
- *   the pre-auth cookie, binds the grant to this round trip and leaves the pre-auth cookie to sign-up.
+ * - `link`: the signed-in user verifies the identity to link; `token` names the `account_link` pre-auth session that
+ *   the `reauth` callback started, which accepts only that user and auth session. It travels only in this round trip's
+ *   state, so it ends with the round trip.
  */
 export type SignInIntent = z.infer<typeof signInIntentSchema>;
 
@@ -37,8 +37,8 @@ const signInStateSchema = z.object({ checks: authChecksSchema, intent: signInInt
 /** What a provider round trip keeps between the redirect and the callback: the provider's `checks` and the `intent`. */
 export type SignInState = z.infer<typeof signInStateSchema>;
 
-function signInStateCookieName(provider: IdentityProvider): string {
-  return `${provider}_oauth_state`;
+function signInStateCookie(provider: IdentityProvider, state: string): { name: string; path: string } {
+  return { name: `state.${state}`, path: `/auth/${provider}/callback` };
 }
 
 /** Which session a session cookie carries; the cookie is named `<kind>_session`. */
@@ -87,14 +87,16 @@ export function sanitizeNext(next: string | undefined, appUrl: string): string {
 }
 
 /**
- * Stores `state` as JSON in the `<provider>_oauth_state` cookie, such as `github_oauth_state`: path `/`, HTTP-only,
- * SameSite lax, secure in production, ten-minute max age. Call before redirecting to `provider`, so its callback can
- * read the state back with `takeSignInState`. Each provider has its own cookie, so starting sign-in with one provider
- * leaves another's pending state in place.
+ * Stores `state` as JSON in a cookie named `state.<checks.state>`, so each round trip in progress has its own cookie
+ * and starting one, in any tab and with any provider, leaves the others in place. The cookie is HTTP-only, SameSite
+ * lax, secure in production, and expires after ten minutes; its path is `provider`'s callback,
+ * `/auth/<provider>/callback`, so no other request carries it. Call before redirecting to `provider`, so its callback
+ * can read the state back with `takeSignInState`.
  */
 export function setSignInState(cookies: Cookies, provider: IdentityProvider, state: SignInState): void {
-  cookies.set(signInStateCookieName(provider), JSON.stringify(state), {
-    path: '/',
+  const { name, path } = signInStateCookie(provider, state.checks.state);
+  cookies.set(name, JSON.stringify(state), {
+    path,
     secure: import.meta.env.PROD,
     httpOnly: true,
     maxAge: 600,
@@ -103,37 +105,30 @@ export function setSignInState(cookies: Cookies, provider: IdentityProvider, sta
 }
 
 /**
- * Returns the state `setSignInState` stored for `provider` when its `checks.state` equals `state`, the callback's
- * `state` query parameter, and deletes its cookie, so each state serves one callback. Throws BAD_REQUEST, leaving the
- * cookie in place, when `state` is null or empty, the cookie is missing, its contents are malformed JSON or fail the
- * schema, such as a cookie written before PKCE or without an `intent`, or its `checks.state` differs. A stale or forged
- * callback therefore cannot discard the round trip in progress; a cookie left behind expires or is overwritten by the
- * next round trip with `provider`.
+ * Returns the state `setSignInState` stored for `provider`'s round trip whose `checks.state` is `state`, the
+ * callback's `state` query parameter, and deletes that round trip's cookie whenever the request carries it, so each
+ * round trip serves one callback. Returns null when no round trip in progress matches: `state` is null or empty, no
+ * cookie carries it, as after the round trip expired or its callback already ran, or the cookie's contents are
+ * malformed JSON, fail the schema, or hold another `checks.state`. Other round trips' cookies are left in place.
  */
-export function takeSignInState(cookies: Cookies, provider: IdentityProvider, state: string | null): SignInState {
-  const name = signInStateCookieName(provider);
+export function takeSignInState(
+  cookies: Cookies,
+  provider: IdentityProvider,
+  state: string | null,
+): SignInState | null {
+  if (!state) return null;
+  const { name, path } = signInStateCookie(provider, state);
   const value = cookies.get(name);
-  if (!state) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state is empty');
-  }
-  if (!value) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie not found');
-  }
+  if (value === undefined) return null;
+  cookies.delete(name, { path });
   let json: unknown;
   try {
     json = JSON.parse(value);
   } catch {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
+    return null;
   }
   const result = signInStateSchema.safeParse(json);
-  if (!result.success) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: state cookie parse error');
-  }
-  if (result.data.checks.state !== state) {
-    return throwError('BAD_REQUEST', 'OAuth 验证错误: invalid state');
-  }
-  cookies.delete(name, { path: '/' });
-  return result.data;
+  return result.success && result.data.checks.state === state ? result.data : null;
 }
 
 async function loadSession(event: RequestEvent): Promise<{ user: LoggedInUser; sessionId: string } | null> {

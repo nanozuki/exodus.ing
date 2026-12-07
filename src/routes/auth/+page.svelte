@@ -8,11 +8,13 @@
   With a known provider in the `link` search parameter, the page is titled 验证身份 instead and its buttons submit
   `startReauth` with that `link`, which re-checks it; `next` and the simulated-login link are then omitted.
 
-  `error=sign_in_cancelled`, set when a provider returns without authorizing, shows 未完成授权; other values show
-  nothing. Submission errors go to the error page. The simulated-login link appears only when `PROD` is false; the testing remote
-  enforces its own environment check.
+  The `error` search parameter shows a notice: `sign_in_cancelled`, set when a provider returns without authorizing,
+  shows 未完成授权; `sign_in_expired`, set when a callback's round trip expired or already finished, shows
+  登录已超时，请重新登录; `sign_up_expired`, set when a sign-up is submitted after it expired, shows
+  注册已失效，请重新登录. Other values show nothing. Submission errors go to the error page. The simulated-login link
+  appears only when `PROD` is false; the testing remote enforces its own environment check.
 
-  - the cancellation notice, when present
+  - the error notice, when present
   - `startSignIn` form, or `startReauth` form in link mode:
     - In link mode, a note to verify with a linked method first, and that providers the viewer is signed in to and
       has authorized may pass without showing a page
@@ -41,7 +43,15 @@
     return known.length > 0 ? known : providers;
   });
   const title = $derived(link ? '验证身份' : '登录或注册');
-  const cancelled = $derived(page.url.searchParams.get('error') === 'sign_in_cancelled');
+  const notices: Record<string, string> = {
+    sign_in_cancelled: '未完成授权',
+    sign_in_expired: '登录已超时，请重新登录',
+    sign_up_expired: '注册已失效，请重新登录',
+  };
+  const notice = $derived.by(() => {
+    const error = page.url.searchParams.get('error') ?? '';
+    return Object.hasOwn(notices, error) ? notices[error] : null;
+  });
 </script>
 
 <svelte:head>
@@ -70,8 +80,8 @@
 {/snippet}
 
 <p class="text-center font-serif text-2xl font-bold">{title}</p>
-{#if cancelled}
-  <p role="alert" class="text-error text-center">未完成授权</p>
+{#if notice}
+  <p role="alert" class="text-error text-center">{notice}</p>
 {/if}
 {#if link}
   <form {...startReauth} class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]">

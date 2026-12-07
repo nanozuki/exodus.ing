@@ -44,14 +44,18 @@ const reauth = startReauth as unknown as Handler;
 
 describe('startSignIn', () => {
   it.each([
-    ['github', githubUrl, 'github_oauth_state', checks],
-    ['google', googleUrl, 'google_oauth_state', googleChecks],
-    ['telegram', telegramUrl, 'telegram_oauth_state', telegramChecks],
+    ['github', githubUrl, `state.${checks.state}`, checks],
+    ['google', googleUrl, `state.${googleChecks.state}`, googleChecks],
+    ['telegram', telegramUrl, `state.${telegramChecks.state}`, telegramChecks],
   ] as const)(
     "redirects to %s's authorization URL after storing its checks with next",
     async (provider, url, cookie, stored) => {
       await expect(start({ provider, next: '/console' })).rejects.toMatchObject({ status: 302, location: url });
-      expect(mocks.cookies.set).toHaveBeenCalledWith(cookie, expect.any(String), expect.anything());
+      expect(mocks.cookies.set).toHaveBeenCalledWith(
+        cookie,
+        expect.any(String),
+        expect.objectContaining({ path: `/auth/${provider}/callback` }),
+      );
       expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({
         checks: stored,
         intent: { kind: 'sign_in', next: '/console' },
@@ -82,7 +86,11 @@ describe('startReauth', () => {
       location: githubUrl,
     });
     expect(mocks.getIdentitiesOfUser).toHaveBeenCalledWith({}, 'viewer');
-    expect(mocks.cookies.set).toHaveBeenCalledWith('github_oauth_state', expect.any(String), expect.anything());
+    expect(mocks.cookies.set).toHaveBeenCalledWith(
+      `state.${checks.state}`,
+      expect.any(String),
+      expect.objectContaining({ path: '/auth/github/callback' }),
+    );
     expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({
       checks,
       intent: { kind: 'reauth', target: 'google' },

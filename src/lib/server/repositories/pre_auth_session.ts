@@ -53,17 +53,9 @@ export async function createPreAuthSession<P extends PreAuthPurpose>(
   );
 }
 
-/**
- * Deletes the pre-auth session and returns whether it existed. The check and the delete are one statement, so when
- * several requests delete the same session at once, exactly one gets true; a flow that must run at most once per
- * session proceeds only on true.
- */
-export async function deletePreAuthSession(db: AppDatabase, sessionId: string): Promise<boolean> {
+/** Deletes the pre-auth session without checking existence. */
+export async function deletePreAuthSession(db: AppDatabase, sessionId: string): Promise<void> {
   return wrap('deletePreAuthSession', async () => {
-    const deleted = await db
-      .delete(tPreAuthSession)
-      .where(eq(tPreAuthSession.id, sessionId))
-      .returning({ id: tPreAuthSession.id });
-    return deleted.length > 0;
+    await db.delete(tPreAuthSession).where(eq(tPreAuthSession.id, sessionId));
   });
 }

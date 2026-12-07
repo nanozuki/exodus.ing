@@ -14,7 +14,6 @@ import {
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { findSessionById } from '#lib/server/repositories/session.js';
 import {
-  cancelAccountLink,
   cancelSignUp,
   completeAccountLink,
   completeSignUp,
@@ -388,45 +387,13 @@ describe('completeAccountLink', () => {
       complete(token, actor, google('g-606-a')),
       complete(token, actor, google('g-606-b')),
     ]);
-    expect(results).toContainEqual({ status: 'linked' });
-    expect(results).toContain(null);
+    expect(results.filter((result) => result?.status === 'linked')).toHaveLength(1);
+    expect(results.filter((result) => result?.status !== 'linked')).toEqual([
+      expect.toBeOneOf([null, { status: 'identity_taken' }, { status: 'provider_taken' }]),
+    ]);
     expect((await getIdentitiesOfUser(database.db, actor.userId)).map((identity) => identity.provider)).toEqual([
       'github',
       'google',
     ]);
-  });
-});
-
-describe('cancelAccountLink', () => {
-  const cancel = (
-    token: string,
-    actor: { userId: string; authSessionId: string },
-    provider: 'github' | 'google' | 'telegram' = 'google',
-  ) => cancelAccountLink({ db: database.db, clock: { now: () => instant } }, { token, ...actor, provider });
-
-  it('discards the account link so it can no longer complete', async () => {
-    const actor = await linkingUser('700');
-    const token = await startLink(actor, '700');
-    await cancel(token, actor);
-    expect(await findPreAuthSessionById(database.db, 'link-700', PreAuthPurpose.AccountLink)).toBeNull();
-  });
-
-  it.each([
-    ['another user', { userId: 'someone-else' }, 'google'],
-    ['another auth session', { authSessionId: 'other-session' }, 'google'],
-    ['another provider', {}, 'telegram'],
-  ] as const)('keeps an account link of %s', async (label, override, provider) => {
-    const subject = `701-${label.replaceAll(' ', '-')}`;
-    const actor = await linkingUser(subject);
-    const token = await startLink(actor, subject);
-    await cancel(token, { ...actor, ...override }, provider);
-    expect(await findPreAuthSessionById(database.db, `link-${subject}`, PreAuthPurpose.AccountLink)).not.toBeNull();
-  });
-
-  it('keeps the account link for a wrong secret', async () => {
-    const actor = await linkingUser('702');
-    await startLink(actor, '702');
-    await cancel('link-702.wrong', actor);
-    expect(await findPreAuthSessionById(database.db, 'link-702', PreAuthPurpose.AccountLink)).not.toBeNull();
   });
 });

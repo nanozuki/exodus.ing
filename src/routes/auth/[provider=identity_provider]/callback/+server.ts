@@ -7,18 +7,14 @@ import { getConfig } from '#lib/server/config.js';
 import { db, signInProviders } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
-import {
-  cancelAccountLink,
-  completeAccountLink,
-  confirmReauthentication,
-  signInWithIdentity,
-} from '#lib/server/use-cases/user.js';
+import { completeAccountLink, confirmReauthentication, signInWithIdentity } from '#lib/server/use-cases/user.js';
 
 /**
  * Handles the callback of the `provider` route parameter, such as `/auth/google/callback`; the route matches only a
- * supported provider. Takes that provider's stored sign-in state with `takeSignInState` and the callback's `state`
- * query parameter, so a callback that does not belong to the round trip in progress throws BAD_REQUEST and leaves
- * that round trip's state cookie in place. A callback with a valid `state` but no `code`, with or without `error`,
+ * supported provider. Takes the round trip's sign-in state with `takeSignInState` and the callback's `state` query
+ * parameter. A callback that matches no round trip in progress, as after its round trip expired or its callback
+ * already ran, starts no flow and writes no data, and redirects to `/console/account?error=link_expired` for a signed-in viewer and to
+ * `/auth?error=sign_in_expired` otherwise. A callback with a valid `state` but no `code`, with or without `error`,
  * means the user cancelled or the provider refused, and ends the flow as described below without contacting the
  * provider; providers differ in which parameters they send then. Otherwise has that provider verify an
  * `AuthResponse` of the callback's `code` and its `iss`, when present, with the stored checks, then continues the
@@ -38,20 +34,24 @@ import {
  *   redirects to that URL. `reauth_mismatch` and `provider_taken` are the error codes.
  * - `link`: `completeAccountLink` with the intent's token. `linked` redirects to `/console/account?linked=<provider>`;
  *   `identity_taken` and `provider_taken` are the error codes, and a null result is `link_expired`. A cancellation
- *   passes the intent's token to `cancelAccountLink` instead, so the grant cannot be reused.
+ *   leaves the `account_link` session to expire, since its token ended with the round trip.
  */
 export async function GET(request: RequestEvent<{ provider: IdentityProvider }>): Promise<Response> {
   const { provider } = request.params;
-  const { checks, intent } = takeSignInState(request.cookies, provider, request.url.searchParams.get('state'));
+  const { appUrl } = getConfig();
+  const origin = new URL(appUrl).origin;
+  const account = (query: string) => found(`${origin}/console/account?${query}`);
+
+  const stored = takeSignInState(request.cookies, provider, request.url.searchParams.get('state'));
+  if (!stored) {
+    return request.locals.loggedInUser ? account('error=link_expired') : found(`${origin}/auth?error=sign_in_expired`);
+  }
+  const { checks, intent } = stored;
   const code = request.url.searchParams.get('code');
   const iss = request.url.searchParams.get('iss') || undefined;
 
   // Linking flows act for the signed-in user, so check before spending the provider's one-time code.
   const actor = intent.kind === 'sign_in' ? null : requireActor(request.locals);
-
-  const { appUrl } = getConfig();
-  const origin = new URL(appUrl).origin;
-  const account = (query: string) => found(`${origin}/console/account?${query}`);
   // Providers report a declined authorization differently: Google and GitHub send `error`, and Telegram documents
   // nothing, so a missing `code` is enough once `state` has bound the callback to this browser.
   if (!code) {
@@ -59,9 +59,6 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
       const query = new URLSearchParams({ error: 'sign_in_cancelled' });
       if (intent.next) query.set('next', intent.next);
       return found(`${origin}/auth?${query}`);
-    }
-    if (intent.kind === 'link') {
-      await cancelAccountLink({ db, clock }, { ...actor!, token: intent.token, provider });
     }
     return account('error=link_cancelled');
   }

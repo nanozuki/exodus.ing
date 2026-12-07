@@ -73,6 +73,7 @@ function issue(): Issue {
 }
 
 const toAuth = { status: 303, location: '/auth' };
+const toExpired = { status: 303, location: '/auth?error=sign_up_expired' };
 const github605 = { provider: 'github' as const, subject: '605' };
 
 describe('loadPageData', () => {
@@ -145,16 +146,16 @@ describe('submitSignUp', () => {
     expect(values.has('auth_session')).toBe(false);
   });
 
-  it('deletes a cookie naming no live pending sign-up and returns to /auth', async () => {
+  it('deletes a cookie naming no live pending sign-up and returns to /auth with sign_up_expired', async () => {
     values.set('pre_auth_session', 'absent.secret');
-    await expect(submit({ username: 'no-pending', name: 'No Pending' }, issue())).rejects.toMatchObject(toAuth);
+    await expect(submit({ username: 'no-pending', name: 'No Pending' }, issue())).rejects.toMatchObject(toExpired);
     expect(values.has('pre_auth_session')).toBe(false);
     expect(values.has('auth_session')).toBe(false);
     expect(state.setLayout).not.toHaveBeenCalled();
   });
 
-  it('returns to /auth without a sign-up cookie', async () => {
-    await expect(submit({ username: 'no-cookie', name: 'No Cookie' }, issue())).rejects.toMatchObject(toAuth);
+  it('returns to /auth with sign_up_expired without a sign-up cookie', async () => {
+    await expect(submit({ username: 'no-cookie', name: 'No Cookie' }, issue())).rejects.toMatchObject(toExpired);
     expect(values.has('auth_session')).toBe(false);
     expect(state.setLayout).not.toHaveBeenCalled();
   });

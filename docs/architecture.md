@@ -168,6 +168,28 @@ edit remote parses form fields, obtains the trusted actor, calls an editing use
 case, then maps its validation result or redirects. For domain verification, the
 remote parses the URL; the use case resolves DNS and checks the TXT records.
 
+### Stale Pages and Concurrent Flows
+
+Design for what a person can do at human speed: keep several tabs open on one
+flow, leave a tab open past a timeout and come back to it, or act on a page
+whose data changed in another tab. In each case an action either does what the
+page showed or changes nothing and tells the person what happened and what to do
+next.
+
+- Give each run of a multi-step flow its own state, keyed by an ID the run
+  carries, so runs in other tabs never disturb it. Each sign-in round trip, for
+  example, keeps its state in a cookie named for its OAuth `state`.
+- A form that acts on an item it displayed submits that item's identifier, and
+  the operation proceeds only while it still matches, as unlinking a sign-in
+  method submits the subject shown.
+- When a person acts on a flow that has expired, the action redirects to where
+  the flow started, with an `error` search parameter the page explains, instead
+  of reaching the error page.
+
+Races narrower than human reaction time, such as two requests for one action
+sent at once, need no handling of their own when database constraints keep the
+data valid and no security check is skipped; they may end in a generic error.
+
 ### File Placement
 
 | Consumer                           | Remote file                                                                                        |
@@ -295,8 +317,8 @@ tests cover it.
 - `submitSignUp` calls `completeSignUp`, whose tests cover taken usernames and
   spent pending sign-ups. The remote's tests cover what it does with each
   outcome: a PARAMETER_INVALID field becomes that field's issue, a null result
-  deletes the pre-auth cookie and redirects to `/auth`, and success sets the
-  auth cookie and the viewer.
+  deletes the pre-auth cookie and redirects to `/auth?error=sign_up_expired`,
+  and success sets the auth cookie and the viewer.
 - The GitHub callback, the simulated login, and `submitSignUp` each redirect to
   `sanitizeNext(next, appUrl)`, whose tests cover every unsafe `next`. Each
   caller needs one unsafe `next` to show that it applies the function.

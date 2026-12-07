@@ -13,11 +13,12 @@ provider's sign-in state chooses the flow:
 Linking flows end on `/console/account` with `linked=<provider>` or an `error`
 search parameter that the account page explains. A provider that returns without
 authorizing, because the user cancelled or it refused, sends sign-in back to
-`/auth` and linking back to `/console/account`, each with a notice, and discards
-any pending link. The intent never grants anything by itself, and a callback
-whose flow preconditions fail never falls back to signing in.
+`/auth` and linking back to `/console/account`, each with a notice. The intent
+only routes the callback, and a callback whose flow preconditions fail never
+falls back to signing in.
 
-Each provider keeps one round trip in progress, and a newer one replaces the
-older. Replacement is one-way: a callback from a replaced round trip fails
-without consuming, cancelling, or clearing the newer one, and linking never
-touches a pending sign-up.
+Each round trip keeps its own sign-in state, so sign-ins and links started in
+several tabs, with one provider or several, finish independently. A callback
+whose round trip expired or already finished changes nothing and returns the
+viewer to where the flow started with a notice. Linking never touches a pending
+sign-up.

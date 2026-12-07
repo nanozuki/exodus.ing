@@ -52,7 +52,10 @@
     const provider = page.url.searchParams.get('linked');
     return provider && provider in labels ? `已绑定 ${labels[provider as IdentityProvider]}。` : null;
   });
-  const errorNotice = $derived(errors[page.url.searchParams.get('error') ?? ''] ?? null);
+  const errorNotice = $derived.by(() => {
+    const error = page.url.searchParams.get('error') ?? '';
+    return Object.hasOwn(errors, error) ? errors[error] : null;
+  });
   let hasMountedUsernameForm = false;
 
   function resetUsernameOnRemount(form: HTMLFormElement) {

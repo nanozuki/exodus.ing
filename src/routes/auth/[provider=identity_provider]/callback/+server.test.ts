@@ -49,26 +49,29 @@ const checks = { state: 'state', codeVerifier: 'verifier' };
 const googleChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
 const googleIssuer = 'https://accounts.google.com';
 
-// A callback request for `provider` with `query`, whose cookies hold `stored` as each provider's sign-in state, as
-// `startSignIn` leaves it. By default only `provider` has a stored state, holding its checks and `next`.
+// An anonymous callback request for `provider` with `query`, whose cookies hold each of `stored` as a sign-in state in
+// progress, as `startSignIn` leaves it. By default one round trip is in progress, holding `provider`'s checks and
+// `next`.
 function callback(
   next?: string,
   query = 'code=code&state=state',
   provider: IdentityProvider = 'github',
-  stored: Partial<Record<IdentityProvider, object>> = {
-    [provider]: { checks: provider === 'google' ? googleChecks : checks, intent: { kind: 'sign_in', next } },
-  },
+  stored: { checks: { state: string }; intent: object }[] = [
+    { checks: provider === 'google' ? googleChecks : checks, intent: { kind: 'sign_in', next } },
+  ],
 ) {
-  const values = new Map<string, string>(
-    Object.entries(stored).map(([name, value]) => [`${name}_oauth_state`, JSON.stringify(value)]),
-  );
+  const values = new Map<string, string>(stored.map((value) => [`state.${value.checks.state}`, JSON.stringify(value)]));
   const cookies = {
     get: (name: string) => values.get(name),
     set: (name: string, value: string) => void values.set(name, value),
     delete: (name: string) => void values.delete(name),
   } as unknown as Cookies;
   const url = new URL(`https://exodus.test/auth/${provider}/callback?${query}`);
-  return { event: { cookies, url, params: { provider } } as RequestEvent<{ provider: typeof provider }>, values };
+  const locals = { loggedInUser: null, authSessionId: null };
+  return {
+    event: { cookies, url, params: { provider }, locals } as unknown as RequestEvent<{ provider: typeof provider }>,
+    values,
+  };
 }
 
 const now = () => new Date();
@@ -100,7 +103,7 @@ describe('GET', () => {
     const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
     expect(session?.session.userId).toBe(user.id);
     expect(values.has('pre_auth_session')).toBe(false);
-    expect(values.has('github_oauth_state')).toBe(false);
+    expect(values.has('state.state')).toBe(false);
     expect(state.verifyCallback).toHaveBeenCalledWith({ response: { code: 'code' }, checks });
   });
 
@@ -151,16 +154,20 @@ describe('GET', () => {
 
   it.each([
     ['a missing state', 'code=code'],
-    ['a state other than the stored one', 'code=code&state=forged'],
+    ['a state no round trip has', 'code=code&state=forged'],
     ['a cancellation without state', 'error=access_denied'],
-    ['a cancellation with a state other than the stored one', 'error=access_denied&state=forged'],
-  ])('rejects %s as BAD_REQUEST without verifying the code, keeping the stored state', async (_name, query) => {
+    ['a cancellation with a state no round trip has', 'error=access_denied&state=forged'],
+  ])('returns %s to the sign-in page as expired, leaving the round trip in progress', async (_name, query) => {
     const { event, values } = callback('/console', query);
-    const stored = values.get('github_oauth_state');
+    const stored = values.get('state.state');
 
-    await expect(GET(event)).rejects.toMatchObject({ status: 400, body: { detail: { tag: 'BAD_REQUEST' } } });
+    const response = await GET(event);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=sign_in_expired');
     expect(state.verifyCallback).not.toHaveBeenCalled();
-    expect(values.get('github_oauth_state')).toBe(stored);
+    expect(values.get('state.state')).toBe(stored);
+    expect(values.has('auth_session')).toBe(false);
   });
 
   it.each([
@@ -176,14 +183,27 @@ describe('GET', () => {
     expect(state.verifyCallback).not.toHaveBeenCalled();
     expect(values.has('auth_session')).toBe(false);
     expect(values.has('pre_auth_session')).toBe(false);
-    expect(values.has('github_oauth_state')).toBe(false);
+    expect(values.has('state.state')).toBe(false);
   });
 
-  it('propagates an invalid stored state without verifying the code', async () => {
+  it('returns a callback whose round trip expired to the sign-in page without verifying the code', async () => {
     const { event, values } = callback();
-    values.delete('github_oauth_state');
+    values.delete('state.state');
 
-    await expect(GET(event)).rejects.toMatchObject({ status: 400 });
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=sign_in_expired');
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+  });
+
+  it('returns a signed-in viewer whose round trip expired to the account page with link_expired', async () => {
+    const { event, values } = callback();
+    values.delete('state.state');
+    asViewer(event, { userId: 'user', authSessionId: 'session' });
+
+    const response = await GET(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_expired');
     expect(state.verifyCallback).not.toHaveBeenCalled();
   });
 
@@ -209,7 +229,7 @@ describe('GET', () => {
     expect(response.headers.get('location')).toBe('https://exodus.test/console');
     const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
     expect(session?.session.userId).toBe(user.id);
-    expect(values.has('google_oauth_state')).toBe(false);
+    expect(values.has('state.state')).toBe(false);
     expect(state.verifyGoogle).toHaveBeenCalledWith({
       response: { code: 'code', iss: googleIssuer },
       checks: googleChecks,
@@ -245,16 +265,6 @@ describe('GET', () => {
     expect(values.has('auth_session')).toBe(false);
     expect(values.has('pre_auth_session')).toBe(false);
   });
-
-  it("rejects a Google callback as BAD_REQUEST when only GitHub's state is stored, keeping it", async () => {
-    const { event, values } = callback('/console', undefined, 'google', {
-      github: { checks, intent: { kind: 'sign_in' } },
-    });
-
-    await expect(GET(event)).rejects.toMatchObject({ status: 400 });
-    expect(state.verifyGoogle).not.toHaveBeenCalled();
-    expect(values.has('github_oauth_state')).toBe(true);
-  });
 });
 
 // Makes `event` a request by `viewer`, or by an anonymous visitor when absent.
@@ -272,9 +282,9 @@ function flowCallback(
   viewer?: { userId: string; authSessionId: string },
   query?: string,
 ) {
-  const { event, values } = callback(undefined, query, provider, {
-    [provider]: { checks: provider === 'google' ? googleChecks : checks, intent },
-  });
+  const { event, values } = callback(undefined, query, provider, [
+    { checks: provider === 'google' ? googleChecks : checks, intent },
+  ]);
   asViewer(event, viewer);
   return { event, values };
 }
@@ -312,9 +322,10 @@ describe('GET', () => {
   it('chains a confirmed re-authentication to the target provider with a link intent carrying the grant', async () => {
     const actor = await viewer('9300');
     state.verifyCallback.mockResolvedValue({ identity: { provider: 'github', subject: '9300' }, hints: {} });
+    const targetChecks = { ...googleChecks, state: 'google-state' };
     state.googleAuthUrl.mockResolvedValue({
       url: new URL('https://accounts.google.com/o/auth?x=1'),
-      checks: googleChecks,
+      checks: targetChecks,
     });
     const { event, values } = flowCallback('github', reauthGoogle, actor);
     values.set('pre_auth_session', pendingSignUp);
@@ -323,8 +334,9 @@ describe('GET', () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('https://accounts.google.com/o/auth?x=1');
-    const stored = JSON.parse(values.get('google_oauth_state')!);
-    expect(stored).toEqual({ checks: googleChecks, intent: { kind: 'link', token: expect.any(String) } });
+    expect(values.has('state.state')).toBe(false);
+    const stored = JSON.parse(values.get('state.google-state')!);
+    expect(stored).toEqual({ checks: targetChecks, intent: { kind: 'link', token: expect.any(String) } });
     const [id] = stored.intent.token.split('.');
     expect(await findPreAuthSessionById(database.db, id, PreAuthPurpose.AccountLink)).toMatchObject({
       payload: { ...actor, provider: 'google' },
@@ -343,7 +355,7 @@ describe('GET', () => {
 
     expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=reauth_mismatch');
     expect(values.has('pre_auth_session')).toBe(false);
-    expect(values.has('google_oauth_state')).toBe(false);
+    expect([...values.keys()].filter((name) => name.startsWith('state.'))).toEqual([]);
     expect(values.has('auth_session')).toBe(false);
   });
 
@@ -373,7 +385,7 @@ describe('GET', () => {
       id: actor.userId,
     });
     expect(values.get('pre_auth_session')).toBe(pendingSignUp);
-    expect(values.has('google_oauth_state')).toBe(false);
+    expect(values.has('state.state')).toBe(false);
   });
 
   it('redirects an identity another account holds to the account page with identity_taken', async () => {
@@ -413,7 +425,7 @@ describe('GET', () => {
     expect(values.has('pre_auth_session')).toBe(false);
   });
 
-  it("discards a cancelled link's grant and returns to the account page, leaving a pending sign-up cookie", async () => {
+  it('returns a cancelled link to the account page, leaving its grant to expire and a pending sign-up cookie', async () => {
     const actor = await viewer('9321');
     const token = await accountLinkToken(actor, '9321');
     const { event, values } = flowCallback('google', { kind: 'link', token }, actor, 'error=access_denied&state=state');
@@ -424,35 +436,37 @@ describe('GET', () => {
     expect(response.headers.get('location')).toBe('https://exodus.test/console/account?error=link_cancelled');
     expect(state.verifyGoogle).not.toHaveBeenCalled();
     expect(values.get('pre_auth_session')).toBe(pendingSignUp);
-    expect(await findPreAuthSessionById(database.db, 'link-9321', PreAuthPurpose.AccountLink)).toBeNull();
+    expect(values.has('state.state')).toBe(false);
+    expect(await findPreAuthSessionById(database.db, 'link-9321', PreAuthPurpose.AccountLink)).not.toBeNull();
   });
 
-  it.each([
-    ['completed', 'code=code&state=replaced'],
-    ['cancelled', 'error=access_denied&state=replaced'],
-  ])(
-    'rejects a %s callback from a replaced link round trip, leaving the newer round trip to link',
-    async (outcome, query) => {
-      const actor = await viewer(`9330-${outcome}`);
-      await accountLinkToken(actor, `9330-${outcome}`, `link-9330-${outcome}-replaced`);
-      const newer = await accountLinkToken(actor, `9330-${outcome}`, `link-9330-${outcome}-newer`);
-      const newerState = { checks: { ...googleChecks, state: 'newer' }, intent: { kind: 'link', token: newer } };
-      const stale = callback(undefined, query, 'google', { google: newerState });
-      asViewer(stale.event, actor);
+  it('finishes each of two link round trips in progress at its own callback, and a repeated callback as expired', async () => {
+    const actor = await viewer('9330');
+    const first = await accountLinkToken(actor, '9330', 'link-9330-first');
+    const second = await accountLinkToken(actor, '9330', 'link-9330-second');
+    const stored = [
+      { checks: { ...googleChecks, state: 'first' }, intent: { kind: 'link', token: first } },
+      { checks: { ...googleChecks, state: 'second' }, intent: { kind: 'link', token: second } },
+    ];
+    const { event: secondEvent, values } = callback(undefined, 'code=code&state=second', 'google', stored);
+    asViewer(secondEvent, actor);
+    state.verifyGoogle.mockResolvedValue({ identity: { provider: 'google', subject: 'g-9330' }, hints: {} });
 
-      await expect(GET(stale.event)).rejects.toMatchObject({ status: 400 });
-      expect(state.verifyGoogle).not.toHaveBeenCalled();
-      expect(JSON.parse(stale.values.get('google_oauth_state')!)).toEqual(newerState);
+    expect((await GET(secondEvent)).headers.get('location')).toBe('https://exodus.test/console/account?linked=google');
+    expect(values.has('state.first')).toBe(true);
 
-      state.verifyGoogle.mockResolvedValue({
-        identity: { provider: 'google', subject: `g-9330-${outcome}` },
-        hints: {},
-      });
-      const current = callback(undefined, 'code=code&state=newer', 'google', { google: newerState });
-      asViewer(current.event, actor);
-      const response = await GET(current.event);
+    const firstEvent = {
+      ...secondEvent,
+      url: new URL('https://exodus.test/auth/google/callback?code=code&state=first'),
+    };
+    expect((await GET(firstEvent)).headers.get('location')).toBe(
+      'https://exodus.test/console/account?error=identity_taken',
+    );
 
-      expect(response.headers.get('location')).toBe('https://exodus.test/console/account?linked=google');
-    },
-  );
+    state.verifyGoogle.mockClear();
+    expect((await GET(firstEvent)).headers.get('location')).toBe(
+      'https://exodus.test/console/account?error=link_expired',
+    );
+    expect(state.verifyGoogle).not.toHaveBeenCalled();
+  });
 });

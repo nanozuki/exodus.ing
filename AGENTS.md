@@ -11,6 +11,10 @@ Before changing an exported declaration's signature or doc comment, writing
 tests for one, or reviewing an implementation against its contract, use the
 `contracts` skill in `.agents/skills/contracts/`.
 
+Before changing or reviewing an authentication flow (sign-in, sign-up, or
+linking or unlinking a sign-in method) or its cookies and pre-auth sessions,
+read [Authentication Flows](docs/auth.md).
+
 Before adding E2E coverage or changing its fixtures or execution environment,
 read [E2E Testing](docs/e2e-testing.md).
 

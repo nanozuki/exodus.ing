@@ -37,8 +37,8 @@ const submitSignUpSchema = z.object({
  * Creates the account for the pending sign-up with the trimmed `username` and `name`, sets the auth cookie, deletes the
  * pre-auth cookie, sets the root layout query to the new viewer, and redirects 303 to the sanitized stored `next`.
  * PARAMETER_INVALID `username` and `name` become field issues. A missing, expired, or already used pending sign-up
- * creates nothing, deletes the cookie, and redirects 303 to `/auth`. Other errors propagate. Field issues and other
- * errors keep the pending sign-up and its cookie.
+ * creates nothing, deletes the cookie, and redirects 303 to `/auth?error=sign_up_expired`. Other errors propagate.
+ * Field issues and other errors keep the pending sign-up and its cookie.
  */
 export const submitSignUp = form(submitSignUpSchema, async ({ username, name }, issue) => {
   const { cookies } = getRequestEvent();
@@ -57,7 +57,7 @@ export const submitSignUp = form(submitSignUpSchema, async ({ username, name }, 
     }
   }
   deleteSessionCookie(cookies, 'pre_auth');
-  if (!result) redirect(303, '/auth');
+  if (!result) redirect(303, '/auth?error=sign_up_expired');
   setSessionCookie(cookies, 'auth', { token: result.token, expiresAt: result.session.expiresAt });
   // Locals still hold the anonymous visitor, so set the viewer explicitly; a global refresh would also rerun this
   // page's spent `loadPageData`, whose redirect to `/auth` can win over the one below.
