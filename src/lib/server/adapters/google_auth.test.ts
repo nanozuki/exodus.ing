@@ -197,17 +197,20 @@ describe('GoogleSignIn.verifyCallback', () => {
     });
   });
 
-  it("returns the ID token's sub as the subject with its name as the username and name hints, ignoring email", async () => {
+  it("returns the ID token's sub as the subject with its name as the display name and both hints, ignoring email", async () => {
     stubGoogle({ token: () => tokenResponse(idToken({ email: 'someone@example.com', email_verified: true })) });
     expect(await new GoogleSignIn(config).verifyCallback({ response, checks })).toEqual({
       identity: { provider: 'google', subject: 'google-sub' },
+      displayName: 'Google Name',
       hints: { username: 'Google Name', name: 'Google Name' },
     });
   });
 
-  it('leaves every hint out for an ID token without a name', async () => {
+  it('leaves the display name and every hint out for an ID token without a name', async () => {
     stubGoogle({ token: () => tokenResponse(idToken({ name: undefined })) });
-    expect((await new GoogleSignIn(config).verifyCallback({ response, checks })).hints).toEqual({});
+    const verified = await new GoogleSignIn(config).verifyCallback({ response, checks });
+    expect(verified).not.toHaveProperty('displayName');
+    expect(verified.hints).toEqual({});
   });
 
   it.each([

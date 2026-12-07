@@ -37,16 +37,16 @@ beforeEach(() => {
 });
 
 describe('loadPageData', () => {
-  it("lists every provider in display order with the viewer's subject, or null when unlinked", async () => {
+  it("lists every provider in display order with the viewer's subject and display name, or nulls when unlinked", async () => {
     mocks.getIdentitiesOfUser.mockResolvedValue([
-      { provider: 'github', subject: '583231', userId: 'viewer' },
-      { provider: 'telegram', subject: '42', userId: 'viewer' },
+      { provider: 'github', subject: '583231', userId: 'viewer', displayName: 'octo' },
+      { provider: 'telegram', subject: '42', userId: 'viewer', displayName: null },
     ]);
     expect(await load()).toEqual({
       methods: [
-        { provider: 'telegram', subject: '42' },
-        { provider: 'google', subject: null },
-        { provider: 'github', subject: '583231' },
+        { provider: 'telegram', subject: '42', displayName: null },
+        { provider: 'google', subject: null, displayName: null },
+        { provider: 'github', subject: '583231', displayName: 'octo' },
       ],
     });
     expect(mocks.getIdentitiesOfUser).toHaveBeenCalledWith({ name: 'registry' }, 'viewer');

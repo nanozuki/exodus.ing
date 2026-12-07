@@ -5,11 +5,12 @@ const identityOwner = 'SELECT u.username FROM user_identity i JOIN "user" u ON u
 /**
  * A visitor arrives from GitHub with an identity that has no account yet, holding a pending sign-up that asked to
  * return to account settings. They first pick a username someone else holds, correct it, and land in account settings
- * signed in as the new account. The spent pending sign-up then leads only back to the authentication page.
+ * signed in as the new account, which lists the GitHub sign-in method by its GitHub display name. The spent pending sign-up then leads only back to the authentication page.
  */
 test('Visitor with a new identity corrects a taken username and signs up', async ({ pendingSignUp, db }) => {
   const page = await pendingSignUp({
     subject: '7001',
+    displayName: 'octo-github',
     username: 'octo-newcomer',
     name: 'Octo Newcomer',
     next: '/console/account',
@@ -33,7 +34,7 @@ test('Visitor with a new identity corrects a taken username and signs up', async
     await page.getByRole('button', { name: '注册', exact: true }).click();
     await expect(page).toHaveURL('/console/account');
     await expect(page.getByText('octo-joined', { exact: true })).toBeVisible();
-    await expect(page.getByText('7001', { exact: true })).toBeVisible();
+    await expect(page.getByText('绑定用户名：octo-github', { exact: true })).toBeVisible();
     expect((await db.query(identityOwner, ['7001'])).rows).toEqual([{ username: 'octo-joined' }]);
   });
   await test.step('The spent pending sign-up leads back to authentication', async () => {

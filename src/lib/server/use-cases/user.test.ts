@@ -3,11 +3,12 @@ import { createTestDatabase, type TestDatabase } from '#lib/server/testing/datab
 import { Role } from '#lib/models/role.js';
 import type { LoggedInUser } from '#lib/models/user.js';
 import { hashSessionSecret, PreAuthPurpose } from '#lib/models/session.js';
+import { sql } from 'drizzle-orm';
 import { tPreAuthSession } from '#lib/server/db/schema.js';
 import {
   createUser,
   createUserIdentity,
-  findUserByIdentity,
+  findUserIdentity,
   findUserByUsername,
   getIdentitiesOfUser,
 } from '#lib/server/repositories/user.js';
@@ -57,34 +58,80 @@ function github(subject: string) {
   return { provider: 'github' as const, subject };
 }
 
+// The row version PostgreSQL assigns on every write, so an unchanged value shows that no UPDATE touched the row.
+async function rowVersion(identity: { provider: string; subject: string }): Promise<string> {
+  const result = await database.db.execute<{ xmin: string }>(
+    sql`SELECT xmin::text FROM user_identity WHERE provider = ${identity.provider} AND subject = ${identity.subject}`,
+  );
+  return result.rows[0].xmin;
+}
+
 // Starts a pending sign-up for a new GitHub identity and returns its token.
-async function startSignUp(subject: string, hints: { username?: string; name?: string } = {}, next?: string) {
-  const result = await signInWithIdentity(deps(`pending-${subject}`), { identity: github(subject), hints, next });
+async function startSignUp(
+  subject: string,
+  hints: { username?: string; name?: string } = {},
+  next?: string,
+  displayName?: string,
+) {
+  const result = await signInWithIdentity(deps(`pending-${subject}`), {
+    identity: github(subject),
+    displayName,
+    hints,
+    next,
+  });
   if (result.status !== 'sign_up_required') throw new Error('expected a pending sign-up');
   return result.token;
 }
 
 describe('signInWithIdentity', () => {
-  it('signs a known identity in to its user without changing the user', async () => {
+  it('signs a known identity in to its user, updating only its display name', async () => {
     const user = await createUser(database.db, {
       username: 'known-identity',
       name: 'Known Identity',
       aboutMe: 'bio',
-      identity: github('100'),
+      identity: { ...github('100'), displayName: 'old-login' },
     });
     const result = await signInWithIdentity(deps('known'), {
       identity: github('100'),
+      displayName: 'new-login',
       hints: { username: 'renamed', name: 'Renamed' },
     });
     expect(result).toMatchObject({ status: 'signed_in', token: 'known.known-secret', session: { userId: user.id } });
     expect(await findSessionById(database.db, 'known')).not.toBeNull();
-    expect(await findUserByIdentity(database.db, github('100'))).toEqual(user);
+    expect(await findUserByUsername(database.db, 'known-identity')).toEqual(user);
+    expect(await findUserIdentity(database.db, github('100'))).toMatchObject({ displayName: 'new-login' });
+  });
+
+  it('keeps the stored display name of a known identity signed in without one', async () => {
+    await createUser(database.db, {
+      username: 'unnamed-identity',
+      name: 'Unnamed Identity',
+      aboutMe: '',
+      identity: { ...github('102'), displayName: 'named' },
+    });
+    const before = await rowVersion(github('102'));
+    await signInWithIdentity(deps('unnamed'), { identity: github('102'), hints: {} });
+    expect(await findUserIdentity(database.db, github('102'))).toMatchObject({ displayName: 'named' });
+    expect(await rowVersion(github('102'))).toBe(before);
+  });
+
+  it('leaves the identity row unwritten when its display name is unchanged', async () => {
+    await createUser(database.db, {
+      username: 'same-name',
+      name: 'Same Name',
+      aboutMe: '',
+      identity: { ...github('103'), displayName: 'same-login' },
+    });
+    const before = await rowVersion(github('103'));
+    await signInWithIdentity(deps('same'), { identity: github('103'), displayName: 'same-login', hints: {} });
+    expect(await rowVersion(github('103'))).toBe(before);
   });
 
   it('starts a pending sign-up for an unknown identity without creating a user', async () => {
     const identity = github('101');
     const result = await signInWithIdentity(deps('unknown'), {
       identity,
+      displayName: 'newcomer-login',
       hints: { username: 'newcomer' },
       next: '//evil.example',
     });
@@ -94,9 +141,9 @@ describe('signInWithIdentity', () => {
       session: { expiresAt: new Date(+instant + 10 * 60000) },
     });
     expect(await findPreAuthSessionById(database.db, 'unknown', PreAuthPurpose.SignUp)).toMatchObject({
-      payload: { identity, hints: { username: 'newcomer' }, next: '//evil.example' },
+      payload: { identity, displayName: 'newcomer-login', hints: { username: 'newcomer' }, next: '//evil.example' },
     });
-    expect(await findUserByIdentity(database.db, identity)).toBeNull();
+    expect(await findUserIdentity(database.db, identity)).toBeNull();
     expect(await findUserByUsername(database.db, 'newcomer')).toBeNull();
   });
 });
@@ -168,12 +215,24 @@ describe('completeSignUp', () => {
     completeSignUp(deps(sessionId), { token, username, name });
 
   it('creates the user with its identity, ends the pending sign-up, and returns a session and next', async () => {
-    const token = await startSignUp('300', {}, '/console');
+    const token = await startSignUp('300', {}, '/console', 'signed-up-login');
     const result = await complete(token, 'signed-up', 'Signed Up');
     expect(result).toMatchObject({ token: 'done-signed-up.done-signed-up-secret', next: '/console' });
-    const user = await findUserByIdentity(database.db, github('300'));
-    expect(user).toMatchObject({ id: result!.session.userId, username: 'signed-up', name: 'Signed Up', aboutMe: '' });
+    const user = await findUserByUsername(database.db, 'signed-up');
+    expect(user).toMatchObject({ id: result!.session.userId, name: 'Signed Up', aboutMe: '' });
+    expect(await getIdentitiesOfUser(database.db, user!.id)).toEqual([
+      { ...github('300'), userId: user!.id, displayName: 'signed-up-login' },
+    ]);
     expect(await findPreAuthSessionById(database.db, 'pending-300', PreAuthPurpose.SignUp)).toBeNull();
+  });
+
+  it('stores a null display name for a pending sign-up without one', async () => {
+    const result = await complete(await startSignUp('307'), 'no-display', 'No Display');
+    expect(await findUserIdentity(database.db, github('307'))).toEqual({
+      ...github('307'),
+      userId: result!.session.userId,
+      displayName: null,
+    });
   });
 
   it('returns null for a used pending sign-up and creates nothing', async () => {
@@ -192,7 +251,7 @@ describe('completeSignUp', () => {
       name: 'Expired',
     });
     expect(await expired).toBeNull();
-    expect(await findUserByIdentity(database.db, github('302'))).toBeNull();
+    expect(await findUserIdentity(database.db, github('302'))).toBeNull();
   });
 
   it.each([
@@ -221,12 +280,19 @@ describe('completeSignUp', () => {
       complete(token, 'concurrent', 'Concurrent', 'concurrent-b'),
     ]);
     expect(results.filter((result) => result.status === 'fulfilled' && result.value)).toHaveLength(1);
-    expect(await findUserByIdentity(database.db, github('306'))).toMatchObject({ username: 'concurrent' });
+    expect(await findUserIdentity(database.db, github('306'))).toMatchObject({
+      userId: (await findUserByUsername(database.db, 'concurrent'))!.id,
+    });
   });
 
   it('throws DATABASE_ERROR when the identity already has a user, creating nothing and keeping the pending sign-up', async () => {
     const token = await startSignUp('305');
-    await createUser(database.db, { username: 'raced', name: 'Raced', aboutMe: '', identity: github('305') });
+    await createUser(database.db, {
+      username: 'raced',
+      name: 'Raced',
+      aboutMe: '',
+      identity: { ...github('305'), displayName: null },
+    });
     await expect(complete(token, 'raced-again', 'Raced Again')).rejects.toMatchObject({
       body: { detail: { tag: 'DATABASE_ERROR' } },
     });
@@ -261,7 +327,7 @@ async function linkingUser(subject: string) {
     username: `linker-${subject}`,
     name: `Linker ${subject}`,
     aboutMe: '',
-    identity: github(subject),
+    identity: { ...github(subject), displayName: `login-${subject}` },
   });
   return { userId: user.id, authSessionId: `auth-${subject}` };
 }
@@ -287,6 +353,7 @@ describe('confirmReauthentication', () => {
     const result = await confirmReauthentication(deps('reauth-500'), {
       ...actor,
       identity: github('500'),
+      displayName: 'renamed-500',
       target: 'google',
     });
     expect(result).toMatchObject({
@@ -297,6 +364,27 @@ describe('confirmReauthentication', () => {
     expect(await findPreAuthSessionById(database.db, 'reauth-500', PreAuthPurpose.AccountLink)).toMatchObject({
       payload: { ...actor, provider: 'google' },
     });
+    expect(await findUserIdentity(database.db, github('500'))).toMatchObject({ displayName: 'renamed-500' });
+  });
+
+  it('keeps the stored display name of an identity re-authenticated without one', async () => {
+    const actor = await linkingUser('504');
+    const before = await rowVersion(github('504'));
+    await confirmReauthentication(deps('reauth-504'), { ...actor, identity: github('504'), target: 'google' });
+    expect(await findUserIdentity(database.db, github('504'))).toMatchObject({ displayName: 'login-504' });
+    expect(await rowVersion(github('504'))).toBe(before);
+  });
+
+  it('leaves the identity row unwritten when its display name is unchanged', async () => {
+    const actor = await linkingUser('505');
+    const before = await rowVersion(github('505'));
+    await confirmReauthentication(deps('reauth-505'), {
+      ...actor,
+      identity: github('505'),
+      displayName: 'login-505',
+      target: 'google',
+    });
+    expect(await rowVersion(github('505'))).toBe(before);
   });
 
   it.each([
@@ -308,22 +396,30 @@ describe('confirmReauthentication', () => {
     const result = await confirmReauthentication(deps(`mismatch-${subject}`), {
       ...actor,
       identity: github(owned ? `${subject}-other` : `${subject}-unknown`),
+      displayName: 'mismatched',
       target: 'google',
     });
     expect(result).toEqual({ status: 'reauth_mismatch' });
     expect(await findPreAuthSessionById(database.db, `mismatch-${subject}`, PreAuthPurpose.AccountLink)).toBeNull();
+    if (owned) {
+      expect(await findUserIdentity(database.db, github(`${subject}-other`))).toMatchObject({
+        displayName: `login-${subject}-other`,
+      });
+    }
   });
 
-  it('returns provider_taken when the user already has the target provider, writing nothing', async () => {
+  it('returns provider_taken when the user already has the target provider, writing only the display name', async () => {
     const actor = await linkingUser('503');
-    await createUserIdentity(database.db, { ...google('g-503'), userId: actor.userId });
+    await createUserIdentity(database.db, { ...google('g-503'), userId: actor.userId, displayName: null });
     const result = await confirmReauthentication(deps('taken-503'), {
       ...actor,
       identity: github('503'),
+      displayName: 'renamed-503',
       target: 'google',
     });
     expect(result).toEqual({ status: 'provider_taken' });
     expect(await findPreAuthSessionById(database.db, 'taken-503', PreAuthPurpose.AccountLink)).toBeNull();
+    expect(await findUserIdentity(database.db, github('503'))).toMatchObject({ displayName: 'renamed-503' });
   });
 });
 
@@ -333,14 +429,26 @@ describe('completeAccountLink', () => {
     actor: { userId: string; authSessionId: string },
     identity: { provider: 'github' | 'google' | 'telegram'; subject: string },
     at = instant,
-  ) => completeAccountLink({ db: database.db, clock: { now: () => at } }, { token, ...actor, identity });
+    displayName?: string,
+  ) => completeAccountLink({ db: database.db, clock: { now: () => at } }, { token, ...actor, identity, displayName });
 
-  it('links the identity and consumes the account link', async () => {
+  it('links the identity with its display name and consumes the account link', async () => {
     const actor = await linkingUser('600');
     const token = await startLink(actor, '600');
-    expect(await complete(token, actor, google('g-600'))).toEqual({ status: 'linked' });
-    expect(await findUserByIdentity(database.db, google('g-600'))).toMatchObject({ id: actor.userId });
+    expect(await complete(token, actor, google('g-600'), instant, 'Google 600')).toEqual({ status: 'linked' });
+    expect(await findUserIdentity(database.db, google('g-600'))).toEqual({
+      ...google('g-600'),
+      userId: actor.userId,
+      displayName: 'Google 600',
+    });
     expect(await complete(token, actor, google('g-600'))).toBeNull();
+  });
+
+  it('links an identity without a display name as null', async () => {
+    const actor = await linkingUser('607');
+    const token = await startLink(actor, '607');
+    expect(await complete(token, actor, google('g-607'))).toEqual({ status: 'linked' });
+    expect(await findUserIdentity(database.db, google('g-607'))).toMatchObject({ displayName: null });
   });
 
   it.each([
@@ -370,7 +478,7 @@ describe('completeAccountLink', () => {
 
   it('returns identity_taken for an identity another user holds and consumes the account link', async () => {
     const holder = await linkingUser('604-holder');
-    await createUserIdentity(database.db, { ...google('g-604'), userId: holder.userId });
+    await createUserIdentity(database.db, { ...google('g-604'), userId: holder.userId, displayName: null });
     const actor = await linkingUser('604');
     const token = await startLink(actor, '604');
     expect(await complete(token, actor, google('g-604'))).toEqual({ status: 'identity_taken' });
@@ -380,9 +488,9 @@ describe('completeAccountLink', () => {
   it('returns provider_taken when the user gained the provider after re-authenticating', async () => {
     const actor = await linkingUser('605');
     const token = await startLink(actor, '605');
-    await createUserIdentity(database.db, { ...google('g-605-first'), userId: actor.userId });
+    await createUserIdentity(database.db, { ...google('g-605-first'), userId: actor.userId, displayName: null });
     expect(await complete(token, actor, google('g-605-second'))).toEqual({ status: 'provider_taken' });
-    expect(await findUserByIdentity(database.db, google('g-605-second'))).toBeNull();
+    expect(await findUserIdentity(database.db, google('g-605-second'))).toBeNull();
     expect(await complete(token, actor, google('g-605-third'))).toBeNull();
   });
 

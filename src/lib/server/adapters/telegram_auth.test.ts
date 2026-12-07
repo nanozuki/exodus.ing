@@ -109,7 +109,7 @@ describe('TelegramSignIn.verifyCallback', () => {
     expect(requests.map((request) => request.url)).toContain(jwksUrl);
   });
 
-  it('returns the verified sub and optional profile hints, ignoring an authorization response iss', async () => {
+  it('returns the verified sub, named by its username, and optional profile hints, ignoring an authorization response iss', async () => {
     stubTelegram(idToken({ email: 'unused@example.test', phone_number: '+123456789' }));
     expect(
       await new TelegramSignIn(config).verifyCallback({
@@ -118,13 +118,21 @@ describe('TelegramSignIn.verifyCallback', () => {
       }),
     ).toEqual({
       identity: { provider: 'telegram', subject: '1234123412341234123' },
+      displayName: 'telegram_user',
       hints: { username: 'telegram_user', name: 'Telegram Name' },
     });
   });
 
-  it('omits absent or empty profile hints', async () => {
+  it('omits absent or empty profile hints and the display name', async () => {
     stubTelegram(idToken({ preferred_username: undefined, name: '' }));
-    expect((await new TelegramSignIn(config).verifyCallback({ response, checks })).hints).toEqual({});
+    const verified = await new TelegramSignIn(config).verifyCallback({ response, checks });
+    expect(verified).not.toHaveProperty('displayName');
+    expect(verified.hints).toEqual({});
+  });
+
+  it('names an account without a username by its name', async () => {
+    stubTelegram(idToken({ preferred_username: undefined }));
+    expect((await new TelegramSignIn(config).verifyCallback({ response, checks })).displayName).toBe('Telegram Name');
   });
 
   it.each([

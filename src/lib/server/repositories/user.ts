@@ -1,13 +1,18 @@
 // user.ts reads users, their sign-in identities, and profile data, and persists new users and supplied profile changes.
 
 import type { IdentityProvider, User, UserIdentity } from '#lib/models/user.js';
-import { and, asc, eq, getTableColumns } from 'drizzle-orm';
-import { tUser, tUserIdentity, type AppDatabase, type UserRow } from '#lib/server/db/schema.js';
+import { and, asc, eq } from 'drizzle-orm';
+import { tUser, tUserIdentity, type AppDatabase, type UserIdentityRow, type UserRow } from '#lib/server/db/schema.js';
 import { newNanoId, newVerifyCode, wrap } from './utils';
 
 function model(row: UserRow): User {
   const { id, username, name, aboutMe, verifyCode } = row;
   return { id, username, name, aboutMe, verifyCode };
+}
+
+function identityModel(row: UserIdentityRow): UserIdentity {
+  const { provider, subject, userId, displayName } = row;
+  return { provider, subject, userId, displayName };
 }
 
 /** Looks up a 16-character legacy ID by its first six characters; other IDs are used as given. */
@@ -35,29 +40,30 @@ export async function findUserByName(db: AppDatabase, name: string): Promise<Use
   });
 }
 
-/** Returns the user that owns the identity `subject` at `provider`. */
-export async function findUserByIdentity(
+/** Returns the identity `subject` at `provider`, which names its owner in `userId`, or null when no user has it. */
+export async function findUserIdentity(
   db: AppDatabase,
   identity: { provider: IdentityProvider; subject: string },
-): Promise<User | null> {
-  return wrap('findUserByIdentity', async () => {
+): Promise<UserIdentity | null> {
+  return wrap('findUserIdentity', async () => {
     const [row] = await db
-      .select(getTableColumns(tUser))
+      .select()
       .from(tUserIdentity)
-      .innerJoin(tUser, eq(tUser.id, tUserIdentity.userId))
       .where(and(eq(tUserIdentity.provider, identity.provider), eq(tUserIdentity.subject, identity.subject)));
-    return row ? model(row) : null;
+    return row ? identityModel(row) : null;
   });
 }
 
 /** Returns every sign-in identity of the user, oldest first; `[]` also for an unknown user. */
 export async function getIdentitiesOfUser(db: AppDatabase, userId: string): Promise<UserIdentity[]> {
   return wrap('getIdentitiesOfUser', async () =>
-    db
-      .select({ provider: tUserIdentity.provider, subject: tUserIdentity.subject, userId: tUserIdentity.userId })
-      .from(tUserIdentity)
-      .where(eq(tUserIdentity.userId, userId))
-      .orderBy(asc(tUserIdentity.createdAt)),
+    (
+      await db
+        .select()
+        .from(tUserIdentity)
+        .where(eq(tUserIdentity.userId, userId))
+        .orderBy(asc(tUserIdentity.createdAt))
+    ).map(identityModel),
   );
 }
 
@@ -71,6 +77,22 @@ export async function createUserIdentity(db: AppDatabase, identity: UserIdentity
   return wrap('createUserIdentity', async () => {
     await db.insert(tUserIdentity).values({ ...identity, createdAt: new Date() });
     return identity;
+  });
+}
+
+/**
+ * Sets the `displayName` of the identity `subject` at `provider`, whichever user owns it, without checking that it
+ * exists.
+ */
+export async function updateUserIdentity(
+  db: AppDatabase,
+  params: { provider: IdentityProvider; subject: string; displayName: string | null },
+): Promise<void> {
+  return wrap('updateUserIdentity', async () => {
+    await db
+      .update(tUserIdentity)
+      .set({ displayName: params.displayName })
+      .where(and(eq(tUserIdentity.provider, params.provider), eq(tUserIdentity.subject, params.subject)));
   });
 }
 
@@ -114,7 +136,7 @@ export interface CreateUserParams {
   username: string;
   name: string;
   aboutMe: string;
-  identity: { provider: IdentityProvider; subject: string };
+  identity: { provider: IdentityProvider; subject: string; displayName: string | null };
 }
 
 /**

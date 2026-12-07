@@ -20,13 +20,15 @@ export enum PreAuthPurpose {
 
 /**
  * Parses each purpose's payload, the source of its `PreAuthPayload` type. A `sign_up` payload holds the verified
- * identity, the provider's suggested `username` and `name`, and the requested post-sign-in `next`, unsanitized. An
+ * identity, its `displayName` when the provider returned one, the provider's suggested `username` and `name`, and the
+ * requested post-sign-in `next`, unsanitized. An
  * `account_link` payload records that the user `userId`, signed in with the auth session `authSessionId`, has just
  * re-authenticated and may link one identity at `provider`.
  */
 export const preAuthPayloadSchemas = {
   [PreAuthPurpose.SignUp]: z.object({
     identity: z.object({ provider: identityProviderSchema, subject: z.string() }),
+    displayName: z.string().optional(),
     hints: z.object({ username: z.string().optional(), name: z.string().optional() }),
     next: z.string().optional(),
   }),

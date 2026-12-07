@@ -77,7 +77,8 @@ export class TelegramSignIn implements SignInProvider {
    * does not announce RFC 9207, so this ignores `response.iss`. Requires an unexpired ID token issued by Telegram for
    * this client, with an RS256 signature verified against Telegram's published keys. Returns provider `telegram`
    * and the token's `sub` as the subject. Nonempty `preferred_username` and `name` claims supply the respective
-   * sign-up hints; neither email nor phone is requested or used. An exchange failure or invalid token throws
+   * sign-up hints, and the display name is `preferred_username`, or `name` without one; neither email nor phone is
+   * requested or used. An exchange failure or invalid token throws
    * EXTERNAL_API_ERROR for the operation `Telegram 登录`.
    */
   async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
@@ -95,8 +96,10 @@ export class TelegramSignIn implements SignInProvider {
         { client_id: this.clientId },
       );
       const { sub, preferred_username: username, name } = claimsSchema.parse(tokens.claims());
+      const displayName = username ?? name;
       return {
         identity: { provider: 'telegram', subject: sub },
+        ...(displayName === undefined ? {} : { displayName }),
         hints: { ...(username === undefined ? {} : { username }), ...(name === undefined ? {} : { name }) },
       };
     } catch (error) {

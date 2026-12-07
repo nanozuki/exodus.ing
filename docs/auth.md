@@ -178,7 +178,8 @@ at least one method, so a stolen session cannot take the account over this way.
  Browser                                     App
     |                                         |
     | account page shows each linked          |
-    | method's subject                        |
+    | method by name; the form carries its    |
+    | subject                                 |
     | POST unlinkIdentity {provider, subject} |
     |---------------------------------------->|
     |                                         | require login; deleteUserIdentity,

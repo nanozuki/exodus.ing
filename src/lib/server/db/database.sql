@@ -66,6 +66,7 @@ CREATE TABLE "user_identity" (
 	"provider" text,
 	"subject" text,
 	"user_id" text NOT NULL,
+	"display_name" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "user_identity_pkey" PRIMARY KEY("subject","provider")
 );

@@ -101,10 +101,11 @@ describe('GitHubSignIn.verifyCallback', () => {
     });
   });
 
-  it('returns the GitHub user fetched with the access token as a verified identity with hints', async () => {
+  it('returns the GitHub user fetched with the access token as a verified identity named by its login, with hints', async () => {
     const requests = stubGitHub({});
     expect(await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).toEqual({
       identity: { provider: 'github', subject: '123' },
+      displayName: 'provider-name',
       hints: { username: 'provider-name', name: 'Provider Name' },
     });
     const userRequest = requests.find((request) => request.url === userUrl)!;
@@ -120,11 +121,18 @@ describe('GitHubSignIn.verifyCallback', () => {
     expect(verified.identity).toEqual({ provider: 'github', subject: '123' });
   });
 
-  it('leaves the name hint out for a profile without a name', async () => {
+  it('leaves the display name out for an empty login', async () => {
+    stubGitHub({ user: () => json({ id: 8, login: '', name: 'Named' }) });
+    const verified = await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks });
+    expect(verified).not.toHaveProperty('displayName');
+    expect(verified.identity).toEqual({ provider: 'github', subject: '8' });
+  });
+
+  it('leaves the name hint out for a profile without a name, keeping the login as the display name', async () => {
     stubGitHub({ user: () => json({ id: 7, login: 'octo', name: null }) });
-    expect((await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks })).hints).toEqual({
-      username: 'octo',
-    });
+    const verified = await new GitHubSignIn(config).verifyCallback({ response: { code: 'code' }, checks });
+    expect(verified.hints).toEqual({ username: 'octo' });
+    expect(verified.displayName).toBe('octo');
   });
 
   it.each([

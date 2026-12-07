@@ -51,7 +51,8 @@ export const tPreAuthSession = pgTable('pre_auth_session', {
 });
 
 /**
- * A user's sign-in method. `subject` is the provider's user ID as text. The primary key is (`subject`, `provider`), so
+ * A user's sign-in method. `subject` is the provider's user ID as text, and `display_name` the nullable
+ * `UserIdentity.displayName`. The primary key is (`subject`, `provider`), so
  * an identity belongs to at most one user. The unique index `user_identity_user_id_provider_unique` on (`user_id`,
  * `provider`) gives a user at most one identity per provider; `user_identity_user_id_idx` on `user_id` lists a user's
  * identities.
@@ -62,6 +63,7 @@ export const tUserIdentity = pgTable(
     provider: text('provider').$type<IdentityProvider>().notNull(),
     subject: text('subject').notNull(),
     userId: text('user_id').notNull(),
+    displayName: text('display_name'),
     createdAt: timestamps.createdAt,
   },
   (table) => [

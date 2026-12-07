@@ -8,10 +8,10 @@ import { deleteUserIdentity, getIdentitiesOfUser } from '#lib/server/repositorie
 import { updateUsername as updateUsernameUseCase } from '#lib/server/use-cases/user.js';
 
 /**
- * The viewer's sign-in method at `provider`: `subject` is their identity's provider user ID, as `UserIdentity` stores
- * it, or null when they have no identity at `provider`.
+ * The viewer's sign-in method at `provider`: `subject` and `displayName` are their identity's, as `UserIdentity` stores
+ * them, and both are null when they have no identity at `provider`.
  */
-export type SignInMethod = { provider: IdentityProvider; subject: string | null };
+export type SignInMethod = { provider: IdentityProvider; subject: string | null; displayName: string | null };
 
 /** What the account page shows: every provider's `SignInMethod`, in the order Telegram, Google, GitHub. */
 export type AccountPageData = { methods: SignInMethod[] };
@@ -20,9 +20,14 @@ export type AccountPageData = { methods: SignInMethod[] };
 export const loadPageData = query(async (): Promise<AccountPageData> => {
   const user = getRequestEvent().locals.requireLoggedInUser('settings');
   const identities = await getIdentitiesOfUser(db, user.id);
-  const subjects = new Map(identities.map((identity) => [identity.provider, identity.subject]));
+  const linked = new Map(identities.map((identity) => [identity.provider, identity]));
   const providers: IdentityProvider[] = ['telegram', 'google', 'github'];
-  return { methods: providers.map((provider) => ({ provider, subject: subjects.get(provider) ?? null })) };
+  return {
+    methods: providers.map((provider) => {
+      const identity = linked.get(provider);
+      return { provider, subject: identity?.subject ?? null, displayName: identity?.displayName ?? null };
+    }),
+  };
 });
 
 const unlinkIdentitySchema = z.object({

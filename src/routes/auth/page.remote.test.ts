@@ -77,7 +77,9 @@ describe('startSignIn', () => {
 describe('startReauth', () => {
   beforeEach(() => {
     mocks.locals.requireLoggedInUser.mockReturnValue({ id: 'viewer' });
-    mocks.getIdentitiesOfUser.mockResolvedValue([{ provider: 'github', subject: '1', userId: 'viewer' }]);
+    mocks.getIdentitiesOfUser.mockResolvedValue([
+      { provider: 'github', subject: '1', userId: 'viewer', displayName: null },
+    ]);
   });
 
   it("redirects to the linked provider's authorization URL with a reauth intent for the target", async () => {
@@ -114,8 +116,8 @@ describe('startReauth', () => {
 
   it('redirects to the account page with provider_taken when the target is already linked', async () => {
     mocks.getIdentitiesOfUser.mockResolvedValue([
-      { provider: 'github', subject: '1', userId: 'viewer' },
-      { provider: 'google', subject: 'g', userId: 'viewer' },
+      { provider: 'github', subject: '1', userId: 'viewer', displayName: null },
+      { provider: 'google', subject: 'g', userId: 'viewer', displayName: null },
     ]);
     await expect(reauth({ provider: 'github', link: 'google' })).rejects.toMatchObject({
       status: 303,

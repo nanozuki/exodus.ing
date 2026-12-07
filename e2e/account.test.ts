@@ -255,7 +255,8 @@ test.describe('sign-in methods', () => {
     scenario: {
       prepare: async (db) => {
         await db.query(
-          `INSERT INTO user_identity (provider, subject, user_id) VALUES ('github', 'gh-dave', $1), ('google', 'g-dave', $1)`,
+          `INSERT INTO user_identity (provider, subject, user_id, display_name)
+           VALUES ('github', 'gh-dave', $1, 'dave-login'), ('google', 'g-dave', $1, NULL)`,
           ['user_reader_2'],
         );
       },
@@ -263,10 +264,11 @@ test.describe('sign-in methods', () => {
   });
 
   /**
-   * A user who signs in with GitHub and Google sees both providers' IDs and Telegram unlinked in account settings; linking
-   * Telegram first asks them to verify with a linked method. They unlink Google after a warning naming GitHub as their
-   * only remaining method, after which GitHub can no longer be unlinked, and the change survives a reload. Linking then
-   * explains that GitHub verifies them first, and they can back out. Unlinking from a dialog whose method changed
+   * A user who signs in with GitHub and Google sees GitHub by its display name, Google, whose name is unknown, by its
+   * user ID, and Telegram unlinked in account settings; linking Telegram first asks them to verify with a linked method.
+   * They unlink Google from a dialog showing its user ID under the title, after a warning naming GitHub as their only
+   * remaining method, after which GitHub can no longer be unlinked, and the change survives a reload. Linking then explains that
+   * GitHub, named by its display name, verifies them first, and they can back out. Unlinking from a dialog whose method changed
    * meanwhile changes nothing and returns with a notice and the current methods. A failed link that returns to the page
    * is explained.
    */
@@ -274,8 +276,8 @@ test.describe('sign-in methods', () => {
     const page = await actor('dave');
     await test.step('Linked and unlinked methods are listed', async () => {
       await page.goto('/console/account');
-      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
-      await expect(page.getByText('g-dave', { exact: true })).toBeVisible();
+      await expect(page.getByText('绑定用户名：dave-login', { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(page.getByText('绑定用户名：id:g-dave', { exact: true }).filter({ visible: true })).toBeVisible();
       await expect(page.getByText('未绑定', { exact: true })).toHaveCount(1);
       await expect(page.getByRole('button', { name: '解绑', exact: true })).toHaveCount(2);
     });
@@ -292,22 +294,26 @@ test.describe('sign-in methods', () => {
       await page.goto('/console/account');
       await page.getByRole('button', { name: '解绑', exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: '解绑 Google' });
+      await expect(dialog.getByText('绑定用户名：id:g-dave', { exact: true })).toBeVisible();
       await expect(dialog).toContainText('解绑 Google 后，你将只能用 GitHub 登录，请确认你仍能登录此账户。');
+      await expect(dialog).not.toContainText('dave-login');
       await dialog.getByRole('button', { name: '解绑', exact: true }).click();
-      await expect(page.getByText('g-dave', { exact: true })).toBeHidden();
+      await expect(page.getByText('绑定用户名：id:g-dave', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: '解绑', exact: true })).toHaveCount(0);
       expect((await db.query('SELECT provider FROM user_identity WHERE user_id = $1', ['user_reader_2'])).rows).toEqual(
         [{ provider: 'github' }],
       );
       await page.reload();
       await expect(page.getByText('未绑定', { exact: true })).toHaveCount(2);
-      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
+      await expect(page.getByText('绑定用户名：dave-login', { exact: true }).filter({ visible: true })).toBeVisible();
       await expect(page.getByRole('button', { name: '绑定', exact: true })).toHaveCount(2);
     });
     await test.step('With one method left, linking first explains the re-authentication', async () => {
       await page.getByRole('button', { name: '绑定', exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: '绑定 Telegram' });
-      await expect(dialog).toContainText('需要先用你的 GitHub 账户验证身份，验证通过后会继续跳转到 Telegram 完成绑定');
+      await expect(dialog).toContainText(
+        '需要先用你的 GitHub（dave-login）账户验证身份，验证通过后会继续跳转到 Telegram 完成绑定',
+      );
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL('/console/account');
@@ -325,7 +331,7 @@ test.describe('sign-in methods', () => {
       await expect(page.getByRole('alert')).toHaveText('授权信息已变更，请重试');
       await expect(dialog).toBeHidden();
       await expect(page.getByText('未绑定', { exact: true })).toHaveCount(2);
-      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
+      await expect(page.getByText('绑定用户名：dave-login', { exact: true }).filter({ visible: true })).toBeVisible();
     });
     await test.step('A failed link is explained on return', async () => {
       await page.goto('/console/account?error=identity_taken');

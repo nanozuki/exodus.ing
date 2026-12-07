@@ -49,8 +49,8 @@ export class GitHubSignIn implements SignInProvider {
   /**
    * Exchanges `response.code` with `checks.codeVerifier` and the redirect URI, then fetches the GitHub user with the
    * access token. GitHub does not announce RFC 9207 issuer identification, so `response.iss` is ignored. Returns
-   * provider `github` with the account's numeric ID in decimal as the subject, its login as the username hint, and its
-   * display name as the name hint when set. Any failure throws EXTERNAL_API_ERROR for the operation `GitHub 登录`: a token
+   * provider `github` with the account's numeric ID in decimal as the subject, its login as the username hint and, when
+   * nonempty, the display name, and its profile name as the name hint when set. Any failure throws EXTERNAL_API_ERROR for the operation `GitHub 登录`: a token
    * response carrying an OAuth `error`, a network failure, any other unexpected token response, a non-2xx user
    * response, or a user body without a numeric `id`, a string `login`, and a string or null `name`.
    */
@@ -77,6 +77,7 @@ export class GitHubSignIn implements SignInProvider {
       const user = userResponseSchema.parse(await userResponse.json());
       return {
         identity: { provider: 'github', subject: String(user.id) },
+        ...(user.login === '' ? {} : { displayName: user.login }),
         hints: user.name === null ? { username: user.login } : { username: user.login, name: user.name },
       };
     } catch (e) {

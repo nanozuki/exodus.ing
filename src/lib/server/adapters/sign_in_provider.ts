@@ -31,10 +31,13 @@ export type AuthResponse = { code: string; iss?: string };
 
 /**
  * An identity the provider has verified, in the shape `signInWithIdentity` takes: `subject` is the provider's stable
- * user ID as text, and `hints` are profile values the provider suggests for sign-up, each absent when it has none.
+ * user ID as text; `displayName` is the nonempty name the user knows this account by at the provider, absent when the
+ * provider returns none; and `hints` are profile values the provider suggests for sign-up, each absent when it has
+ * none. Every value comes from profile data the adapter's authorization scopes already return.
  */
 export type VerifiedIdentity = {
   identity: { provider: IdentityProvider; subject: string };
+  displayName?: string;
   hints: { username?: string; name?: string };
 };
 

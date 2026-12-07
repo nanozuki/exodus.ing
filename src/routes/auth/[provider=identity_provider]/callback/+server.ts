@@ -21,12 +21,13 @@ import { completeAccountLink, confirmReauthentication, signInWithIdentity } from
  * stored intent. Every redirect is 302 to an absolute URL on the `APP_URL` origin, except the `reauth` chain to the
  * target provider, and failures propagate to SvelteKit's default error handling.
  *
- * - `sign_in`: passes the verified identity and its hints to `signInWithIdentity` with the intent's `next`. A known
+ * - `sign_in`: passes the verified identity, its display name, and its hints to `signInWithIdentity` with the intent's `next`. A known
  *   identity gets the auth cookie and a redirect to the sanitized `next`. An unknown identity gets the pre-auth cookie
  *   and a redirect to `/auth/sign-up`; no user is created. A cancellation redirects to `/auth?error=cancelled`, with
  *   the intent's `next` as the `next` search parameter when present.
  * - `reauth` and `link` require a valid auth session, throwing UNAUTHORIZED without one before the provider verifies
- *   anything, so the one-time code stays unspent; they pass the session's user and ID to the use case. Their failures
+ *   anything, so the one-time code stays unspent; they pass the session's user and ID, and the verified
+ *   identity and its display name, to the use case. Their failures
  *   redirect to `/console/account?error=<code>`, and a cancellation in either is `cancelled`. Neither reads,
  *   sets, or deletes the pre-auth cookie, so a pending sign-up survives them.
  * - `reauth`: `confirmReauthentication` with the intent's `target`. On `confirmed`, stores the checks from `target`'s
@@ -79,7 +80,7 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
   if (intent.kind === 'reauth') {
     const result = await confirmReauthentication(
       { db, clock, random },
-      { ...actor!, identity: verified.identity, target: intent.target },
+      { ...actor!, identity: verified.identity, displayName: verified.displayName, target: intent.target },
     );
     if (result.status !== 'confirmed') return account(`error=${result.status}`);
     const { url, checks: targetChecks } = await signInProviders[intent.target].createAuthUrl();
@@ -92,7 +93,7 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
 
   const result = await completeAccountLink(
     { db, clock },
-    { ...actor!, token: intent.token, identity: verified.identity },
+    { ...actor!, token: intent.token, identity: verified.identity, displayName: verified.displayName },
   );
   if (!result) return account('error=expired');
   if (result.status !== 'linked') return account(`error=${result.status}`);

@@ -1,0 +1,1 @@
+ALTER TABLE "user_identity" ADD COLUMN "display_name" text;
