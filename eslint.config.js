@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import { includeIgnoreFile } from 'eslint/config';
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import svelte from 'eslint-plugin-svelte';
@@ -6,10 +8,11 @@ import globals from 'globals';
 
 /**
  * Flat config combining the recommended JavaScript and TypeScript rules with the Prettier-compatible Svelte rules,
- * browser and Node globals, and the TypeScript parser for Svelte files. Build output, `.svelte-kit/`, `dist/`, and
- * `node_modules/` are ignored.
+ * browser and Node globals, and the TypeScript parser for Svelte files. Everything `.gitignore` excludes is ignored,
+ * as Prettier does, plus `dist/`.
  */
 export default [
+  includeIgnoreFile(fileURLToPath(new URL('./.gitignore', import.meta.url))),
   js.configs.recommended,
   ...ts.configs.recommended,
   prettier,
@@ -31,6 +34,6 @@ export default [
     },
   },
   {
-    ignores: ['build/', '.svelte-kit/', 'dist/', 'node_modules/'],
+    ignores: ['dist/'],
   },
 ];

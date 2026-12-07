@@ -1,5 +1,6 @@
 # .gitignore excludes dependencies, generated output (including contract views), local environment and state, editor
-# files, test results, and SQLite files; `.env.example` and `.env.test` stay tracked.
+# files, agent worktrees, test results, and SQLite files; `.env.example` and `.env.test` stay tracked. ESLint and
+# Prettier skip everything listed here.
 
 test-results
 node_modules
@@ -32,6 +33,9 @@ vite.config.ts.timestamp-*
 # IDE & Editors
 .idea/
 .vscode/
+
+# Agent worktrees, full checkouts that lint would otherwise scan
+.claude/worktrees/
 
 # Database
 *.sqlite
