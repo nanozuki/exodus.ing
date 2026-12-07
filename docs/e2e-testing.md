@@ -274,8 +274,9 @@ assertions on the behavior they change.
 - operation: Unlink Google from a dialog that shows its user ID under the title,
   confirming a warning that names GitHub as the only remaining method, then
   reload.
-- assertion: Google is unlinked, GitHub can no longer be unlinked, and the
-  change persists.
+- assertion: A notice confirms that Google is unlinked, replacing any earlier
+  notice; Google is unlinked, GitHub can no longer be unlinked, and the change
+  persists.
 - operation: Start linking Telegram again.
 - assertion: A dialog explains that GitHub, named with its display name,
   verifies identity first; cancelling it stays on account settings.

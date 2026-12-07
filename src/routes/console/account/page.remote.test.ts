@@ -60,15 +60,16 @@ describe('loadPageData', () => {
 });
 
 describe('unlinkIdentity', () => {
-  it('removes the method and refreshes the page data', async () => {
+  it('removes the method and returns to the account page with unlinked', async () => {
     mocks.deleteUserIdentity.mockResolvedValue(true);
-    mocks.getIdentitiesOfUser.mockResolvedValue([]);
-    await expect(unlink({ provider: 'google', subject: 'g-1' })).resolves.toBeUndefined();
+    await expect(unlink({ provider: 'google', subject: 'g-1' })).rejects.toMatchObject({
+      status: 303,
+      location: '/console/account?unlinked=google',
+    });
     expect(mocks.deleteUserIdentity).toHaveBeenCalledWith(
       { name: 'registry' },
       { userId: 'viewer', provider: 'google', subject: 'g-1' },
     );
-    expect(mocks.refresh).toHaveBeenCalled();
   });
 
   it('returns to the account page with changed when nothing was removed', async () => {
@@ -77,7 +78,6 @@ describe('unlinkIdentity', () => {
       status: 303,
       location: '/console/account?error=changed',
     });
-    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('requires login', async () => {

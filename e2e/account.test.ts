@@ -267,7 +267,8 @@ test.describe('sign-in methods', () => {
    * A user who signs in with GitHub and Google sees GitHub by its display name, Google, whose name is unknown, by its
    * user ID, and Telegram unlinked in account settings; linking Telegram first asks them to verify with a linked method.
    * They unlink Google from a dialog showing its user ID under the title, after a warning naming GitHub as their only
-   * remaining method, after which GitHub can no longer be unlinked, and the change survives a reload. Linking then explains that
+   * remaining method; a notice confirming the unlink replaces an earlier link notice, GitHub can no longer be unlinked,
+   * and the change survives a reload. Linking then explains that
    * GitHub, named by its display name, verifies them first, and they can back out. Unlinking from a dialog whose method changed
    * meanwhile changes nothing and returns with a notice and the current methods. A failed link that returns to the page
    * is explained.
@@ -290,14 +291,17 @@ test.describe('sign-in methods', () => {
         '使用 GitHub 继续',
       ]);
     });
-    await test.step('Unlinking Google warns that only GitHub remains', async () => {
-      await page.goto('/console/account');
+    await test.step('Unlinking Google warns that only GitHub remains, replacing the earlier notice', async () => {
+      await page.goto('/console/account?linked=github');
+      await expect(page.getByRole('status')).toHaveText('已绑定 GitHub。');
       await page.getByRole('button', { name: '解绑', exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: '解绑 Google' });
       await expect(dialog.getByText('绑定用户名：id:g-dave', { exact: true })).toBeVisible();
       await expect(dialog).toContainText('解绑 Google 后，你将只能用 GitHub 登录，请确认你仍能登录此账户。');
       await expect(dialog).not.toContainText('dave-login');
       await dialog.getByRole('button', { name: '解绑', exact: true }).click();
+      await expect(page).toHaveURL('/console/account?unlinked=google');
+      await expect(page.getByRole('status')).toHaveText('已解绑 Google。');
       await expect(page.getByText('绑定用户名：id:g-dave', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: '解绑', exact: true })).toHaveCount(0);
       expect((await db.query('SELECT provider FROM user_identity WHERE user_id = $1', ['user_reader_2'])).rows).toEqual(
@@ -316,7 +320,7 @@ test.describe('sign-in methods', () => {
       );
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await expect(dialog).toBeHidden();
-      await expect(page).toHaveURL('/console/account');
+      await expect(page).toHaveURL('/console/account?unlinked=google');
     });
     await test.step('Unlinking from a stale dialog changes nothing and shows the current methods', async () => {
       await db.query(`INSERT INTO user_identity (provider, subject, user_id) VALUES ('google', 'g-dave-2', $1)`, [

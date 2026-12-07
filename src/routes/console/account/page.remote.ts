@@ -39,14 +39,14 @@ const unlinkIdentitySchema = z.object({
  * Requires login and removes the viewer's sign-in method at `provider` with `deleteUserIdentity`, only while its
  * subject is still the submitted `subject`, the one the page showed; it needs no re-authentication and signs
  * out no session. When nothing was deleted, because the method is no longer that identity or is the viewer's last one,
- * as on a stale page, redirects 303 to `/console/account?error=changed`, which reloads the page with current data.
- * Refreshes `loadPageData` after a removal.
+ * as on a stale page, redirects 303 to `/console/account?error=changed`; after a removal, redirects 303 to
+ * `/console/account?unlinked=<provider>`. Either redirect reloads the page with current data and replaces any notice
+ * the previous URL carried.
  */
 export const unlinkIdentity = form(unlinkIdentitySchema, async ({ provider, subject }) => {
   const user = getRequestEvent().locals.requireLoggedInUser('解绑登录方式');
   const deleted = await deleteUserIdentity(db, { userId: user.id, provider, subject });
-  if (!deleted) redirect(303, '/console/account?error=changed');
-  loadPageData().refresh();
+  redirect(303, deleted ? `/console/account?unlinked=${provider}` : '/console/account?error=changed');
 });
 
 const updateUsernameSchema = z.object({

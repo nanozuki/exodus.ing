@@ -14,12 +14,13 @@
   `/auth?providers=<linked methods>&link=<provider>`. Unlinking is a danger-styled button that asks for
   confirmation in a dialog titled with the provider, `绑定用户名：<name>` below the title in a secondary style, that
   names the providers left to sign in with; the unlink control is hidden while only one method is linked. A
-  `linked=<provider>` search parameter shows a success notice. The `error` search parameter `cancelled`, `expired`,
+  `linked=<provider>` or `unlinked=<provider>` search parameter shows a success notice, the linked one when both are
+  present. The `error` search parameter `cancelled`, `expired`,
   `changed`, `reauth_mismatch`, `provider_taken`, or `identity_taken` shows its notice from
   [Authentication Flows](../../../../docs/auth.md#error-notices); other values show nothing. The unlink form submits the
   subject the page showed, so a method changed elsewhere is not removed.
 
-  - the link notice and the error, each when present
+  - the success notice and the error, each when present
   - username row: the username, edit `Dialog`
     - `updateUsername` form: `Input` username, cancel `Button`, submit `Button`
   - 登录方式 heading, then one row per provider, in `loadPageData` order:
@@ -52,9 +53,15 @@
   const { user } = $derived(await loadLayoutData({ pathname: page.url.pathname }));
   const { methods } = $derived(await loadPageData());
   const linked = $derived(methods.filter((method) => method.subject !== null));
-  const linkedNotice = $derived.by(() => {
-    const provider = page.url.searchParams.get('linked');
-    return provider && provider in labels ? `已绑定 ${labels[provider as IdentityProvider]}。` : null;
+  const successNotice = $derived.by(() => {
+    for (const [param, verb] of [
+      ['linked', '已绑定'],
+      ['unlinked', '已解绑'],
+    ]) {
+      const provider = page.url.searchParams.get(param);
+      if (provider && provider in labels) return `${verb} ${labels[provider as IdentityProvider]}。`;
+    }
+    return null;
   });
   const errorNotice = $derived.by(() => {
     const error = page.url.searchParams.get('error') ?? '';
@@ -78,8 +85,8 @@
   <meta property="og:title" content="账户设置" />
 </svelte:head>
 
-{#if linkedNotice}
-  <p role="status" class="text-accent">{linkedNotice}</p>
+{#if successNotice}
+  <p role="status" class="text-accent">{successNotice}</p>
 {/if}
 {#if errorNotice}
   <p role="alert" class="text-error">{errorNotice}</p>

@@ -187,7 +187,8 @@ at least one method, so a stolen session cannot take the account over this way.
     |                                         |   require another identity, delete
     |                                         |   the identity at provider with
     |                                         |   subject
-    | deleted: refresh loadPageData           |
+    | deleted: 303                            |
+    |   /console/account?unlinked=<provider>  |
     | nothing deleted: 303                    |
     |   /console/account?error=changed        |
     |<----------------------------------------|
