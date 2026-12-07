@@ -266,8 +266,9 @@ test.describe('sign-in methods', () => {
    * A user who signs in with GitHub and Google sees both providers' IDs and Telegram unlinked in account settings; linking
    * Telegram first asks them to verify with a linked method. They unlink Google after a warning naming GitHub as their
    * only remaining method, after which GitHub can no longer be unlinked, and the change survives a reload. Linking then
-   * explains that GitHub verifies them first, and they can back out. A failed
-   * link that returns to the page is explained.
+   * explains that GitHub verifies them first, and they can back out. Unlinking from a dialog whose method changed
+   * meanwhile changes nothing and returns with a notice and the current methods. A failed link that returns to the page
+   * is explained.
    */
   test('User reviews, links, and unlinks sign-in methods', async ({ actor, db }) => {
     const page = await actor('dave');
@@ -310,6 +311,21 @@ test.describe('sign-in methods', () => {
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL('/console/account');
+    });
+    await test.step('Unlinking from a stale dialog changes nothing and shows the current methods', async () => {
+      await db.query(`INSERT INTO user_identity (provider, subject, user_id) VALUES ('google', 'g-dave-2', $1)`, [
+        'user_reader_2',
+      ]);
+      await page.reload();
+      await page.getByRole('button', { name: '解绑', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: '解绑 Google' });
+      await db.query(`DELETE FROM user_identity WHERE subject = 'g-dave-2'`);
+      await dialog.getByRole('button', { name: '解绑', exact: true }).click();
+      await expect(page).toHaveURL('/console/account?error=changed');
+      await expect(page.getByRole('alert')).toHaveText('授权信息已变更，请重试');
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('未绑定', { exact: true })).toHaveCount(2);
+      await expect(page.getByText('gh-dave', { exact: true })).toBeVisible();
     });
     await test.step('A failed link is explained on return', async () => {
       await page.goto('/console/account?error=identity_taken');

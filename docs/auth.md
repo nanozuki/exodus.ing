@@ -95,7 +95,7 @@ live.
     | submitSignUp {id, username, name}       |
     |---------------------------------------->|
     |                                         | [cookie names a live sign-up other
-    |                                         |   than id] form issue, no change
+    |                                         |   than id] 303 /auth?error=changed
     |                                         | [otherwise] completeSignUp: create
     |                                         |   the user and its identity, delete
     |                                         |   the pending sign-up, create a
@@ -187,8 +187,8 @@ at least one method, so a stolen session cannot take the account over this way.
     |                                         |   the identity at provider with
     |                                         |   subject
     | deleted: refresh loadPageData           |
-    | nothing deleted: form issue asking      |
-    |   to refresh the page                   |
+    | nothing deleted: 303                    |
+    |   /console/account?error=changed        |
     |<----------------------------------------|
 ```
 
@@ -196,12 +196,14 @@ at least one method, so a stolen session cannot take the account over this way.
 
 A flow that cannot continue returns to a page with an `error` search parameter,
 and the page shows the notice below. Each notice names the root cause, not the
-step that failed. The doc comments of the callback's `GET`, `startReauth`, and
-`submitSignUp` define exactly when each is set.
+step that failed. The doc comments of the callback's `GET`, `startReauth`,
+`submitSignUp`, `cancelSignUp`, and `unlinkIdentity` define exactly when each is
+set.
 
 | `error`           | Page                          | Root cause                                                                                                                                      | Notice                        |
 | ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `cancelled`       | `/auth` or `/console/account` | The provider returned without authorizing: the user cancelled or the provider refused.                                                          | 已取消授权                    |
+| `changed`         | `/auth` or `/console/account` | A stale page acted on an item that changed in another tab: a replaced pending sign-up, or a sign-in method that changed or is the last one.     | 授权信息已变更，请重试        |
 | `expired`         | `/auth` or `/console/account` | The flow timed out or already finished: no state cookie matches the callback, the `account_link` grant is gone, or the pending sign-up is gone. | 操作已超时，请重试            |
 | `reauth_mismatch` | `/console/account`            | The account used to verify identity is not linked to the viewer's Exodus account.                                                               | 验证身份的账户未绑定到 Exodus |
 | `provider_taken`  | `/console/account`            | The viewer already has a sign-in method at the provider being linked.                                                                           | 已绑定过该登录方式，绑定中止  |

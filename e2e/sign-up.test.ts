@@ -74,3 +74,28 @@ test('Visitor with an account leaves sign-up to sign in with another provider', 
     '使用 Google 继续',
   ]);
 });
+
+/**
+ * A visitor holds a sign-up page for one new identity while another tab starts a sign-up for a second one, replacing
+ * it. Submitting the older page changes nothing: they return to the authentication page with a notice, no account
+ * exists for either identity, and the sign-up page now shows the newer pending sign-up.
+ */
+test('Visitor submits a sign-up page that another tab replaced', async ({ pendingSignUp, db }) => {
+  const page = await pendingSignUp({ subject: '7004', username: 'octo-older' });
+  const newer = await pendingSignUp({ subject: '7005', username: 'octo-newer' });
+  await page.goto('/auth/sign-up');
+  await test.step('Another tab replaces the pending sign-up', async () => {
+    await page.context().addCookies(await newer.context().cookies());
+  });
+  await test.step('The older page changes nothing and explains why', async () => {
+    await page.getByRole('button', { name: '注册', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/auth' && url.searchParams.get('error') === 'changed');
+    await expect(page.getByRole('alert')).toHaveText('授权信息已变更，请重试');
+    expect((await db.query(identityOwner, ['7004'])).rows).toEqual([]);
+    expect((await db.query(identityOwner, ['7005'])).rows).toEqual([]);
+  });
+  await test.step('The sign-up page shows the newer pending sign-up', async () => {
+    await page.goto('/auth/sign-up');
+    await expect(page.locator('input[name^="username/"]')).toHaveValue('octo-newer');
+  });
+});

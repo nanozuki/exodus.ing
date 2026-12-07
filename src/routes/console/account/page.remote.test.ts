@@ -71,10 +71,11 @@ describe('unlinkIdentity', () => {
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
-  it('raises a form issue without refreshing the page data when nothing was removed', async () => {
+  it('returns to the account page with changed when nothing was removed', async () => {
     mocks.deleteUserIdentity.mockResolvedValue(false);
     await expect(unlink({ provider: 'github', subject: '1' })).rejects.toMatchObject({
-      issues: [expect.objectContaining({ message: '授权信息已变更，请刷新页面' })],
+      status: 303,
+      location: '/console/account?error=changed',
     });
     expect(mocks.refresh).not.toHaveBeenCalled();
   });

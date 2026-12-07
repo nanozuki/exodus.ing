@@ -29,11 +29,12 @@ export const loadPageData = query(async (): Promise<PendingSignUp> => {
 });
 
 // Reads the pending sign-up the pre-auth cookie names. One that is live but is not `id`, the sign-up the page showed,
-// raises a form issue: another tab replaced it, so acting on it would act on a sign-up the page never showed.
+// redirects: another tab replaced it, so acting on it would act on a sign-up the page never showed. A redirect rather
+// than a form issue, because a re-rendered page would pair the newer sign-up's ID with the older page's input.
 async function readPendingSignUp(id: string) {
   const token = readSessionCookie(getRequestEvent().cookies, 'pre_auth');
   const pending = token ? await fetchPendingSignUp({ db, clock }, { token }) : null;
-  if (pending && pending.id !== id) invalid('授权信息已变更，请刷新页面');
+  if (pending && pending.id !== id) redirect(303, '/auth?error=changed');
   return { token, pending };
 }
 
@@ -47,10 +48,10 @@ const submitSignUpSchema = z.object({
  * Creates the account for the pending sign-up the page showed, `id` being its `PendingSignUp.id`, with the trimmed
  * `username` and `name`; then sets the auth cookie, deletes the pre-auth cookie, sets the root layout query to the new
  * viewer, and redirects 303 to the sanitized stored `next`. When the pre-auth cookie names a live pending sign-up other
- * than `id`, as after another tab started a newer one, raises the form issue 授权信息已变更，请刷新页面 and changes
- * nothing. PARAMETER_INVALID `username` and `name` become field issues. A missing, expired, or already used pending
+ * than `id`, as after another tab started a newer one, changes nothing and redirects 303 to `/auth?error=changed`.
+ * PARAMETER_INVALID `username` and `name` become field issues. A missing, expired, or already used pending
  * sign-up creates nothing, deletes the cookie, and redirects 303 to `/auth?error=expired`. Other errors propagate.
- * Issues and other errors keep the pending sign-up and its cookie.
+ * Field issues and other errors keep the pending sign-up and its cookie.
  */
 export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name }, issue) => {
   const { cookies } = getRequestEvent();
@@ -83,8 +84,8 @@ export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name
 
 /**
  * Deletes the pending sign-up the page showed, `id` being its `PendingSignUp.id`, and the pre-auth cookie, and
- * redirects 303 to `/auth`. When the pre-auth cookie names a live pending sign-up other than `id`, raises the form
- * issue 授权信息已变更，请刷新页面 and changes nothing. Without a live pending sign-up, deletes only the cookie; an expired
+ * redirects 303 to `/auth`. When the pre-auth cookie names a live pending sign-up other than `id`, changes nothing and
+ * redirects 303 to `/auth?error=changed`. Without a live pending sign-up, deletes only the cookie; an expired
  * pending sign-up stays stored until the next one is created.
  */
 export const cancelSignUp = form(z.object({ id: z.string() }), async ({ id }) => {

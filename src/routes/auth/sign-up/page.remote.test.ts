@@ -65,7 +65,7 @@ async function pendingSignUp(subject: string, next?: string) {
   return result.session.id;
 }
 
-const replaced = { issues: [expect.objectContaining({ message: '授权信息已变更，请刷新页面' })] };
+const toChanged = { status: 303, location: '/auth?error=changed' };
 
 function issue(): Issue {
   return {
@@ -164,12 +164,12 @@ describe('submitSignUp', () => {
     expect(state.setLayout).not.toHaveBeenCalled();
   });
 
-  it("raises an issue for another tab's sign-up and changes nothing", async () => {
+  it("returns to /auth with changed for another tab's sign-up, changing nothing", async () => {
     const stale = await pendingSignUp('606');
     const current = await pendingSignUp('607');
     const token = values.get('pre_auth_session');
     await expect(submit({ id: stale, username: 'page-stale', name: 'Page Stale' }, issue())).rejects.toMatchObject(
-      replaced,
+      toChanged,
     );
     expect(values.get('pre_auth_session')).toBe(token);
     expect(await findUserByIdentity(database.db, { provider: 'github', subject: '607' })).toBeNull();
@@ -194,11 +194,11 @@ describe('cancelSignUp', () => {
     expect(await findPreAuthSessionById(database.db, id, PreAuthPurpose.SignUp)).toBeNull();
   });
 
-  it("raises an issue for another tab's sign-up and changes nothing", async () => {
+  it("returns to /auth with changed for another tab's sign-up, changing nothing", async () => {
     const stale = await pendingSignUp('701');
     const current = await pendingSignUp('702');
     const token = values.get('pre_auth_session');
-    await expect(cancel({ id: stale })).rejects.toMatchObject(replaced);
+    await expect(cancel({ id: stale })).rejects.toMatchObject(toChanged);
     expect(values.get('pre_auth_session')).toBe(token);
     expect(await findPreAuthSessionById(database.db, current, PreAuthPurpose.SignUp)).not.toBeNull();
   });

@@ -353,6 +353,16 @@ assertions on the behavior they change.
 - operation: Open the sign-up page again.
 - assertion: The authentication page appears; the pending sign-up is spent.
 
+### Visitor submits a sign-up page that another tab replaced
+
+- operation: Open the sign-up page for one pending sign-up, then let another tab
+  start a sign-up for a second new identity.
+- operation: Submit the older page.
+- assertion: The authentication page shows a notice that the authorization
+  changed, and no account exists for either identity.
+- operation: Open the sign-up page again.
+- assertion: The newer pending sign-up appears.
+
 ### Reader and author cannot edit another author's article
 
 - operation: As a reader, view an author's article and directly visit article

@@ -8,7 +8,7 @@
   With a known provider in the `link` search parameter, the page is titled 验证身份 instead and its buttons submit
   `startReauth` with that `link`, which re-checks it; `next` and the simulated-login link are then omitted.
 
-  The `error` search parameter `cancelled` or `expired` shows its notice from
+  The `error` search parameter `cancelled`, `expired`, or `changed` shows its notice from
   [Authentication Flows](../../../docs/auth.md#error-notices); other values show nothing. Submission errors go to the error page. The simulated-login link
   appears only when `PROD` is false; the testing remote enforces its own environment check.
 
@@ -44,6 +44,7 @@
   const notices: Record<string, string> = {
     cancelled: '已取消授权',
     expired: '操作已超时，请重试',
+    changed: '授权信息已变更，请重试',
   };
   const notice = $derived.by(() => {
     const error = page.url.searchParams.get('error') ?? '';

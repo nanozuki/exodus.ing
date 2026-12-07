@@ -12,7 +12,7 @@
   submits `startReauth` with that method. Otherwise it goes to `/auth?providers=<linked methods>&link=<provider>`. Unlinking asks for confirmation in a dialog
   that names the methods left to sign in with; the unlink control is hidden while only one method is linked. A
   `linked=<provider>` search parameter shows a success notice. The `error` search parameter `cancelled`, `expired`,
-  `reauth_mismatch`, `provider_taken`, or `identity_taken` shows its notice from
+  `changed`, `reauth_mismatch`, `provider_taken`, or `identity_taken` shows its notice from
   [Authentication Flows](../../../../docs/auth.md#error-notices); other values show nothing. The unlink form submits the subject the page showed, so a method changed elsewhere is not removed.
 
   - the link notice and the error, each when present
@@ -21,7 +21,7 @@
       - `updateUsername` form: `Input` username, cancel `Button`, submit `Button`
     - one row per provider, in `loadPageData` order:
       - linked: the provider, its subject, unlink `Dialog` when another method is linked
-        - `unlinkIdentity` form: the remaining-methods warning, form issues, cancel `Button`, submit `Button`
+        - `unlinkIdentity` form: the remaining-methods warning, cancel `Button`, submit `Button`
       - unlinked: the provider, 未绑定, then a link `Dialog` with one linked method, or a link `ButtonLink` to `/auth`
         - `startReauth` form: the re-authentication explanation, cancel `Button`, continue `Button`
 -->
@@ -40,6 +40,7 @@
   const errors: Record<string, string> = {
     cancelled: '已取消授权',
     expired: '操作已超时，请重试',
+    changed: '授权信息已变更，请重试',
     reauth_mismatch: '验证身份的账户未绑定到 Exodus',
     provider_taken: '已绑定过该登录方式，绑定中止',
     identity_taken: '该账户已被其他用户绑定',
@@ -132,9 +133,6 @@
             <form class="gap-y-m flex flex-col" {...unlinkForm}>
               <input {...unlinkForm.fields.provider.as('hidden', provider)} />
               <input {...unlinkForm.fields.subject.as('hidden', subject)} />
-              {#each unlinkForm.fields.allIssues() ?? [] as issue (issue.message)}
-                <p class="text-error">{issue.message}</p>
-              {/each}
               <div class="gap-x-m flex flex-row">
                 <div class="flex-1">
                   <Button type="button" onclick={close}>取消</Button>

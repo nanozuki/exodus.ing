@@ -181,7 +181,10 @@ next.
   example, keeps its state in a cookie named for its OAuth `state`.
 - A form that acts on an item it displayed submits that item's identifier, and
   the operation proceeds only while it still matches: unlinking a sign-in method
-  submits the subject shown, and sign-up submits the pending sign-up's ID.
+  submits the subject shown, and sign-up submits the pending sign-up's ID. When
+  it no longer matches, the action changes nothing and redirects with an `error`
+  search parameter rather than raising a form issue, so the next page loads
+  current data and carries over no stale input.
 - When a person acts on a flow that has expired, the action redirects to where
   the flow started, with an `error` search parameter the page explains, instead
   of reaching the error page.
