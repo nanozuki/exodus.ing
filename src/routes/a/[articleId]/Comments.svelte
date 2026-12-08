@@ -107,7 +107,7 @@
       </div>
     </form>
   {:else}
-    <div class="bg-overlay p-m flex flex-row items-center justify-between">
+    <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
       <p>登录后方可评论</p>
       <Action element="a" href={`/auth?next=${authNext}`}>登录或注册</Action>
     </div>

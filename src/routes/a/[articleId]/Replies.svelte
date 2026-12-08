@@ -29,18 +29,18 @@
   <h2 class="pt-1 font-serif font-bold">回应</h2>
   {#if user}
     {#if canReply}
-      <div class="bg-overlay p-m flex flex-row items-center justify-between">
+      <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
         <p>撰文回应此文章</p>
         <Action element="a" href={replyUrl}><MdiReplyOutline />回应</Action>
       </div>
     {:else}
-      <div class="bg-overlay p-m flex flex-row items-center justify-between">
+      <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
         <p>成为作者后，可撰写文章回应</p>
         <Action element="a" href={consoleRoutes.beWriter.route}>成为作者</Action>
       </div>
     {/if}
   {:else}
-    <div class="bg-overlay p-m flex flex-row items-center justify-between">
+    <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
       <p>登录并成为作者后，可撰写文章回应</p>
       <Action element="a" href={`/auth?next=${authNext}`}>登录或注册</Action>
     </div>
