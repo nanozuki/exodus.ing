@@ -192,19 +192,15 @@
                   完成绑定。如果你已登录并授权过这些网站，相应页面可能会一闪而过或不显示。
                 </p>
               </div>
-              <form class="gap-x-m flex flex-row" {...linkForm}>
+              <!-- Redirects to a provider, so it submits natively: see Request Boundaries and Remote Functions in
+                docs/architecture.md. -->
+              <form class="gap-x-m flex flex-row" method={linkForm.method} action={linkForm.action}>
                 <input {...linkForm.fields.link.as('hidden', provider)} />
                 <div class="flex-1">
                   <Button type="button" onclick={close}>取消</Button>
                 </div>
                 <div class="flex-1">
-                  <Button
-                    variant="primary"
-                    pending={linkForm.pending}
-                    {...linkForm.fields.provider.as('submit', linked[0].provider)}
-                  >
-                    继续
-                  </Button>
+                  <Button variant="primary" {...linkForm.fields.provider.as('submit', linked[0].provider)}>继续</Button>
                 </div>
               </form>
             {/snippet}

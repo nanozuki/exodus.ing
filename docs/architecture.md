@@ -155,7 +155,12 @@ transport only when several entry points share it, such as a cookie one writes
 and another reads.
 
 Preserve the framework query refresh, form fields, enhancement, and pending APIs
-for remote interactions.
+for remote interactions. The exception is a form whose submission redirects to
+another origin, such as one that starts an OAuth round trip: give the `<form>`
+only the remote form's `method` and `action`, without spreading the remote form,
+so the browser submits it natively and follows the redirect. Enhanced, it
+refetches every query on the page before leaving, and when the browser cancels
+those requests on the way out, as Safari does, the error page flashes.
 
 Remotes may directly call or compose repositories and use cases. Call a
 repository when only data access and result mapping are needed; call a use case

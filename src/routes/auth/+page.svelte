@@ -62,7 +62,6 @@
     <Button
       class="border-muted bg-overlay text-text hover:bg-surface active:bg-surface relative py-1.5"
       variant="primary"
-      pending={action.pending}
       {...action.fields.provider.as('submit', provider)}
     >
       <img
@@ -81,8 +80,14 @@
 {#if notice}
   <p role="alert" class="text-error text-center">{notice}</p>
 {/if}
+<!-- Both forms redirect to a provider, so they submit natively: see Request Boundaries and Remote Functions in
+  docs/architecture.md. -->
 {#if link}
-  <form {...startReauth} class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]">
+  <form
+    method={startReauth.method}
+    action={startReauth.action}
+    class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]"
+  >
     <p class="text-muted">
       为确保账户安全，需要先用已绑定的账户验证身份，验证通过后会继续跳转完成绑定。如果你已登录并授权过这些网站，相应页面可能会一闪而过或不显示。
     </p>
@@ -90,7 +95,11 @@
     {@render providerButtons(startReauth)}
   </form>
 {:else}
-  <form {...startSignIn} class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]">
+  <form
+    method={startSignIn.method}
+    action={startSignIn.action}
+    class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]"
+  >
     <input {...startSignIn.fields.next.as('hidden', next || '')} />
     {@render providerButtons(startSignIn)}
     {#if !import.meta.env.PROD}
