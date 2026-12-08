@@ -25,6 +25,10 @@
       "allowedVersions": "<7"
     },
     {
+      "matchPackageNames": ["drizzle-orm", "drizzle-kit"],
+      "allowedVersions": "!/-[0-9a-f]{7}$/"
+    },
+    {
       "matchUpdateTypes": ["lockFileMaintenance"],
       "postUpgradeTasks": {
         "commands": ["nix develop --command node src/scripts/sync-node-version.ts --write"],

@@ -78,11 +78,15 @@ to preserve the resolved direct and transitive dependency graph; version pins do
 not replace it.
 
 Allowed updates, including major versions, can auto-merge after CI passes.
-TypeScript has an explicit `<7` ceiling. Change that package rule to lift the
-ceiling or add another rule to limit another package. Failed CI leaves the PR
-open for repair. The `group:all` preset combines ordinary dependency updates,
-including major versions, into one PR. Lockfile maintenance can create separate
-PRs. A failing update blocks the other updates in its group until repaired.
+TypeScript has an explicit `<7` ceiling. Drizzle (`drizzle-orm` and
+`drizzle-kit`) excludes the commit snapshot builds it publishes as
+`<version>-<7-hex-digit hash>`: semver ranks a snapshot such as
+`1.0.0-rc.5-ab785fc` above the later `1.0.0-rc.6`, so without the exclusion
+Renovate would downgrade to it. Change these package rules to lift a limit or
+add another rule to limit another package. Failed CI leaves the PR open for
+repair. The `group:all` preset combines ordinary dependency updates, including
+major versions, into one PR. Lockfile maintenance can create separate PRs. A
+failing update blocks the other updates in its group until repaired.
 
 Ordinary npm updates wait three days through Renovate's minimum release age
 preset. pnpm enforces the same three-day threshold in strict mode for direct and
