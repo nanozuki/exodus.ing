@@ -61,6 +61,18 @@ unchanged. Revalidation passes when the form submission succeeds, the redirect
 matches the intended status and URL, and any required header observations are
 recorded with temporary diagnostics removed.
 
+## Sign-in provider registration
+
+Read this section when changing `APP_URL`'s origin or diagnosing a provider that
+refuses to start sign-in.
+
+Each provider only accepts URLs registered for its OAuth client. Register the
+callback `/auth/<provider>/callback` on `APP_URL`'s origin with GitHub, Google,
+and Telegram. Telegram's in-app login is keyed by the page's origin rather than
+a callback, so BotFather's Login Widget must also list the origin itself, such
+as `https://exodus.ing`, among its Allowed URLs.
+[Telegram Handoff](auth.md#telegram-handoff) shows where each is used.
+
 ## Database migrations
 
 Read this section when changing `src/lib/server/db/schema.ts`, writing a
