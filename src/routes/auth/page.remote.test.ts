@@ -20,15 +20,16 @@ vi.mock('#lib/server/registry.js', () => ({
 }));
 
 vi.mock('#lib/server/repositories/user.js', () => ({ getIdentitiesOfUser: mocks.getIdentitiesOfUser }));
+vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
 
 import { startReauth, startSignIn } from './page.remote';
 
 const githubUrl = 'https://github.com/login/oauth/authorize?state=state';
 const googleUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=g-state';
-const telegramUrl = 'https://oauth.telegram.org/auth?state=t-state';
+const telegramUrl = 'https://exodus.test/auth/telegram?state=t-state';
 const checks = { state: 'state', codeVerifier: 'verifier' };
 const googleChecks = { state: 'g-state', codeVerifier: 'g-verifier', nonce: 'g-nonce' };
-const telegramChecks = { state: 't-state', codeVerifier: 't-verifier' };
+const telegramChecks = { state: 't-state', codeVerifier: 't-verifier', nonce: 't-nonce' };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -48,7 +49,7 @@ describe('startSignIn', () => {
     ['google', googleUrl, `state.${googleChecks.state}`, googleChecks],
     ['telegram', telegramUrl, `state.${telegramChecks.state}`, telegramChecks],
   ] as const)(
-    "redirects to %s's authorization URL after storing its checks with next",
+    "redirects to %s's createAuthUrl URL after storing its checks with next",
     async (provider, url, cookie, stored) => {
       await expect(start({ provider, next: '/console' })).rejects.toMatchObject({ status: 302, location: url });
       expect(mocks.cookies.set).toHaveBeenCalledWith(
@@ -68,10 +69,15 @@ describe('startSignIn', () => {
     expect(JSON.parse(mocks.cookies.set.mock.calls[0][1])).toEqual({ checks, intent: { kind: 'sign_in' } });
   });
 
-  it('rejects an authorization URL outside the redirect allowlist', async () => {
-    mocks.google.createAuthUrl.mockResolvedValue({ url: new URL('https://unexpected.example/authorize'), checks });
-    await expect(start({ provider: 'google', next: '/console' })).rejects.toThrow('redirect_external_not_in_allowlist');
-  });
+  it.each(['https://unexpected.example/authorize', 'https://oauth.telegram.org/auth'])(
+    'rejects a URL outside the redirect allowlist: %s',
+    async (url) => {
+      mocks.google.createAuthUrl.mockResolvedValue({ url: new URL(url), checks });
+      await expect(start({ provider: 'google', next: '/console' })).rejects.toThrow(
+        'redirect_external_not_in_allowlist',
+      );
+    },
+  );
 });
 
 describe('startReauth', () => {
@@ -97,6 +103,20 @@ describe('startReauth', () => {
       checks,
       intent: { kind: 'reauth', target: 'google' },
     });
+  });
+
+  it("redirects to the app's own handoff page and rejects a URL outside the allowlist", async () => {
+    mocks.getIdentitiesOfUser.mockResolvedValue([
+      { provider: 'telegram', subject: '1', userId: 'viewer', displayName: null },
+    ]);
+    await expect(reauth({ provider: 'telegram', link: 'google' })).rejects.toMatchObject({
+      status: 302,
+      location: telegramUrl,
+    });
+    mocks.telegram.createAuthUrl.mockResolvedValue({ url: new URL('https://oauth.telegram.org/auth'), checks });
+    await expect(reauth({ provider: 'telegram', link: 'google' })).rejects.toThrow(
+      'redirect_external_not_in_allowlist',
+    );
   });
 
   it('propagates UNAUTHORIZED for an anonymous viewer without starting a round trip', async () => {

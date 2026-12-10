@@ -66,24 +66,50 @@ describe('TelegramSignIn', () => {
 });
 
 describe('TelegramSignIn.createAuthUrl', () => {
-  it('returns a browser authorization URL bound to fresh S256 PKCE checks for openid profile', async () => {
+  it('returns the handoff page URL carrying fresh state, S256 PKCE challenge, and nonce', async () => {
     const provider = new TelegramSignIn(config);
     const first = await provider.createAuthUrl();
     const second = await provider.createAuthUrl();
 
-    expect(first.url.origin + first.url.pathname).toBe(`${issuer}/auth`);
+    expect(first.url.origin + first.url.pathname).toBe('https://app.test/auth/telegram');
     expect(Object.fromEntries(first.url.searchParams)).toEqual({
+      state: first.checks.state,
+      code_challenge: createHash('sha256').update(first.checks.codeVerifier).digest('base64url'),
+      nonce: first.checks.nonce,
+    });
+    for (const value of [first.checks.state, first.checks.codeVerifier, first.checks.nonce]) {
+      expect(value).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    }
+    expect(second.checks.state).not.toBe(first.checks.state);
+    expect(second.checks.codeVerifier).not.toBe(first.checks.codeVerifier);
+    expect(second.checks.nonce).not.toBe(first.checks.nonce);
+  });
+});
+
+describe('TelegramSignIn.handoff', () => {
+  it("returns Telegram's browser authorization URL for the given state and challenge, and the client ID", () => {
+    const { authorizationUrl, clientId } = new TelegramSignIn(config).handoff({
+      state: 'state',
+      codeChallenge: 'c'.repeat(43),
+    });
+
+    expect(clientId).toBe(config.telegramClientId);
+    expect(authorizationUrl.origin + authorizationUrl.pathname).toBe(`${issuer}/auth`);
+    expect(Object.fromEntries(authorizationUrl.searchParams)).toEqual({
       client_id: config.telegramClientId,
       redirect_uri: redirectUri,
       response_type: 'code',
       scope: 'openid profile',
-      state: first.checks.state,
-      code_challenge: createHash('sha256').update(first.checks.codeVerifier).digest('base64url'),
+      state: 'state',
+      code_challenge: 'c'.repeat(43),
       code_challenge_method: 'S256',
     });
-    expect(first.checks.nonce).toBeUndefined();
-    expect(second.checks.state).not.toBe(first.checks.state);
-    expect(second.checks.codeVerifier).not.toBe(first.checks.codeVerifier);
+  });
+
+  it('makes no network request', () => {
+    const requests = stubTelegram();
+    new TelegramSignIn(config).handoff({ state: 'state', codeChallenge: 'c'.repeat(43) });
+    expect(requests).toEqual([]);
   });
 });
 
@@ -130,6 +156,13 @@ describe('TelegramSignIn.verifyCallback', () => {
     expect(verified.hints).toEqual({});
   });
 
+  it('ignores a nonce in the checks, which only the in-app login sends', async () => {
+    stubTelegram();
+    expect(
+      (await new TelegramSignIn(config).verifyCallback({ response, checks: { ...checks, nonce: 'nonce' } })).identity,
+    ).toEqual({ provider: 'telegram', subject: '1234123412341234123' });
+  });
+
   it('names an account without a username by its name', async () => {
     stubTelegram(idToken({ preferred_username: undefined }));
     expect((await new TelegramSignIn(config).verifyCallback({ response, checks })).displayName).toBe('Telegram Name');
@@ -158,5 +191,66 @@ describe('TelegramSignIn.verifyCallback', () => {
       status: 502,
       body: { detail: { tag: 'EXTERNAL_API_ERROR' } },
     });
+  });
+});
+
+describe('TelegramSignIn.verifyIdToken', () => {
+  const inAppChecks = { ...checks, nonce: 'nonce' };
+  const inAppToken = (overrides: Record<string, unknown> = {}, key = telegramKey.privateKey, alg = 'RS256') =>
+    idToken({ nonce: 'nonce', ...overrides }, key, alg);
+
+  it('returns the identity verifyCallback returns for the same claims, checking them against the published keys', async () => {
+    const requests = stubTelegram();
+    const verified = await new TelegramSignIn(config).verifyIdToken({ idToken: inAppToken(), checks: inAppChecks });
+
+    expect(verified).toEqual({
+      identity: { provider: 'telegram', subject: '1234123412341234123' },
+      displayName: 'telegram_user',
+      hints: { username: 'telegram_user', name: 'Telegram Name' },
+    });
+    expect(requests.map((request) => request.url)).toEqual([jwksUrl]);
+  });
+
+  it('names an account without a username by its name and omits empty hints', async () => {
+    stubTelegram();
+    const verified = await new TelegramSignIn(config).verifyIdToken({
+      idToken: inAppToken({ preferred_username: '' }),
+      checks: inAppChecks,
+    });
+    expect(verified.displayName).toBe('Telegram Name');
+    expect(verified.hints).toEqual({ name: 'Telegram Name' });
+  });
+
+  it('throws BAD_REQUEST for checks without a nonce, fetching nothing', async () => {
+    const requests = stubTelegram();
+    await expect(new TelegramSignIn(config).verifyIdToken({ idToken: inAppToken(), checks })).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(requests).toEqual([]);
+  });
+
+  it.each([
+    ['another nonce', () => inAppToken({ nonce: 'other' })],
+    ['no nonce', () => inAppToken({ nonce: undefined })],
+    ['the wrong signature', () => inAppToken({}, otherKey.privateKey)],
+    ['a valid RS512 signature', () => inAppToken({}, telegramKey.privateKey, 'RS512')],
+    ['another audience', () => inAppToken({ aud: 'other-client' })],
+    ['another issuer', () => inAppToken({ iss: 'https://other.test' })],
+    // Beyond the library's default clock tolerance, so the token is expired on any clock.
+    ['an expired timestamp', () => inAppToken({ exp: Math.floor(Date.now() / 1000) - 120 })],
+    ['no subject', () => inAppToken({ sub: undefined })],
+    ['a malformed token', () => 'not-a-token'],
+  ])('rejects a token with %s', async (_label, token) => {
+    stubTelegram();
+    await expect(
+      new TelegramSignIn(config).verifyIdToken({ idToken: token(), checks: inAppChecks }),
+    ).rejects.toMatchObject({ status: 502, body: { detail: { tag: 'EXTERNAL_API_ERROR' } } });
+  });
+
+  it('reports a failure fetching the keys without returning an identity', async () => {
+    vi.stubGlobal('fetch', () => new Response('unavailable', { status: 503 }));
+    await expect(
+      new TelegramSignIn(config).verifyIdToken({ idToken: inAppToken(), checks: inAppChecks }),
+    ).rejects.toMatchObject({ status: 502, body: { detail: { tag: 'EXTERNAL_API_ERROR' } } });
   });
 });

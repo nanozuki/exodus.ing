@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   verifyCallback: vi.fn(),
   verifyGoogle: vi.fn(),
   googleAuthUrl: vi.fn(),
+  verifyIdToken: vi.fn(),
 }));
 
 vi.mock('#lib/server/registry.js', () => ({
@@ -22,11 +23,12 @@ vi.mock('#lib/server/registry.js', () => ({
   signInProviders: {
     github: { verifyCallback: state.verifyCallback },
     google: { verifyCallback: state.verifyGoogle, createAuthUrl: state.googleAuthUrl },
+    telegram: { verifyCallback: vi.fn(), verifyIdToken: state.verifyIdToken },
   },
 }));
 vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
 
-import { GET } from './+server';
+import { GET, POST } from './+server';
 
 let database: TestDatabase;
 
@@ -43,6 +45,7 @@ beforeEach(() => {
   state.verifyCallback.mockReset();
   state.verifyGoogle.mockReset();
   state.googleAuthUrl.mockReset();
+  state.verifyIdToken.mockReset();
 });
 
 const checks = { state: 'state', codeVerifier: 'verifier' };
@@ -306,16 +309,17 @@ async function viewer(subject: string) {
   return { userId: user.id, authSessionId: `auth-${subject}` };
 }
 
-// Re-authenticates `actor` with GitHub `subject` to link Google and returns the account link token, whose session ID
+// Re-authenticates `actor` with GitHub `subject` to link `target` and returns the account link token, whose session ID
 // is `id`.
 async function accountLinkToken(
   actor: { userId: string; authSessionId: string },
   subject: string,
   id = `link-${subject}`,
+  target: IdentityProvider = 'google',
 ) {
   const result = await confirmReauthentication(
     { db: database.db, clock: { now }, random: { sessionId: () => id, sessionSecret: () => 'secret' } },
-    { ...actor, identity: { provider: 'github', subject }, target: 'google' },
+    { ...actor, identity: { provider: 'github', subject }, target },
   );
   if (result.status !== 'confirmed') throw new Error('expected a confirmed re-authentication');
   return result.token;
@@ -489,5 +493,121 @@ describe('GET', () => {
     state.verifyGoogle.mockClear();
     expect((await GET(firstEvent)).headers.get('location')).toBe('https://exodus.test/console/account?error=expired');
     expect(state.verifyGoogle).not.toHaveBeenCalled();
+  });
+});
+
+const telegramChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
+
+// A form POST to `provider`'s callback with `body`, by `viewer` (anonymous when absent), whose cookies hold one
+// round trip in progress for `intent` with state `state`.
+function postCallback(
+  body: Record<string, string> | string,
+  intent: object = { kind: 'sign_in', next: '/console' },
+  viewer?: { userId: string; authSessionId: string },
+  provider: IdentityProvider = 'telegram',
+) {
+  const { event, values } = callback(undefined, '', provider, [{ checks: telegramChecks, intent }]);
+  const url = new URL(`https://exodus.test/auth/${provider}/callback`);
+  const request =
+    typeof body === 'string'
+      ? new Request(url, { method: 'POST', body, headers: { 'content-type': 'application/json' } })
+      : new Request(url, { method: 'POST', body: new URLSearchParams(body) });
+  Object.assign(event, { url, request });
+  asViewer(event, viewer);
+  return { event, values };
+}
+
+describe('POST', () => {
+  it('answers 405 for a provider without ID token verification, leaving its round trip in progress', async () => {
+    const { event, values } = postCallback({ state: 'state', id_token: 'token' }, undefined, undefined, 'github');
+    const stored = values.get('state.state');
+
+    const response = await POST(event);
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
+    expect(values.get('state.state')).toBe(stored);
+    expect(state.verifyCallback).not.toHaveBeenCalled();
+  });
+
+  it('signs a known identity in with the posted ID token and the stored checks', async () => {
+    const user = await createUser(database.db, {
+      username: 'returning-telegram',
+      name: 'Returning Telegram',
+      aboutMe: '',
+      identity: { provider: 'telegram', subject: 'tg-1', displayName: null },
+    });
+    state.verifyIdToken.mockResolvedValue({ identity: { provider: 'telegram', subject: 'tg-1' }, hints: {} });
+    const { event, values } = postCallback({ state: 'state', id_token: 'token' });
+
+    const response = await POST(event);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('https://exodus.test/console');
+    expect(state.verifyIdToken).toHaveBeenCalledWith({ idToken: 'token', checks: telegramChecks });
+    const session = await validateSession({ db: database.db, clock: { now } }, { token: values.get('auth_session')! });
+    expect(session?.session.userId).toBe(user.id);
+    expect(values.has('state.state')).toBe(false);
+  });
+
+  it.each([
+    ['a state no round trip has', { state: 'forged', id_token: 'token' }],
+    ['no state', { id_token: 'token' }],
+    ['a body that is not a form', '{"state":"state","id_token":"token"}'],
+  ])('returns a post with %s to the sign-in page as expired', async (_name, body) => {
+    const { event, values } = postCallback(body);
+    const stored = values.get('state.state');
+
+    const response = await POST(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=expired');
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+    expect(values.get('state.state')).toBe(stored);
+  });
+
+  it('returns a post without an ID token to the sign-in page as cancelled, ending the round trip', async () => {
+    const { event, values } = postCallback({ state: 'state' });
+
+    const response = await POST(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/auth?error=cancelled&next=%2Fconsole');
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+    expect(values.has('state.state')).toBe(false);
+  });
+
+  it('rejects a link post without an auth session as UNAUTHORIZED, verifying nothing', async () => {
+    const { event } = postCallback({ state: 'state', id_token: 'token' }, { kind: 'link', token: 'link.secret' });
+
+    await expect(POST(event)).rejects.toMatchObject({ status: 401 });
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+  });
+
+  it("links the identity the posted ID token verifies with the intent's grant", async () => {
+    const actor = await viewer('9400');
+    const token = await accountLinkToken(actor, '9400', 'link-9400', 'telegram');
+    state.verifyIdToken.mockResolvedValue({
+      identity: { provider: 'telegram', subject: 'tg-9400' },
+      displayName: 'tg_9400',
+      hints: {},
+    });
+    const { event } = postCallback({ state: 'state', id_token: 'token' }, { kind: 'link', token }, actor);
+
+    const response = await POST(event);
+
+    expect(response.headers.get('location')).toBe('https://exodus.test/console/account?linked=telegram');
+    expect(await findUserIdentity(database.db, { provider: 'telegram', subject: 'tg-9400' })).toMatchObject({
+      userId: actor.userId,
+      displayName: 'tg_9400',
+    });
+  });
+
+  it('propagates a verification failure without setting session cookies', async () => {
+    const failure = new Error('invalid token');
+    state.verifyIdToken.mockRejectedValue(failure);
+    const { event, values } = postCallback({ state: 'state', id_token: 'token' });
+
+    await expect(POST(event)).rejects.toBe(failure);
+    expect(values.has('auth_session')).toBe(false);
+    expect(values.has('pre_auth_session')).toBe(false);
   });
 });
