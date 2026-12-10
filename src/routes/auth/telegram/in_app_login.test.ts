@@ -5,9 +5,14 @@ type Receive = (eventType: string, eventData: unknown) => unknown;
 type LoginCallback = (result: { id_token?: string; error?: string }) => void;
 
 // A window inside a Telegram client, with a fake `telegram-login.js` that behaves as the real one: on load it installs
-// `Telegram.WebView.receiveEvent` and sends its own `oauth_request` probe. The client answers every `oauth_request`
-// with `oauth_supported` synchronously, before the page could hook the events, unless `supported` is false.
-function telegramWindow({ supported = true, loads = true as boolean | 'hangs' | 'empty' } = {}) {
+// `receiveEvent` on `Telegram.WebView` and `Telegram.TelegramGameProxy` and sends its own `oauth_request` probe. The
+// client delivers events to the `receiver` one, and answers every `oauth_request` with `oauth_supported`
+// synchronously, before the page could hook the events, unless `supported` is false.
+function telegramWindow({
+  supported = true,
+  loads = true as boolean | 'hangs' | 'empty',
+  receiver = 'WebView' as 'WebView' | 'TelegramGameProxy',
+} = {}) {
   const scripts: { src?: string; onload?: () => void; onerror?: () => void }[] = [];
   const libraryEvents: string[] = [];
   const auth = vi.fn<(options: object, callback: LoginCallback) => void>();
@@ -17,7 +22,13 @@ function telegramWindow({ supported = true, loads = true as boolean | 'hangs' | 
   });
   const win = {
     TelegramWebviewProxy: { postEvent },
-    Telegram: undefined as undefined | { WebView: { receiveEvent: Receive }; Login: { auth: typeof auth } },
+    Telegram: undefined as
+      | undefined
+      | {
+          WebView: { receiveEvent: Receive };
+          TelegramGameProxy: { receiveEvent: Receive };
+          Login: { auth: typeof auth };
+        },
     document: {
       createElement: () => {
         const script = {};
@@ -31,15 +42,15 @@ function telegramWindow({ supported = true, loads = true as boolean | 'hangs' | 
             if (!loads) return script.onerror?.();
             if (loads === 'empty') return script.onload?.();
             const receiveEvent: Receive = (eventType) => void libraryEvents.push(eventType);
-            win.Telegram = { WebView: { receiveEvent }, Login: { auth } };
+            win.Telegram = { WebView: { receiveEvent }, TelegramGameProxy: { receiveEvent }, Login: { auth } };
             postEvent('oauth_request', '{}');
             script.onload?.();
           }),
       },
     },
   };
-  // What the client calls to deliver an event: whatever `Telegram.WebView.receiveEvent` is at that moment.
-  const receive = () => win.Telegram!.WebView.receiveEvent;
+  // What the client calls to deliver an event: whatever its receiver's `receiveEvent` is at that moment.
+  const receive = () => win.Telegram![receiver].receiveEvent;
   // The callback the page passed to the latest `Telegram.Login.auth` call.
   const lastCallback = () => auth.mock.lastCall![1];
   return { win: win as unknown as Window, scripts, postEvent, auth, receive, lastCallback, libraryEvents };
@@ -133,6 +144,17 @@ describe('connectInAppLogin', () => {
     fail(telegram);
 
     expect(await attempt).toEqual({ status: 'failed' });
+  });
+
+  it('sees the events of a client that delivers them to Telegram.TelegramGameProxy, as the iOS in-app browser does', async () => {
+    const telegram = telegramWindow({ receiver: 'TelegramGameProxy' });
+    const login = (await connectInAppLogin(telegram.win))!;
+
+    const attempt = login({ clientId: '123456789', nonce: 'nonce' });
+    telegram.receive()('oauth_result_failed', null);
+
+    expect(await attempt).toEqual({ status: 'failed' });
+    expect(telegram.libraryEvents).toEqual(['oauth_supported', 'oauth_supported', 'oauth_result_failed']);
   });
 
   it('settles only the latest of several login attempts', async () => {

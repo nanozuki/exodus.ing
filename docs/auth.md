@@ -276,7 +276,9 @@ differs.
 - **A failed or declined login is a cancellation.** The page then requests the
   callback with `state` alone, which ends the round trip as `cancelled`.
   `telegram-login.js` ignores the client's `oauth_result_failed` event, so
-  `connectInAppLogin` watches for it itself.
+  `connectInAppLogin` watches for it itself, on both event receivers the library
+  installs: Telegram documents `Telegram.WebView`, and the iOS in-app browser
+  calls `Telegram.TelegramGameProxy`.
 - **Older clients fall back.** A client that does not confirm in-app support
   within a second gets Telegram's authorization page, where sign-in still
   dead-ends.

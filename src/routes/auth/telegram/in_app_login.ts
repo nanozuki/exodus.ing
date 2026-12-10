@@ -13,11 +13,14 @@ export type InAppLoginResult = { status: 'confirmed'; idToken: string } | { stat
 export type InAppLogin = (params: { clientId: string; nonce: string }) => Promise<InAppLoginResult>;
 
 // The parts of the web event bridge and of `telegram-login.js` this module uses. The client delivers each event by
-// calling `Telegram.WebView.receiveEvent`, which the library installs when it loads.
+// calling `receiveEvent` on one of two receivers the library installs when it loads: Telegram documents
+// `Telegram.WebView`, and the iOS in-app browser calls `Telegram.TelegramGameProxy`.
+type EventReceiver = { receiveEvent(eventType: string, eventData: unknown): unknown };
 type TelegramWindow = Window & {
   TelegramWebviewProxy?: { postEvent(eventType: string, eventData: string): void };
   Telegram?: {
-    WebView?: { receiveEvent(eventType: string, eventData: unknown): unknown };
+    WebView?: EventReceiver;
+    TelegramGameProxy?: EventReceiver;
     Login?: {
       auth(
         options: { client_id: string; nonce: string },
@@ -31,7 +34,7 @@ type TelegramWindow = Window & {
  * Prepares Telegram's in-app login on this page. Resolves to null at once, loading nothing, outside Telegram's in-app
  * browser, which is when `win.TelegramWebviewProxy` is absent. Otherwise loads `https://oauth.telegram.org/js/
  * telegram-login.js` and asks the client whether it supports in-app login. Resolves to null when the script fails to
- * load within ten seconds, loads without installing `Telegram.WebView` and `Telegram.Login`, or the client does not
+ * load within ten seconds, loads without installing an event receiver and `Telegram.Login`, or the client does not
  * answer within one second, as older clients do not; and to an `InAppLogin` otherwise.
  *
  * Each `InAppLogin` call is one attempt. It resolves to `confirmed` with the ID token, or to `failed` when the user
@@ -47,18 +50,21 @@ export async function connectInAppLogin(win: Window = window): Promise<InAppLogi
   } catch {
     return null;
   }
-  const webView = telegram.Telegram?.WebView;
   const library = telegram.Telegram?.Login;
-  if (!webView || !library) return null;
+  const receivers = [telegram.Telegram?.WebView, telegram.Telegram?.TelegramGameProxy].filter((r) => r !== undefined);
+  if (!library || receivers.length === 0) return null;
 
-  // The library's handler runs first, so it has seen `oauth_supported` whenever a listener here sees it.
+  // Hook every receiver, since clients differ in which one they call. The library's handler runs first, so it has
+  // seen `oauth_supported` whenever a listener here sees it.
   const listeners = new Set<(eventType: string) => void>();
-  const libraryReceive = webView.receiveEvent;
-  webView.receiveEvent = (eventType, eventData) => {
-    const result = libraryReceive(eventType, eventData);
-    for (const listener of listeners) listener(eventType);
-    return result;
-  };
+  for (const receiver of receivers) {
+    const libraryReceive = receiver.receiveEvent;
+    receiver.receiveEvent = (eventType, eventData) => {
+      const result = libraryReceive(eventType, eventData);
+      for (const listener of listeners) listener(eventType);
+      return result;
+    };
+  }
 
   // The client may have answered the library's own probe before the hook above existed, so ask again.
   const supported = await new Promise<boolean>((resolve) => {
