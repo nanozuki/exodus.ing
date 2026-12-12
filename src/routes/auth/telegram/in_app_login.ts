@@ -6,7 +6,7 @@ const libraryUrl = 'https://oauth.telegram.org/js/telegram-login.js';
 const loadTimeout = 10_000;
 const supportTimeout = 1000;
 
-/** The outcome of one in-app login attempt. The ID token is unverified: only the server may trust it. */
+/** The ID token is unverified: only the server may trust it. */
 export type InAppLoginResult = { status: 'confirmed'; idToken: string } | { status: 'failed' };
 
 /** Asks the Telegram client to confirm signing in to `clientId`, whose ID token will carry `nonce`. */
@@ -32,10 +32,10 @@ type TelegramWindow = Window & {
 
 /**
  * Prepares Telegram's in-app login on this page. Resolves to null at once, loading nothing, outside Telegram's in-app
- * browser, which is when `win.TelegramWebviewProxy` is absent. Otherwise loads `https://oauth.telegram.org/js/
- * telegram-login.js` and asks the client whether it supports in-app login. Resolves to null when the script fails to
- * load within ten seconds, loads without installing an event receiver and `Telegram.Login`, or the client does not
- * answer within one second, as older clients do not; and to an `InAppLogin` otherwise.
+ * browser, which is when `win.TelegramWebviewProxy` is absent. Otherwise loads Telegram's `telegram-login.js` and asks
+ * the client whether it supports in-app login. Resolves to null when the script does not load in time, loads without
+ * installing an event receiver and `Telegram.Login`, or the client does not answer in time, as older clients do not;
+ * and to an `InAppLogin` otherwise.
  *
  * Each `InAppLogin` call is one attempt. It resolves to `confirmed` with the ID token, or to `failed` when the user
  * declines, the client reports a failure, or Telegram returns an error instead of a token. Calling it again starts a

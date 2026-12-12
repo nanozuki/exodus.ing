@@ -257,31 +257,11 @@ differs.
     |   ?state=<s>: cancelled, as GET         |                                     |
 ```
 
-- **Ordinary browsers leave before the app loads.** An inline script in the
-  server-rendered page replaces it with Telegram's authorization page while the
-  page is parsed. Only Telegram's in-app browser defines
-  `window.TelegramWebviewProxy`, and only there does the page load Telegram's
-  `telegram-login.js`.
-- **Configuration names the bot.** The page takes `state`, `code_challenge`, and
-  `nonce` from its URL; the client ID and callback come from `loadPageData`, so
-  a crafted link cannot send a sign-in through another bot.
 - **The nonce binds the ID token to the round trip.** The in-app login has no
   `state` or PKCE at Telegram, which keys it by the page's origin instead.
-  `createAuthUrl` stores a fresh `nonce` in `checks`, Telegram copies it into
-  the ID token, and `verifyIdToken` rejects a token whose `nonce` differs. The
-  browser path sends no nonce.
-- **The ID token travels only in a same-origin form POST**, never in a URL. The
-  callback's `POST` takes the state cookie exactly as `GET` does, and
-  SvelteKit's CSRF check rejects a post from another origin.
-- **A failed or declined login is a cancellation.** The page then requests the
-  callback with `state` alone, which ends the round trip as `cancelled`.
-  `telegram-login.js` ignores the client's `oauth_result_failed` event, so
-  `connectInAppLogin` watches for it itself, on both event receivers the library
-  installs: Telegram documents `Telegram.WebView`, and the iOS in-app browser
-  calls `Telegram.TelegramGameProxy`.
-- **Older clients fall back.** A client that does not confirm in-app support
-  within a second gets Telegram's authorization page, where sign-in still
-  dead-ends.
+- **The ID token travels only in a same-origin form POST**, never in a URL.
+- **Older clients fall back.** A client without in-app support gets Telegram's
+  authorization page, where sign-in still dead-ends.
 
 ## Error Notices
 

@@ -276,7 +276,6 @@ describe('GET', () => {
   });
 });
 
-// Makes `event` a request by `viewer`, or by an anonymous visitor when absent.
 function asViewer(event: RequestEvent, viewer?: { userId: string; authSessionId: string }) {
   const locals = viewer
     ? { loggedInUser: { id: viewer.userId }, authSessionId: viewer.authSessionId }
@@ -284,7 +283,6 @@ function asViewer(event: RequestEvent, viewer?: { userId: string; authSessionId:
   Object.assign(event, { locals });
 }
 
-// A callback request for `provider` continuing `intent` with `query`, made by `viewer` (anonymous when absent).
 function flowCallback(
   provider: IdentityProvider,
   intent: object,
@@ -298,7 +296,6 @@ function flowCallback(
   return { event, values };
 }
 
-// Creates a user signed up with GitHub `subject` and returns them as a viewer of auth session `auth-<subject>`.
 async function viewer(subject: string) {
   const user = await createUser(database.db, {
     username: `viewer-${subject}`,
@@ -498,8 +495,7 @@ describe('GET', () => {
 
 const telegramChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
 
-// A form POST to `provider`'s callback with `body`, by `viewer` (anonymous when absent), whose cookies hold one
-// round trip in progress for `intent` with state `state`.
+// A string `body` is posted as JSON, which is not a form.
 function postCallback(
   body: Record<string, string> | string,
   intent: object = { kind: 'sign_in', next: '/console' },

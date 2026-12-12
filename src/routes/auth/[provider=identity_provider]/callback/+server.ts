@@ -54,12 +54,10 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
  * Handles the same callback when the provider handed an ID token to this app's page instead of redirecting with a
  * code, as Telegram's in-app login does: the page submits a native form with `state` and `id_token`. A provider
  * without `SignInProvider.verifyIdToken` answers 405 with `Allow: GET` and reads no state. Otherwise behaves as `GET`,
- * with the form's `state` in place of the query's, `id_token` in place of `code`, and `verifyIdToken` with the stored
- * checks in place of `verifyCallback`: the same expired and cancelled outcomes, a valid `state` without `id_token`
- * being a cancellation, the same auth session check before verifying, and the same intent continuations. A body that
- * is not a form counts as one without `state`. Outside development, SvelteKit's CSRF check answers 403 before this
- * runs unless the form comes from the app's own origin, so another site cannot post a token into this browser's round
- * trip.
+ * with the form's `state` and `id_token` in place of the query's `state` and `code`, and `verifyIdToken` in place of
+ * `verifyCallback`. A body that is not a form counts as one without `state`. Outside development, SvelteKit's CSRF
+ * check answers 403 before this runs unless the form comes from the app's own origin, so another site cannot post a
+ * token into this browser's round trip.
  */
 export async function POST(request: RequestEvent<{ provider: IdentityProvider }>): Promise<Response> {
   const provider = signInProviders[request.params.provider];
@@ -77,8 +75,7 @@ export async function POST(request: RequestEvent<{ provider: IdentityProvider }>
   );
 }
 
-// Finishes the round trip whose `state` the callback received, as `GET` describes. `verify` has the provider verify the
-// callback's credential with the stored checks; null means the callback carried none, which is a cancellation.
+// A null `verify` means the callback carried no credential, which is a cancellation.
 async function finishRoundTrip(
   request: RequestEvent<{ provider: IdentityProvider }>,
   state: string | null,

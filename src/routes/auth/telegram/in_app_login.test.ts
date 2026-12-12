@@ -51,7 +51,6 @@ function telegramWindow({
   };
   // What the client calls to deliver an event: whatever its receiver's `receiveEvent` is at that moment.
   const receive = () => win.Telegram![receiver].receiveEvent;
-  // The callback the page passed to the latest `Telegram.Login.auth` call.
   const lastCallback = () => auth.mock.lastCall![1];
   return { win: win as unknown as Window, scripts, postEvent, auth, receive, lastCallback, libraryEvents };
 }

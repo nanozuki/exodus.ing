@@ -4,10 +4,7 @@
 import { z } from 'zod';
 import type { IdentityProvider } from '#lib/models/user.js';
 
-/**
- * Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie; every present value is
- * nonempty.
- */
+/** Parses `AuthChecks` that an entry point stored outside the program, such as in a cookie. */
 export const authChecksSchema = z.object({
   state: z.string().min(1),
   codeVerifier: z.string().min(1),

@@ -19,9 +19,8 @@ const startSignInSchema = z.object({
 
 /**
  * Starts sign-in with `provider`: stores the checks from that provider's `createAuthUrl` with a `sign_in` intent,
- * carrying `next` when it is nonempty, as its sign-in state, and redirects 302 to its URL, which must be on GitHub's,
- * Google's, or `APP_URL`'s origin. It creates no local user; the provider's callback signs in a known identity or
- * continues to sign-up.
+ * carrying `next` when it is nonempty, as its sign-in state, and redirects 302 to its URL. It creates no local user;
+ * the provider's callback signs in a known identity or continues to sign-up.
  */
 export const startSignIn = form(startSignInSchema, async ({ provider, next }) => {
   const { url, checks } = await signInProviders[provider].createAuthUrl();
@@ -40,8 +39,8 @@ const startReauthSchema = z.object({
  * methods. Both the `/auth` page in link mode and the account page submit it. Requires login, throwing UNAUTHORIZED.
  * When the viewer has no identity at `provider`, throws BAD_REQUEST; when they already have one at `link`, redirects
  * 303 to `/console/account?error=provider_taken`. Otherwise stores the checks from `provider`'s `createAuthUrl` with a
- * `reauth` intent targeting `link` as `provider`'s sign-in state, and redirects 302 to its URL, under the same origin
- * rule as `startSignIn`; its callback continues the link.
+ * `reauth` intent targeting `link` as `provider`'s sign-in state, and redirects 302 to its URL; its callback continues
+ * the link.
  */
 export const startReauth = form(startReauthSchema, async ({ provider, link }) => {
   const { cookies, locals } = getRequestEvent();

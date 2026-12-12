@@ -16,10 +16,9 @@ const claimsSchema = z.object({
 
 /**
  * Telegram sign-in through `https://oauth.telegram.org`. Each round trip starts at this app's handoff page,
- * `/auth/telegram` on `appUrl`'s origin, which sends an ordinary browser on to Telegram's authorization page and runs
- * Telegram's in-app login inside Telegram's in-app browser. A BotFather Login Widget with the default RS256 signing
- * algorithm must allow both the callback at `/auth/telegram/callback` and `appUrl`'s origin itself, by which Telegram
- * identifies the in-app login. Construction makes no network requests.
+ * `/auth/telegram` on `appUrl`'s origin. A BotFather Login Widget with the default RS256 signing algorithm must allow
+ * both the callback at `/auth/telegram/callback` and `appUrl`'s origin itself, by which Telegram identifies the in-app
+ * login. Construction makes no network requests.
  */
 export class TelegramSignIn implements SignInProvider {
   private readonly clientId: string;
@@ -29,10 +28,7 @@ export class TelegramSignIn implements SignInProvider {
   private codeFlow?: client.Configuration;
   private idTokenFlow?: client.Configuration;
 
-  /**
-   * Uses the Telegram credentials from BotFather and the configured public application URL. Throws TypeError when
-   * `config.appUrl` is not an absolute URL.
-   */
+  /** Throws TypeError when `config.appUrl` is not an absolute URL. */
   constructor(config: Config) {
     this.clientId = config.telegramClientId;
     this.clientSecret = config.telegramClientSecret;
@@ -56,7 +52,6 @@ export class TelegramSignIn implements SignInProvider {
     );
   }
 
-  // The authorization code flow, for the browser redirect and the code exchange.
   private codeFlowConfiguration(): client.Configuration {
     if (!this.codeFlow) {
       this.codeFlow = this.newConfiguration();
@@ -66,8 +61,8 @@ export class TelegramSignIn implements SignInProvider {
     return this.codeFlow;
   }
 
-  // The `id_token` response type, which the in-app login uses. openid-client binds the response type to a
-  // configuration, so it cannot share the code flow's.
+  // openid-client binds the response type to a configuration, so the in-app login's `id_token` response cannot share
+  // the code flow's.
   private idTokenFlowConfiguration(): client.Configuration {
     if (!this.idTokenFlow) {
       this.idTokenFlow = this.newConfiguration();
@@ -77,10 +72,8 @@ export class TelegramSignIn implements SignInProvider {
   }
 
   /**
-   * Generates a random `state`, PKCE code verifier, and `nonce`, each 32 random bytes as unpadded base64url, and
-   * returns them with the URL of the handoff page, `/auth/telegram` on `appUrl`'s origin, whose search parameters
-   * `state`, `code_challenge`, and `nonce` carry the `state`, the verifier's S256 challenge, and the `nonce`; the URL
-   * carries no secret. The page continues with `handoff`.
+   * Returns the URL of the handoff page, which carries the fresh `state`, the PKCE verifier's S256 challenge, and the
+   * `nonce`, each 32 random bytes as unpadded base64url, and no secret. The page continues with `handoff`.
    */
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const checks = {
@@ -97,9 +90,8 @@ export class TelegramSignIn implements SignInProvider {
 
   /**
    * Returns what the handoff page needs to continue the round trip whose `state` and S256 `codeChallenge` its URL
-   * carries: `authorizationUrl`, Telegram's browser authorization URL for `openid profile` with this client's ID and
-   * callback, `state`, and the challenge, for an ordinary browser; and `clientId`, for Telegram's in-app login. No nonce
-   * is sent in the browser flow. The values are used as given: Telegram rejects a malformed one.
+   * carries: `authorizationUrl`, Telegram's browser authorization URL, for an ordinary browser; and `clientId`, for
+   * Telegram's in-app login. The values are used as given: Telegram rejects a malformed one.
    */
   handoff(params: { state: string; codeChallenge: string }): { authorizationUrl: URL; clientId: string } {
     const authorizationUrl = client.buildAuthorizationUrl(this.codeFlowConfiguration(), {
@@ -145,9 +137,8 @@ export class TelegramSignIn implements SignInProvider {
    * Verifies an ID token from Telegram's in-app login: requires an RS256 signature verified against Telegram's
    * published keys, issuer `https://oauth.telegram.org`, audience this client, an unexpired `exp`, and a `nonce` claim
    * equal to `checks.nonce`. Returns what `verifyCallback` returns for the same claims, so the subject is the token's
-   * `sub` either way. `checks.state` and `checks.codeVerifier` are not used. Checks without a `nonce` throw
-   * BAD_REQUEST; an invalid token or a failure fetching the keys throws EXTERNAL_API_ERROR for the operation
-   * `Telegram 登录`.
+   * `sub` either way. Checks without a `nonce` throw BAD_REQUEST; an invalid token or a failure fetching the keys
+   * throws EXTERNAL_API_ERROR for the operation `Telegram 登录`.
    */
   async verifyIdToken(params: { idToken: string; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { idToken, checks } = params;
@@ -155,7 +146,7 @@ export class TelegramSignIn implements SignInProvider {
       return throwError('BAD_REQUEST', 'OAuth 验证错误: nonce is missing');
     }
     // openid-client validates an `id_token` response from the redirect URI's fragment; the page received the token
-    // in JavaScript instead, so rebuild that fragment. It checks the signature, `iss`, `aud`, `exp`, and `nonce`.
+    // in JavaScript instead, so rebuild that fragment.
     const response = new URL(this.handoffUrl);
     response.hash = new URLSearchParams({ id_token: idToken }).toString();
     try {
@@ -166,7 +157,6 @@ export class TelegramSignIn implements SignInProvider {
   }
 }
 
-// Maps validated ID token claims to the identity both flows return.
 function identityOf(claims: unknown): VerifiedIdentity {
   const { sub, preferred_username: username, name } = claimsSchema.parse(claims);
   const displayName = username ?? name;
