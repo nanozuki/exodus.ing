@@ -6,8 +6,11 @@ import z from 'zod';
 import { identityProviderSchema } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import { getIdentitiesOfUser } from '#lib/server/repositories/user.js';
+import { getConfig } from '#lib/server/config.js';
 
-const providerOrigins = ['https://github.com', 'https://accounts.google.com', 'https://oauth.telegram.org'];
+// Telegram's round trip starts at the app's own handoff page. SvelteKit treats an absolute URL as external unless it
+// matches the request origin, so allow the app's origin as well.
+const redirectOrigins = () => ['https://github.com', 'https://accounts.google.com', new URL(getConfig().appUrl).origin];
 
 const startSignInSchema = z.object({
   provider: identityProviderSchema,
@@ -15,15 +18,15 @@ const startSignInSchema = z.object({
 });
 
 /**
- * Starts sign-in with `provider`: stores the checks from that provider's authorization URL with a `sign_in` intent,
- * carrying `next` when it is nonempty, as its sign-in state, and redirects 302 to that URL. It creates no local user;
+ * Starts sign-in with `provider`: stores the checks from that provider's `createAuthUrl` with a `sign_in` intent,
+ * carrying `next` when it is nonempty, as its sign-in state, and redirects 302 to its URL. It creates no local user;
  * the provider's callback signs in a known identity or continues to sign-up.
  */
 export const startSignIn = form(startSignInSchema, async ({ provider, next }) => {
   const { url, checks } = await signInProviders[provider].createAuthUrl();
   const state: SignInState = { checks, intent: next ? { kind: 'sign_in', next } : { kind: 'sign_in' } };
   setSignInState(getRequestEvent().cookies, provider, state);
-  redirect(302, url.toString(), { external: providerOrigins });
+  redirect(302, url.toString(), { external: redirectOrigins() });
 });
 
 const startReauthSchema = z.object({
@@ -35,9 +38,9 @@ const startReauthSchema = z.object({
  * Starts linking an identity at `link` by first re-authenticating the viewer with `provider`, one of their linked
  * methods. Both the `/auth` page in link mode and the account page submit it. Requires login, throwing UNAUTHORIZED.
  * When the viewer has no identity at `provider`, throws BAD_REQUEST; when they already have one at `link`, redirects
- * 303 to `/console/account?error=provider_taken`. Otherwise stores the checks from `provider`'s authorization URL with
- * a `reauth` intent targeting `link` as `provider`'s sign-in state, and redirects 302 to that URL; its callback
- * continues the link.
+ * 303 to `/console/account?error=provider_taken`. Otherwise stores the checks from `provider`'s `createAuthUrl` with a
+ * `reauth` intent targeting `link` as `provider`'s sign-in state, and redirects 302 to its URL; its callback continues
+ * the link.
  */
 export const startReauth = form(startReauthSchema, async ({ provider, link }) => {
   const { cookies, locals } = getRequestEvent();
@@ -51,5 +54,5 @@ export const startReauth = form(startReauthSchema, async ({ provider, link }) =>
   }
   const { url, checks } = await signInProviders[provider].createAuthUrl();
   setSignInState(cookies, provider, { checks, intent: { kind: 'reauth', target: link } });
-  redirect(302, url.toString(), { external: providerOrigins });
+  redirect(302, url.toString(), { external: redirectOrigins() });
 });

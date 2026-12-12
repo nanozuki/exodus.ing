@@ -17,11 +17,11 @@ The `pre_auth_session` table holds two kinds of short-lived, single-use rows: a
 `account_link` row, the grant that lets one re-authenticated user and auth
 session link one provider.
 
-- **One cookie per round trip.** Each redirect to a provider stores its state in
-  a cookie named for its OAuth `state`, so sign-ins and links in several tabs
-  finish independently. The path keeps these cookies off every other request.
-  They need no count limit: a round trip starts only when the user presses a
-  button, and its cookie expires after 10 minutes.
+- **One cookie per round trip.** Each round trip stores its state in a cookie
+  named for its OAuth `state` when it starts, so sign-ins and links in several
+  tabs finish independently. The path keeps these cookies off every other
+  request. They need no count limit: a round trip starts only when the user
+  presses a button, and its cookie expires after 10 minutes.
 - **No database writes before verification.** Starting a sign-in writes only a
   cookie. Rows are created after a provider verifies an identity (`sign_up`) or
   after a signed-in user re-authenticates (`account_link`).
@@ -36,7 +36,9 @@ session link one provider.
 ## Sign-in and Sign-up
 
 `startSignIn` on `/auth` starts the round trip, and the shared callback
-`/auth/<p>/callback` finishes it.
+`/auth/<p>/callback` finishes it. Telegram's `createAuthUrl` returns this app's
+handoff page instead of Telegram's authorization page;
+[Telegram Handoff](#telegram-handoff) shows the steps it adds.
 
 ```text
  Browser                                     App                                Provider
@@ -194,13 +196,80 @@ at least one method, so a stolen session cannot take the account over this way.
     |<----------------------------------------|
 ```
 
+## Telegram Handoff
+
+Telegram's in-app browser ignores the app link that Telegram's authorization
+page opens, so its users could not sign in there. Every Telegram round trip
+therefore starts at the handoff page `/auth/telegram`: sign-in, the
+re-authentication before a link, and the link a re-authentication chains to. The
+page picks the path for the browser it runs in. Entry points, intents, and the
+state cookie stay as in the flows above; only the way back to the callback
+differs.
+
+```text
+ Browser                                     App                                Telegram
+    |                                         |                                     |
+    | POST startSignIn or startReauth         |                                     |
+    |   {provider telegram}                   |                                     |
+    |---------------------------------------->|                                     |
+    |                                         | url, checks =                       |
+    |                                         |   telegram.createAuthUrl(); checks  |
+    |                                         |   hold state, codeVerifier, nonce   |
+    | 302 /auth/telegram?state=<s>            |                                     |
+    |   &code_challenge&nonce                 |                                     |
+    | Set-Cookie state.<s>, 10 min,           |                                     |
+    |   Path=/auth/telegram/callback          |                                     |
+    |<----------------------------------------|                                     |
+    | GET /auth/telegram?...                  |                                     |
+    |---------------------------------------->|                                     |
+    |                                         | loadPageData: telegram.handoff ->   |
+    |                                         |   authorization URL, client ID      |
+    | handoff page                            |                                     |
+    |<----------------------------------------|                                     |
+    | [no TelegramWebviewProxy] inline        |                                     |
+    |   script: location.replace(             |                                     |
+    |   authorization URL); continues as      |                                     |
+    |   in Sign-in and Sign-up                |                                     |
+    | [in-app] load telegram-login.js,        |                                     |
+    |   connectInAppLogin: oauth_request {}   |                                     |
+    |   -> oauth_supported, else after 1 s    |                                     |
+    |   the same location.replace             |                                     |
+    | Telegram.Login.auth({client_id,         |                                     |
+    |   nonce})                               |                                     |
+    |------------------------------------------------------------------------------>|
+    | client prompt; oauth_result_confirmed   |                                     |
+    |   -> id_token, or oauth_result_failed   |                                     |
+    |<------------------------------------------------------------------------------|
+    | [confirmed] POST /auth/telegram/        |                                     |
+    |   callback {state, id_token}            |                                     |
+    | Cookie: state.<s>                       |                                     |
+    |---------------------------------------->|                                     |
+    |                                         | take and delete state.<s>; for      |
+    |                                         |   reauth or link, require the auth  |
+    |                                         |   session                           |
+    |                                         | telegram.verifyIdToken(id_token,    |
+    |                                         |   checks): signature, iss, aud,     |
+    |                                         |   exp, nonce = checks.nonce         |
+    |                                         | continue the intent as GET does     |
+    | 302 as GET                              |                                     |
+    |<----------------------------------------|                                     |
+    | [failed] GET /auth/telegram/callback    |                                     |
+    |   ?state=<s>: cancelled, as GET         |                                     |
+```
+
+- **The nonce binds the ID token to the round trip.** The in-app login has no
+  `state` or PKCE at Telegram, which keys it by the page's origin instead.
+- **The ID token travels only in a same-origin form POST**, never in a URL.
+- **Older clients fall back.** A client without in-app support gets Telegram's
+  authorization page, where sign-in still dead-ends.
+
 ## Error Notices
 
 A flow that cannot continue returns to a page with an `error` search parameter,
 and the page shows the notice below. Each notice names the root cause, not the
-step that failed. The doc comments of the callback's `GET`, `startReauth`,
-`submitSignUp`, `cancelSignUp`, and `unlinkIdentity` define exactly when each is
-set.
+step that failed. The doc comments of the callback's `GET` and `POST`,
+`startReauth`, `submitSignUp`, `cancelSignUp`, and `unlinkIdentity` define
+exactly when each is set.
 
 | `error`           | Page                          | Root cause                                                                                                                                      | Notice                        |
 | ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |

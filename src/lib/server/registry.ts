@@ -24,5 +24,8 @@ export async function buildServices(): Promise<void> {
 /** Set by `buildServices`. Request entry points pass it explicitly to repository operations and use cases. */
 export let db: AppDatabase;
 
-/** The configured sign-in adapter for each identity provider, assigned by `buildServices`. */
-export let signInProviders: Record<IdentityProvider, SignInProvider>;
+/**
+ * The configured sign-in adapter for each identity provider, assigned by `buildServices`. `telegram` is typed as its
+ * adapter so the Telegram handoff page can reach `TelegramSignIn.handoff`.
+ */
+export let signInProviders: Record<IdentityProvider, SignInProvider> & { telegram: TelegramSignIn };
