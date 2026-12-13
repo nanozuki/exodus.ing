@@ -22,6 +22,10 @@ Before changing request-origin configuration or canonical redirects, changing
 the database schema or migrations, or diagnosing production CSRF failures or a
 failed release, read [Deployment](docs/deployment.md).
 
+Before starting a task from the agent workflow task list, or when a discussion
+settles or raises a question about how agents produce code here, read and update
+[Agent Workflow](docs/agent-workflow.md).
+
 ## Documentation
 
 When creating or updating files under `docs/` or `AGENTS.md`, use the
