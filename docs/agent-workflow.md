@@ -68,6 +68,10 @@
 
 ## 参考资料
 
+这些是 2026-12-13 的讨论引用过的来源，是调研的起点。其中只有 poteto.fyi 读过全文摘要，其余只看过摘录或搜索摘要，使用前读原文并核对它们的最新立场。
+
+- Anthropic 和 OpenAI 的 prompt
+  engineering 官方文档，以及 Codex、Claude、Antigravity 和 pi 各自的官方文档
 - John Ousterhout, _A Philosophy of Software Design_
 - Andrew Hunt、David Thomas, _The Pragmatic Programmer_
 - [poteto.fyi](https://poteto.fyi/)：Lauren Tan 观点的社区整理合集
@@ -85,6 +89,8 @@
 ## 任务
 
 每个任务的细节在它自己的会话里讨论。这里只定目标和完成标准。
+
+每个任务从调研开始：检索与任务相关的近期社区经验和各家官方建议，并读[参考资料](#参考资料)里相关条目的原文。调研完成的标准是向用户给出一份带出处和日期的要点，标明各方的分歧和与这份共识不一致的地方。之后再与用户讨论细节。
 
 ### 1. 删除 contracts skill
 
