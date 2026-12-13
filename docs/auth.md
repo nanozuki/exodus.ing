@@ -1,8 +1,8 @@
 # Authentication Flows
 
-This shows how the authentication flows fit together; the doc comment of each
-function named here is its contract. In the diagrams, `p`, `a`, and `b` stand
-for providers and `<s>` for a round trip's OAuth `state`.
+This shows how the authentication flows fit together; each function named here
+documents its behavior in its doc comment. In the diagrams, `p`, `a`, and `b`
+stand for providers and `<s>` for a round trip's OAuth `state`.
 
 ## State
 
