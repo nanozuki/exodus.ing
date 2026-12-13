@@ -61,11 +61,11 @@ the relevant interface, implementation rationale beside the decision,
 constraints that span a file in its overview, and constraints that span a
 directory in that directory's `README.md`.
 
-Write interface comments in the form the language server shows on hover, so the
-editor and the contract view read the same text: `/** */` directly above a
-TypeScript or JavaScript declaration, `<!-- @component -->` for a Svelte
-component, and `/** */` on each member of its `Props` type, with `@default` for
-a default value the caller needs. Write implementation comments with `//`.
+Write interface comments in the form the language server shows on hover:
+`/** */` directly above a TypeScript or JavaScript declaration,
+`<!-- @component -->` for a Svelte component, and `/** */` on each member of its
+`Props` type, with `@default` for a default value the caller needs. Write
+implementation comments with `//`.
 
 A file overview is a plain comment in the file's native syntax that opens with
 the file's name as its subject, such as `// session.ts creates ...`, followed by

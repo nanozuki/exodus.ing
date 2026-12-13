@@ -1,6 +1,6 @@
-# .gitignore excludes dependencies, generated output (including contract views), local environment and state, editor
-# files, agent worktrees, test results, and SQLite files; `.env.example` and `.env.test` stay tracked. ESLint and
-# Prettier skip everything listed here.
+# .gitignore excludes dependencies, generated output, local environment and state, editor files, agent worktrees, test
+# results, and SQLite files; `.env.example` and `.env.test` stay tracked. ESLint and Prettier skip everything listed
+# here.
 
 test-results
 node_modules
@@ -12,7 +12,6 @@ node_modules
 .wrangler/
 /.svelte-kit
 /build
-/.contracts
 
 # OS
 .DS_Store

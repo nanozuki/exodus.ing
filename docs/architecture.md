@@ -1,8 +1,8 @@
 # Architecture and Development Conventions
 
 Use this document to decide responsibility and dependency boundaries. Before
-changing or reviewing a module's interfaces or behavior, read its contract: the
-directory's `README.md`, each file's overview, and the doc comments on its
+changing or reviewing a module's interfaces or behavior, read its documentation:
+the directory's `README.md`, each file's overview, and the doc comments on its
 exported declarations, as described under [Comments](code-style.md#comments).
 
 ## Responsibilities and Placement
@@ -65,7 +65,8 @@ where it enters, so code past that point works with checked types. Outside data
 includes request inputs, cookies, environment variables, provider and DNS
 responses, and stored JSON whose shape the database does not enforce. Derive the
 TypeScript type from the schema with `z.infer` so the two stay in step. A value
-that fails parsing throws, and the entering module's contract names the error.
+that fails parsing throws, and the entering module's doc comment names the
+error.
 
 ### Business Rules and Data Access
 

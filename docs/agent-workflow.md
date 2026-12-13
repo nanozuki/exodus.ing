@@ -92,15 +92,6 @@
 
 每个任务从调研开始：检索与任务相关的近期社区经验和各家官方建议，并读[参考资料](#参考资料)里相关条目的原文。调研完成的标准是向用户给出一份带出处和日期的要点，标明各方的分歧和与这份共识不一致的地方。之后再与用户讨论细节。
 
-### 1. 删除 contracts skill
-
-- **目标**：仓库里不再有 contracts 的流程、工具和概念。
-- **完成标准**：`.agents/skills/contracts/` 和本地的 `.contracts/`
-  输出已删除；`AGENTS.md`、`docs/code-style.md`、`docs/architecture.md`
-  中对 contract 视图和 contracts skill 的引用已移除；`AGENTS.md`
-  里“改 schema 须先获批”的规则已移除。测试里的 `Covers:`
-  注释留到该测试被改动时清理。
-
 ### 2. 删除 `software-design`，调整全局指示
 
 - **目标**：全局指示只描述用户的协作方式，与具体仓库无关。
