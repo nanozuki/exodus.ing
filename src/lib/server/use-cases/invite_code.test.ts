@@ -27,7 +27,6 @@ describe('createInviteCode', () => {
   });
 });
 
-// Covers: createInviteCode, getInviteQuota
 it("uses one unit of the actor's quota for each created code", async () => {
   const db = database.db;
   const before = await getInviteQuota({ db }, { userId: author.id });

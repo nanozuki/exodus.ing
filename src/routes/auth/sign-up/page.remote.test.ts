@@ -54,7 +54,6 @@ beforeEach(() => {
   } as unknown as Cookies;
 });
 
-// Starts a pending sign-up as the OAuth callback does, stores its token in the sign-up cookie, and returns its ID.
 async function pendingSignUp(subject: string, next?: string) {
   const result = await signInWithIdentity(
     { db: database.db, clock: { now: () => new Date() }, random },

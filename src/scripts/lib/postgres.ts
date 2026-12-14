@@ -15,8 +15,10 @@ const stateDir = new URL('../../../.direnv/', import.meta.url);
 const lockDir = new URL('pg-control.lock/', stateDir);
 
 /**
- * Runs `fn` while holding the checkout's `.direnv/pg-control.lock`, polling every 100ms for up to 120 seconds before
- * throwing; the lock is released when `fn` settles. Not reentrant. A stale lock needs manual investigation and removal.
+ * Runs `fn` while holding `.direnv/pg-control.lock`, releasing it when `fn` settles.
+ *
+ * - Not reentrant; times out after 120 seconds if another holder does not release the lock.
+ * - Stale locks are not removed automatically and require manual cleanup.
  */
 export async function withControlLock<T>(fn: () => Promise<T>): Promise<T> {
   await mkdir(stateDir, { recursive: true });
@@ -51,8 +53,9 @@ async function processCompose(...args: string[]): Promise<string> {
 }
 
 /**
- * Lists the process states from `nix run .#pg -- process list -o json`, bounded at 120 seconds. Returns null only when
- * the manager's Unix socket is missing or refuses connections; other failures reject.
+ * Returns process states for this checkout's PostgreSQL manager, or `null` when the manager is not running.
+ *
+ * Other command or connection failures reject; bounded at 120 seconds.
  */
 export async function postgresStatus(): Promise<{ name: string; is_running: boolean; exit_code: number }[] | null> {
   try {
@@ -65,10 +68,10 @@ export async function postgresStatus(): Promise<{ name: string; is_running: bool
 }
 
 /**
- * Starts this checkout's PostgreSQL if needed and waits until it accepts SQL. Call while holding the control lock.
- * Starts the process manager when absent, or the stopped pg process; throws instead when a process reports a nonzero
- * exit. Waits up to 30 seconds, retrying only refused or reset connections and startup in progress, and throws when the
- * connected server's data directory is not this checkout's `.direnv/pg`.
+ * Starts this checkout's PostgreSQL if needed and waits up to 30 seconds until it accepts SQL.
+ *
+ * - Caller must hold the control lock (`withControlLock`).
+ * - Throws if a managed process exited nonzero, startup times out, or the connected server's data directory is not `.direnv/pg`.
  */
 export async function ensurePostgres(): Promise<void> {
   const status = await postgresStatus();
@@ -103,9 +106,10 @@ export async function ensurePostgres(): Promise<void> {
 }
 
 /**
- * Stops this checkout's PostgreSQL and returns only after its postmaster has exited. Call under the control lock.
- * Shuts down a running manager, then waits up to 30 seconds for the PID in `postmaster.pid`; a missing PID file or
- * process means stopped, while an invalid PID file or a surviving process throws. Data is kept.
+ * Stops this checkout's PostgreSQL and waits up to 30 seconds for the postmaster to exit, keeping data intact.
+ *
+ * - Caller must hold the control lock (`withControlLock`).
+ * - Throws if the PID file is invalid or the process does not exit before the timeout.
  */
 export async function stopPostgres(): Promise<void> {
   if (await postgresStatus()) await processCompose('down');

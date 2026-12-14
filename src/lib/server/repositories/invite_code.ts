@@ -1,6 +1,3 @@
-// invite_code.ts persists invitation codes and exposes consistent quota inputs. Quota arithmetic belongs to the
-// invitation use case.
-
 import type { InviteCode, InviteCodeSummary, InviteStats } from '#lib/models/invite_code.js';
 import { throwError } from '#lib/errors.js';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -54,9 +51,10 @@ export interface CreateInviteCodeParams {
 }
 
 /**
- * Inserts an unused 16-character code after confirming, inside a serializable transaction, that the current statistics
- * still equal `expectedStats`. A changed snapshot throws BAD_REQUEST with retry guidance and writes nothing.
- * Serialization failures propagate as DATABASE_ERROR without retry; a new attempt requires fresh statistics.
+ * Inserts an unused invitation code if the inviter's current stats still match `expectedStats`.
+ *
+ * - Throws `BAD_REQUEST` with retry guidance without writing if stats changed.
+ * - Serialization conflicts propagate as `DATABASE_ERROR` without retry; retry with fresh stats.
  */
 export async function createInviteCode(db: AppDatabase, params: CreateInviteCodeParams): Promise<InviteCode> {
   return wrap('createInviteCode', () =>
@@ -81,7 +79,6 @@ export async function createInviteCode(db: AppDatabase, params: CreateInviteCode
   );
 }
 
-/** Scopes deletion to `inviterId`; it does not authorize the actor. */
 export interface DeleteInviteCodeParams {
   inviterId: string;
   code: string;

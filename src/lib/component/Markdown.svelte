@@ -1,7 +1,8 @@
 <!--
   @component
-  Import markdown.css and insert supplied markup as raw HTML inside .markdown. Sanitization belongs to the upstream
-  compiler; this component does not sanitize or escape the markup.
+  Renders pre-compiled HTML markup with Markdown typography styles.
+
+  Does not sanitize or escape `markup`; callers must pass trusted or pre-sanitized HTML.
 -->
 <script lang="ts">
   import './markdown.css';

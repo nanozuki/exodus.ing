@@ -1,5 +1,3 @@
-// user.ts reads users, their sign-in identities, and profile data, and persists new users and supplied profile changes.
-
 import type { IdentityProvider, User, UserIdentity } from '#lib/models/user.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { tUser, tUserIdentity, type AppDatabase, type UserIdentityRow, type UserRow } from '#lib/server/db/schema.js';
@@ -40,7 +38,6 @@ export async function findUserByName(db: AppDatabase, name: string): Promise<Use
   });
 }
 
-/** Returns the identity `subject` at `provider`, which names its owner in `userId`, or null when no user has it. */
 export async function findUserIdentity(
   db: AppDatabase,
   identity: { provider: IdentityProvider; subject: string },
@@ -68,10 +65,10 @@ export async function getIdentitiesOfUser(db: AppDatabase, userId: string): Prom
 }
 
 /**
- * Adds `identity` as a sign-in method of its `userId`, with the current time as its creation time, and returns it. An
- * identity that already belongs to a user, this one included, throws PARAMETER_INVALID on `identity`; a user who
- * already has an identity at `provider` throws PARAMETER_INVALID on `provider`. Either failure writes nothing. It does
- * not check that the user exists.
+ * Adds a sign-in identity to its `userId` without checking that the user exists.
+ *
+ * - Throws `PARAMETER_INVALID` on `identity` if already bound to any user.
+ * - Throws `PARAMETER_INVALID` on `provider` if the user already has that provider.
  */
 export async function createUserIdentity(db: AppDatabase, identity: UserIdentity): Promise<UserIdentity> {
   return wrap('createUserIdentity', async () => {
@@ -97,10 +94,12 @@ export async function updateUserIdentity(
 }
 
 /**
- * Deletes the user's identity at `provider` whose provider user ID is `subject`, unless it is the user's only identity,
- * and returns whether it deleted one. The count and the delete run in one transaction, so concurrent deletes never
- * leave the user without an identity. Returns false, deleting nothing, when the user has no identity at `provider`, has
- * one with another subject, as after unlinking and relinking elsewhere, or has no other identity.
+ * Deletes the matching sign-in identity unless it is the user's only one,
+ * returning whether a row was deleted.
+ *
+ * - Serialized per user so concurrent deletes cannot leave a user with no identity.
+ * - Returns `false` without deleting when the identity does not match `(userId, provider, subject)`
+ *   or when the user has fewer than two identities.
  */
 export async function deleteUserIdentity(
   db: AppDatabase,
@@ -131,7 +130,6 @@ export async function getUsers(db: AppDatabase): Promise<User[]> {
   return wrap('getUsers', async () => (await db.select().from(tUser).orderBy(asc(tUser.id))).map(model));
 }
 
-/** `identity` is the sign-in method the new user signs up with. */
 export interface CreateUserParams {
   username: string;
   name: string;
@@ -140,10 +138,10 @@ export interface CreateUserParams {
 }
 
 /**
- * Creates a user with a generated unique six-character ID, a 32-character verification code, and the current time as
- * both timestamps, together with its identity, in one transaction. A taken username or name throws PARAMETER_INVALID
- * on `username` or `name`; an identity that already belongs to a user throws DATABASE_ERROR. Either failure writes
- * nothing.
+ * Creates a user together with its initial sign-in identity atomically.
+ *
+ * - Throws `PARAMETER_INVALID` on `username` or `name` if already taken.
+ * - Throws `DATABASE_ERROR` if the identity already belongs to a user.
  */
 export async function createUser(db: AppDatabase, { identity, ...profile }: CreateUserParams): Promise<User> {
   return wrap('createUser', async () =>
@@ -161,7 +159,6 @@ export async function createUser(db: AppDatabase, { identity, ...profile }: Crea
   );
 }
 
-/** Omitted fields stay unchanged; the verification code cannot change through `updateUser`. */
 export interface UpdateUserParams {
   id: string;
   username?: string;
@@ -170,8 +167,8 @@ export interface UpdateUserParams {
 }
 
 /**
- * Updates the supplied fields by ID without checking existence, and leaves `updatedAt` unchanged. A taken username or
- * name throws PARAMETER_INVALID on `username` or `name`. Username rules and authorization belong to callers.
+ * Updates the supplied fields without checking existence and leaves `updatedAt` unchanged.
+ * Throws `PARAMETER_INVALID` on `username` or `name` if already taken.
  */
 export async function updateUser(db: AppDatabase, { id, ...patch }: UpdateUserParams): Promise<void> {
   return wrap('updateUser', async () => {

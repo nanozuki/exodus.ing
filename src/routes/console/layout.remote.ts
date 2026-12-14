@@ -4,10 +4,13 @@ import z from 'zod';
 import { getConsoleRoutes } from './routes';
 
 /**
- * Requires login and returns the viewer with the console pages their roles allow. When `pathname` is not exactly one
- * of those pages, redirects 302 to the first one. `pathname` only selects navigation, never grants access, and is part
- * of the query identity, so moving between console pages runs it again. Child pages call it with the same pathname to
- * share the layout's result.
+ * Returns the signed-in viewer and the console pages their roles allow.
+ *
+ * - Requires login; redirects 302 to the first allowed page when `pathname` is
+ *   not an exact match.
+ * - `pathname` only selects navigation (never grants access) and is part of the
+ *   query key, so child pages must pass the same `pathname` to share the
+ *   layout's cached result.
  */
 export const loadLayoutData = query(z.object({ pathname: z.string() }), async ({ pathname }) => {
   const user = getRequestEvent().locals.requireLoggedInUser('settings');

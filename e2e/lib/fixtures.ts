@@ -32,17 +32,16 @@ async function availablePort(): Promise<number> {
 }
 
 /**
- * Playwright `test` whose journeys each own a database clone, real sessions, a deployment process, and actor contexts.
- * Each test resets and clones the database that `databaseSuffix` derives from its title, runs `scenario.prepare` on it,
- * stores a real session for every test-dataset user, and starts `build/index.js` in production mode on its own port
- * with a matching `APP_URL`, waiting up to 20 seconds for readiness. The adapter derives the local HTTP origin from
- * `PROTOCOL_HEADER`, so requests must send `x-forwarded-proto: http`: the `extraHTTPHeaders` fixture does, and custom
- * browser contexts must inherit it. `actor(username)` opens a page in a separate browser context carrying that user's
- * session cookie. `pendingSignUp` stores a pending sign-up for the GitHub identity `subject`, with the given display
- * name, hints, and `next`, expiring in ten minutes, and opens a page in a separate context carrying its `pre_auth_session` cookie, as the
- * OAuth callback leaves a new identity. Teardown follows dependency order: contexts close, the application stops
- * (SIGTERM, then SIGKILL after five seconds), then the database connection closes and a passed test's database is
- * deleted. A failed test keeps its database and attaches its name and the application log.
+ * Playwright `test` extended with per-test isolated database, application server,
+ * and session fixtures.
+ *
+ * - Each test clones a fresh database keyed by its title and runs `scenario.prepare`
+ *   on it; passed tests drop the database, while failed tests preserve it and attach
+ *   its name and the application log.
+ * - Custom browser contexts must pass `extraHTTPHeaders` so the server recognizes
+ *   the local HTTP origin.
+ * - `actor(username)` opens a separate authenticated context for a `testDataset`
+ *   user; `pendingSignUp` opens one with a pending GitHub sign-up.
  */
 export const test = base.extend<Fixtures>({
   scenario: [{ prepare: async () => {} }, { option: true }],
@@ -132,7 +131,7 @@ export const test = base.extend<Fixtures>({
           });
           if (response.ok) break;
         } catch {
-          /* The deployment server may not have bound its socket yet. */
+          // The deployment server may not have bound its socket yet.
         }
         if (Date.now() >= deadline) throw new Error(`Application readiness timed out:\n${logs}`);
         await delay(100);

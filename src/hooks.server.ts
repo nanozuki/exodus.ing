@@ -19,10 +19,10 @@ function redirectToCanonicalOrigin(request: Request) {
 }
 
 /**
- * Redirects deployed page requests from any other origin to `APP_URL`'s origin with a 308, keeping path and query,
- * then attaches authentication locals before route handling. Canonicalization is skipped in development and while
- * building, and static assets never reach this hook. The exact path `/healthcheck` bypasses both canonicalization and
- * authentication so internal probes reach its route.
+ * Canonicalizes deployed request origins to `APP_URL` and attaches authentication locals before route handling.
+ *
+ * - Redirects non-canonical origins with HTTP 308, preserving path and query; skipped in dev/build and for static assets.
+ * - Exact path `/healthcheck` bypasses both canonicalization and authentication so internal probes reach its route.
  */
 export const handle: Handle = async ({ event, resolve }) => {
   if (event.url.pathname === '/healthcheck') return resolve(event);
@@ -36,7 +36,6 @@ export const handle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-/** Builds the shared services in the registry at server startup. */
 export const init: ServerInit = async () => {
   if (!db || !signInProviders) {
     await buildServices();

@@ -1,17 +1,3 @@
-<!--
-  @component
-  Completes or cancels a pending sign-up, with the form prefilled from `loadPageData`. Both forms submit the pending
-  sign-up's `id` in a hidden field, so a page whose sign-up another tab replaced changes nothing and returns to
-  `/auth`. Field issues show beside their inputs; other submission errors go to the error page. A visitor who already has an account under another provider follows the footer link to `/auth`,
-  listing every provider except the pending sign-up's in `providers` and carrying its `next`; following it leaves the
-  pending sign-up to expire or be replaced.
-
-  - `submitSignUp` form:
-    - hidden pending sign-up ID, `Input` username, `Input` display name
-    - submit `Button`; cancel `Button`, which belongs to the `cancelSignUp` form through its `form` attribute
-  - `cancelSignUp` form: hidden pending sign-up ID
-  - footer: 已经有账户了？ with the 使用其他方式登录 link
--->
 <script lang="ts">
   import Button from '#lib/component/Button.svelte';
   import Input from '#lib/component/Input.svelte';

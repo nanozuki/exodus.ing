@@ -1,7 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 
 /**
- * Returns 200 with an empty body. The server hook resolves this path before canonical-origin redirects and
- * authentication.
+ * Fly internal health-check endpoint reporting HTTP server availability without
+ * querying external services. Resolved by the server hook before
+ * canonical-origin redirects and authentication.
  */
 export const GET: RequestHandler = () => new Response(null, { status: 200 });

@@ -12,9 +12,8 @@ export type InAppLoginResult = { status: 'confirmed'; idToken: string } | { stat
 /** Asks the Telegram client to confirm signing in to `clientId`, whose ID token will carry `nonce`. */
 export type InAppLogin = (params: { clientId: string; nonce: string }) => Promise<InAppLoginResult>;
 
-// The parts of the web event bridge and of `telegram-login.js` this module uses. The client delivers each event by
-// calling `receiveEvent` on one of two receivers the library installs when it loads: Telegram documents
-// `Telegram.WebView`, and the iOS in-app browser calls `Telegram.TelegramGameProxy`.
+// Telegram delivers events via `receiveEvent` on `Telegram.WebView` (documented)
+// or `Telegram.TelegramGameProxy` (iOS in-app browser).
 type EventReceiver = { receiveEvent(eventType: string, eventData: unknown): unknown };
 type TelegramWindow = Window & {
   TelegramWebviewProxy?: { postEvent(eventType: string, eventData: string): void };
@@ -31,15 +30,15 @@ type TelegramWindow = Window & {
 };
 
 /**
- * Prepares Telegram's in-app login on this page. Resolves to null at once, loading nothing, outside Telegram's in-app
- * browser, which is when `win.TelegramWebviewProxy` is absent. Otherwise loads Telegram's `telegram-login.js` and asks
- * the client whether it supports in-app login. Resolves to null when the script does not load in time, loads without
- * installing an event receiver and `Telegram.Login`, or the client does not answer in time, as older clients do not;
- * and to an `InAppLogin` otherwise.
+ * Prepares Telegram's in-app login and returns a login function, or `null` when
+ * unavailable.
  *
- * Each `InAppLogin` call is one attempt. It resolves to `confirmed` with the ID token, or to `failed` when the user
- * declines, the client reports a failure, or Telegram returns an error instead of a token. Calling it again starts a
- * new attempt, and an earlier attempt still pending then never settles.
+ * - Returns `null` immediately without loading external scripts outside
+ *   Telegram's in-app browser.
+ * - Returns `null` if Telegram's script fails to load or the client does not
+ *   report in-app login support in time.
+ * - Calling the returned `InAppLogin` again starts a new attempt; any earlier
+ *   pending attempt then never settles.
  */
 export async function connectInAppLogin(win: Window = window): Promise<InAppLogin | null> {
   const telegram = win as TelegramWindow;

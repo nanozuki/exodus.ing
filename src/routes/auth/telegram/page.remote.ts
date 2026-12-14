@@ -12,9 +12,10 @@ const handoffSchema = z.object({
 });
 
 /**
- * Returns what the Telegram handoff page needs for the round trip whose `state`, `codeChallenge`, and `nonce` its URL
- * carries. `authorizationUrl` and `clientId` come from server configuration rather than the URL, so a crafted link
- * cannot send a sign-in through another bot. Malformed input fails SvelteKit's remote validation with 400.
+ * Returns the Telegram handoff parameters for a round trip.
+ *
+ * `authorizationUrl` and `clientId` come from server configuration rather than
+ * the URL, so a crafted link cannot redirect sign-in through another bot.
  */
 export const loadPageData = query(handoffSchema, async ({ state, codeChallenge, nonce }) => {
   const { authorizationUrl, clientId } = signInProviders.telegram.handoff({ state, codeChallenge });

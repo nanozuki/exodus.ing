@@ -18,8 +18,7 @@ import {
 import { deletePreAuthSession } from '#lib/server/repositories/pre_auth_session.js';
 import { createPreAuthSession, createSession, validatePreAuthSession } from './session';
 
-// Rejects a username starting with `@` and a taken username or name before account creation. It reserves nothing;
-// creation still relies on database uniqueness, which `createUser` reports on the same fields.
+// Pre-check only; reserves nothing—account creation still relies on database uniqueness.
 async function validateSignUp(deps: { db: AppDatabase }, params: { username?: string; name?: string }): Promise<void> {
   if (params.username) {
     if (params.username.startsWith('@')) return throwError('PARAMETER_INVALID', { username: '用户名不能以 @ 开头' });
@@ -43,10 +42,6 @@ export async function updateUsername(
   await updateUser(deps.db, { id: params.actor.id, username: params.username });
 }
 
-/**
- * `signed_in` carries a new auth session and its token. `sign_up_required` carries a new pending sign-up session and
- * its token, for the caller to keep until the sign-up page completes or cancels it.
- */
 export type SignInResult =
   | { status: 'signed_in'; session: Session; token: string }
   | { status: 'sign_up_required'; session: PreAuthSession<PreAuthPurpose.SignUp>; token: string };
@@ -62,12 +57,12 @@ async function refreshDisplayName(
 }
 
 /**
- * Signs in an identity the provider adapter has verified. When the identity belongs to a user, updates its stored display
- * name to `displayName` when one is given and differs from the stored value, creates an auth session with
- * `createSession`, and changes nothing else.
- * Otherwise creates no user: it starts a pending sign-up, a `sign_up` pre-auth session expiring 10 minutes after
- * `clock.now()` that holds `identity`, `displayName`, the provider's suggested `username` and `name` in `hints`, and
- * `next`, stored unsanitized. OAuth state, cookies, and redirects stay with the caller.
+ * Signs in a provider-verified identity or starts a pending sign-up.
+ *
+ * - Known identity: refreshes `displayName` if provided and changed, creates an auth
+ *   session, and returns `signed_in`.
+ * - Unknown identity: creates no user; starts a 10-minute `sign_up` pre-auth session
+ *   holding `identity`, `displayName`, `hints`, and unsanitized `next`, returning `sign_up_required`.
  */
 export async function signInWithIdentity(
   deps: { db: AppDatabase; clock: Clock; random: Random },
@@ -91,18 +86,18 @@ export async function signInWithIdentity(
 }
 
 /**
- * What the sign-up page shows for a pending sign-up. `id` is the pending sign-up's non-secret session ID, which the page
- * submits back so its actions apply only to the sign-up it showed. `username` and `name` are the form's initial values.
- * `provider` is the provider of the verified identity, and `next` the stored post-sign-in destination, unsanitized;
- * the page uses both to offer signing in with another provider instead.
+ * View data for a pending sign-up form.
+ *
+ * - `id`: non-secret pre-auth session ID submitted back to bind form actions to this sign-up.
+ * - `username`, `name`: initial form values.
+ * - `next`: stored post-sign-in destination, unsanitized.
  */
 export type PendingSignUp = { id: string; username: string; name: string; provider: IdentityProvider; next?: string };
 
 /**
- * Returns the pending sign-up `token` names: `username` is the username hint, or empty without one, and `name` the name
- * hint, falling back to the username hint when the name hint is absent or empty. Returns null when the token names no
- * live pending sign-up: it is malformed, carries the wrong secret, belongs to another flow, or has expired. Reading
- * does not consume the pending sign-up.
+ * Reads a live pending sign-up without consuming it, returning `null` if invalid or expired.
+ *
+ * - `username` defaults to `''` when absent; `name` falls back to `username` when absent or empty.
  */
 export async function fetchPendingSignUp(
   deps: { db: AppDatabase; clock: Clock },
@@ -116,15 +111,16 @@ export async function fetchPendingSignUp(
 }
 
 /**
- * Creates the account for the pending sign-up `token` names and signs it in. Callers pass trimmed, nonempty `username`
- * and `name`. Returns null, creating nothing, when the token names no live pending sign-up, as for
- * `fetchPendingSignUp`. A `username` starting with `@`, or a taken `username` or `name`, throws PARAMETER_INVALID on
- * that field; an identity that already belongs to a user throws DATABASE_ERROR. Every failure creates nothing and
- * keeps the pending sign-up. Otherwise writes the user, with an empty bio, and its identity, with the pending
- * sign-up's display name or null without one, in one transaction,
- * deletes the pending sign-up, and returns a new auth session with its token and the stored, unsanitized `next`.
- * Concurrent completions of one pending sign-up create at most one account; the others fail with one of these errors.
- * The writes after the user's creation are separate.
+ * Creates the account for a pending sign-up and signs it in.
+ *
+ * - Callers must pass trimmed, non-empty `username` and `name`.
+ * - Returns `null` without writing when `token` names no live pending sign-up.
+ * - Throws `PARAMETER_INVALID` on `username` (leading `@` or taken) or `name` (taken),
+ *   and `DATABASE_ERROR` if the identity already belongs to a user; failures write nothing
+ *   and keep the pending sign-up.
+ * - On success, creates the user and identity atomically, then deletes the pending sign-up
+ *   and creates a new auth session (separate writes), returning the session, token, and unsanitized `next`.
+ * - Concurrent completions create at most one account; losing calls fail with one of the errors above.
  */
 export async function completeSignUp(
   deps: { db: AppDatabase; clock: Clock; random: Random },
@@ -153,10 +149,10 @@ export async function cancelSignUp(deps: { db: AppDatabase; clock: Clock }, para
 }
 
 /**
- * `confirmed` carries a new `account_link` pre-auth session and its token, for the caller to keep until the target
- * provider's callback completes the link. `reauth_mismatch` means the verified identity is not the user's own;
- * `provider_taken` means the user already has an identity at the target provider. `reauth_mismatch` writes nothing,
- * and `provider_taken` writes at most the display name.
+ * Outcome of `confirmReauthentication`:
+ *
+ * - `reauth_mismatch`: verified identity does not belong to the user; writes nothing.
+ * - `provider_taken`: user already has an identity at `target`; writes at most `displayName`.
  */
 export type ReauthResult =
   | { status: 'confirmed'; session: PreAuthSession<PreAuthPurpose.AccountLink>; token: string }
@@ -164,14 +160,12 @@ export type ReauthResult =
   | { status: 'provider_taken' };
 
 /**
- * Confirms that the signed-in user has just re-authenticated before linking an identity at `target`. `identity` is the
- * one a provider adapter has just verified; `userId` and `authSessionId` come from the request's valid auth session.
- * When `identity` belongs to `userId`, updates its stored display name to `displayName` when one is given and differs
- * from the stored value, since the user has just signed in with it. When the user also has no identity at `target`,
- * starts an `account_link` pre-auth
- * session for (`userId`, `authSessionId`, `target`) expiring 10 minutes after `clock.now()`. It is the only grant
- * `completeAccountLink` accepts, so linking always follows a fresh re-authentication in the same auth session. OAuth
- * state, cookies, and redirects stay with the caller.
+ * Confirms fresh re-authentication for a signed-in user before linking `target`.
+ *
+ * - Pass `userId` and `authSessionId` from the request's valid auth session.
+ * - Refreshes `displayName` when `identity` belongs to `userId` and the value changed.
+ * - Starts a 10-minute `account_link` pre-auth session bound to `(userId, authSessionId, target)`,
+ *   which is the only grant `completeAccountLink` accepts.
  */
 export async function confirmReauthentication(
   deps: { db: AppDatabase; clock: Clock; random: Random },
@@ -202,15 +196,14 @@ export async function confirmReauthentication(
 export type AccountLinkResult = { status: 'linked' } | { status: 'identity_taken' } | { status: 'provider_taken' };
 
 /**
- * Links `identity`, which the provider adapter has just verified, to the signed-in user, consuming the `account_link`
- * pre-auth session `token` names. `userId` and `authSessionId` come from the request's valid auth session. Returns
- * null, writing nothing, when the token names no live `account_link` session, or names one whose user, auth session,
- * or provider differs from `userId`, `authSessionId`, or `identity.provider`. Otherwise deletes that session, so a
- * re-authentication links once, and adds the identity with `displayName`, or null without one, with
- * `createUserIdentity`; the session stays deleted on every
- * outcome. Its conflicts become `identity_taken` and `provider_taken`, and other failures propagate. Concurrent
- * requests with one token are not serialized, but a user holds at most one identity per provider, so at most one of
- * them links; the others get null, `identity_taken`, or `provider_taken`.
+ * Links a provider-verified identity to the signed-in user, consuming the `account_link` token.
+ *
+ * - Returns `null` without writing if `token` is invalid/expired or its bound `userId`,
+ *   `authSessionId`, or `provider` does not match the request.
+ * - Deletes the pre-auth session before adding the identity; it stays deleted on every outcome,
+ *   including `identity_taken`, `provider_taken`, or thrown errors.
+ * - Concurrent calls with the same token link at most one identity; others receive `null`,
+ *   `identity_taken`, or `provider_taken`.
  */
 export async function completeAccountLink(
   deps: { db: AppDatabase; clock: Clock },

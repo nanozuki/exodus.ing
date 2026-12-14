@@ -18,17 +18,14 @@ export type PathEncoded<T extends { path: IdPath }> = Omit<T, 'path'> & { path: 
 
 export type PathDecoded<T extends { path: string }> = Omit<T, 'path'> & { path: IdPath };
 
-/** Returns a shallow copy with only `path` decoded; the input is unchanged. */
 export function decodePathField<T extends { path: string }>(item: T): PathDecoded<T> {
   return { ...item, path: decodeIdPath(item.path) };
 }
 
-/** Returns a shallow copy with only `path` encoded; the input is unchanged. */
 export function encodePathField<T extends { path: IdPath }>(item: T): PathEncoded<T> {
   return { ...item, path: encodeIdPath(item.path) };
 }
 
-/** Returns the parent's ID, the second-to-last segment, or `undefined` for a path shorter than two segments. */
 export function getPathParent(path: IdPath): string | undefined {
   if (path.length < 2) return undefined;
   return path[path.length - 2];

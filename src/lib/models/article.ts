@@ -2,8 +2,7 @@ import type { IdPath } from './id_path';
 import type { UserSummary } from './user';
 
 /**
- * `content` holds the Markdown source or the original external URL, according to `contentType`. `replyTo` is the
- * direct parent article, when there is one. `author` reflects the author's current user record.
+ * `content` holds Markdown source or the external URL according to `contentType`; `replyTo` is the direct parent article.
  */
 export interface Article {
   id: string;

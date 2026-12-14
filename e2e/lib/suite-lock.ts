@@ -6,11 +6,13 @@ const ownerFile = new URL('owner', lock);
 const tokenKey = 'EXODUS_E2E_LOCK_TOKEN';
 
 /**
- * Synchronously acquires the checkout's `.direnv/e2e-suite.lock` before Playwright clears output. The new owner records
- * its PID and token and exports the token as `EXODUS_E2E_LOCK_TOKEN`, so discovery subprocesses and workers pass when
- * the owner file holds their inherited token; only the owning process releases the lock, on exit. An existing lock
- * throws without touching output, and missing or malformed ownership grants nothing. A failure recording ownership
- * removes the new lock. Abrupt termination can leave a stale lock that needs manual investigation.
+ * Synchronously acquires the checkout-wide `.direnv/e2e-suite.lock` before
+ * Playwright clears output.
+ *
+ * - Child processes inherit ownership via `EXODUS_E2E_LOCK_TOKEN`; only the
+ *   owning process releases the lock on exit.
+ * - Throws if another suite already holds the lock.
+ * - Abrupt termination can leave a stale lock that requires manual removal.
  */
 export function acquireSuiteLock(): void {
   const inheritedToken = process.env[tokenKey];

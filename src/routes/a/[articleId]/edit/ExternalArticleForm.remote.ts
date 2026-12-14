@@ -7,10 +7,12 @@ import { db } from '#lib/server/registry.js';
 import { saveExternalArticle } from '#lib/server/use-cases/article.js';
 
 /**
- * Creates or updates an external article through `saveExternalArticle`, which verifies the domain's TXT record and owns
- * ownership checks and persistence; the linked page is never fetched. Requires `CreateArticle` and a valid URL; the
- * title may be empty here. An unverified domain, including one that does not exist, becomes a `url` issue, and a
- * PARAMETER_INVALID `title` error a `title` issue; other errors propagate. On success, redirects 303 to the article.
+ * Creates or updates an external article and redirects 303 to it.
+ *
+ * - Requires `CreateArticle` (and authorship when updating).
+ * - Verifies domain ownership via DNS TXT record without fetching the linked page.
+ * - Reports an unverified or nonexistent domain as a `url` issue and an invalid
+ *   title as a `title` issue; other errors propagate.
  */
 export const createOrUpdateExternalArticle = form(
   z.object({ url: z.url(), title: z.string(), articleId: z.string().optional(), replyToId: z.string().optional() }),

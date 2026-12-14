@@ -19,9 +19,10 @@ interface FileData {
 type File = VFile & { data: FileData };
 
 /**
- * Renders Markdown to sanitized HTML: parses YAML frontmatter (not rendered), GFM, and raw HTML, then sanitizes with
- * the default rehype-sanitize policy. The first H1 stays in the output, unlike `compileArticle`. Empty input returns an
- * empty string; parser and processor failures reject.
+ * Renders Markdown (GFM, YAML frontmatter, raw HTML) to sanitized HTML using the default `rehype-sanitize` policy.
+ *
+ * - YAML frontmatter is stripped from the output; empty input returns `''`.
+ * - Keeps the first H1 in the output, unlike `compileArticle`.
  */
 export const compileMarkdown = async (content: string): Promise<Value> => {
   if (content.length === 0) {
@@ -48,7 +49,6 @@ type IssueMessage = {
   description: string;
 };
 
-/** The title and description shown for each article issue. */
 export const articleIssueMessages: Record<MarkdownArticleIssue, IssueMessage> = {
   [MarkdownArticleIssue.MissingTitle]: {
     title: '缺少标题',
@@ -89,9 +89,11 @@ function remarkMeta() {
 }
 
 /**
- * Compiles an article like `compileMarkdown`, taking its title from the first top-level H1. The title joins only that
- * heading's direct text children, so inline formatting such as emphasis or code is left out. The heading and every node
- * before it are removed from `markup`. A missing or empty title yields the `MissingTitle` issue and an empty `title`.
+ * Compiles an article like `compileMarkdown`, extracting its title from the first top-level H1.
+ *
+ * - Joins only the H1's direct text children (inline formatting like emphasis or code is omitted).
+ * - Strips the H1 and any preceding nodes from `markup`.
+ * - Reports `MarkdownArticleIssue.MissingTitle` with an empty `title` when no non-empty H1 is found.
  */
 export const compileArticle = async (article: string): Promise<CompiledArticle> => {
   const file: File = await unified()

@@ -23,7 +23,6 @@ export async function publishMarkdown(page: Page, title: string, body: string, p
   return new URL(page.url()).pathname;
 }
 
-/** Locates the `comment-<id>` anchor used for links and post-submit navigation. */
 export function comment(page: Page, id: string): Locator {
   return page.locator(`[id="comment-${id}"]`);
 }

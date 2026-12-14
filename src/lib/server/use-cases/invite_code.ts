@@ -15,13 +15,15 @@ export async function getInviteQuota(deps: { db: AppDatabase }, params: { userId
 }
 
 /**
- * Creates an `ArticleAuthor` invitation from the actor. Requires `CreateArticle` (FORBIDDEN otherwise); a used-up
- * quota throws BAD_REQUEST `邀请码配额已用完`. The quota statistics are rechecked in a serializable transaction on
- * insert, so concurrent creations never over-issue: the losing request throws BAD_REQUEST `邀请状态已变化，请重试`
- * when the change is detected, or DATABASE_ERROR when the database aborts the transaction. Nothing retries either.
+ * Creates an `ArticleAuthor` invitation code for the actor.
  *
- * TODO: throw the same BAD_REQUEST `邀请状态已变化，请重试` when the database aborts the transaction, so a concurrent
- * creation always ends in retry guidance rather than a server error.
+ * - Requires `CreateArticle` (`FORBIDDEN` otherwise).
+ * - Throws `BAD_REQUEST` (`邀请码配额已用完`) when the actor's quota is exhausted.
+ * - Rechecks quota atomically on insert so concurrent calls cannot over-issue; a losing
+ *   call throws `BAD_REQUEST` (`邀请状态已变化，请重试`) or `DATABASE_ERROR`, without retrying.
+ *
+ * TODO: throw the same `BAD_REQUEST` (`邀请状态已变化，请重试`) when the database aborts the
+ * transaction, so a concurrent creation always ends in retry guidance rather than a server error.
  */
 export async function createInviteCode(
   deps: { db: AppDatabase },
@@ -37,9 +39,10 @@ export async function createInviteCode(
 }
 
 /**
- * Redeems `code` for the actor: grants the code's role and marks it used at `clock.now()` in one transaction, so a
- * concurrent redemption cannot grant a second role. A missing or already used code throws PARAMETER_INVALID on
- * `inviteCode`. The code is consumed even when the actor already has its role; self-invitation is allowed.
+ * Redeems `code` for the actor, granting its role and marking it used at `clock.now()`.
+ *
+ * - Throws `PARAMETER_INVALID` on `inviteCode` when missing or already used.
+ * - Consumes the code even if the actor already holds the role; self-invitation is allowed.
  */
 export async function acceptInviteCode(
   deps: { db: AppDatabase; clock: Clock },

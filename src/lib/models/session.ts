@@ -19,11 +19,10 @@ export enum PreAuthPurpose {
 }
 
 /**
- * Parses each purpose's payload, the source of its `PreAuthPayload` type. A `sign_up` payload holds the verified
- * identity, its `displayName` when the provider returned one, the provider's suggested `username` and `name`, and the
- * requested post-sign-in `next`, unsanitized. An
- * `account_link` payload records that the user `userId`, signed in with the auth session `authSessionId`, has just
- * re-authenticated and may link one identity at `provider`.
+ * Zod schemas for each `PreAuthPurpose` payload (the source of `PreAuthPayload`).
+ *
+ * - `sign_up`: holds the verified identity, optional provider `displayName`, suggested `username`/`name`, and unsanitized `next` path.
+ * - `account_link`: records that `userId` (on `authSessionId`) recently re-authenticated to link one `provider` identity.
  */
 export const preAuthPayloadSchemas = {
   [PreAuthPurpose.SignUp]: z.object({
@@ -42,10 +41,9 @@ export const preAuthPayloadSchemas = {
 export type PreAuthPayload<P extends PreAuthPurpose> = z.infer<(typeof preAuthPayloadSchemas)[P]>;
 
 /**
- * A persisted pre-auth session: short-lived, single-use state for a flow that holds a provider round trip's result
- * before acting on it, such as sign-up or linking a sign-in method. `id` is a non-secret lookup key and `secretHash` is
- * `hashSessionSecret` of the secret; the secret itself is never stored. Without a type argument it is a union
- * discriminated by `purpose`, whose `payload` has that purpose's shape.
+ * Persisted short-lived, single-use state holding a provider round trip's result (e.g. sign-up or account linking).
+ *
+ * `id` is a non-secret lookup key and `secretHash` is `hashSessionSecret` of the secret; the secret itself is never stored.
  */
 export type PreAuthSession<P extends PreAuthPurpose = PreAuthPurpose> = {
   [K in P]: { id: string; purpose: K; secretHash: string; payload: PreAuthPayload<K>; expiresAt: Date };
@@ -54,9 +52,9 @@ export type PreAuthSession<P extends PreAuthPurpose = PreAuthPurpose> = {
 const hexAlphabet = '0123456789abcdef';
 
 /**
- * Resolves to the lowercase hexadecimal SHA-256 digest of the secret's UTF-8 bytes, the value stored as
- * `Session.secretHash` and `PreAuthSession.secretHash`. Session creation and verification both use it. It uses Web
- * Crypto, available in the server and in secure browser contexts.
+ * Returns the lowercase hex SHA-256 digest of `secret` stored as `Session.secretHash` and `PreAuthSession.secretHash`.
+ *
+ * Requires Web Crypto (available on the server and in secure browser contexts).
  */
 export async function hashSessionSecret(secret: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));

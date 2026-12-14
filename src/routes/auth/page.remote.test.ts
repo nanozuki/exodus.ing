@@ -38,7 +38,6 @@ beforeEach(() => {
   mocks.telegram.createAuthUrl.mockResolvedValue({ url: new URL(telegramUrl), checks: telegramChecks });
 });
 
-// The form mock exposes each server handler so the real cookie and redirect helpers run.
 type Handler = (input: object) => Promise<never>;
 const start = startSignIn as unknown as Handler;
 const reauth = startReauth as unknown as Handler;

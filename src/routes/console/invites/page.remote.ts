@@ -26,9 +26,11 @@ export const loadPageData = query(z.object({}), async () => {
 });
 
 /**
- * Requires `CreateArticle`, creates an invite code within the viewer's quota, and refreshes the page data. A used-up
- * quota throws BAD_REQUEST; a concurrent creation throws BAD_REQUEST or DATABASE_ERROR, as `createInviteCode` in
- * the use cases describes.
+ * Creates an invite code within the viewer's quota and refreshes `loadPageData`.
+ *
+ * - Requires `CreateArticle`.
+ * - Throws `BAD_REQUEST` when quota is exhausted, or `BAD_REQUEST` /
+ *   `DATABASE_ERROR` on concurrent creation.
  */
 export const createInviteCode = form(async () => {
   const { locals } = getRequestEvent();

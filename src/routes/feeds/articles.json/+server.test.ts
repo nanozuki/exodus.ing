@@ -27,7 +27,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Linked pages must never be fetched, so any fetch fails the request.
 async function serve(): Promise<Response> {
   vi.stubGlobal(
     'fetch',

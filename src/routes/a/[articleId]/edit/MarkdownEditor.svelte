@@ -1,8 +1,7 @@
 <!--
   @component
-  A Markdown source editor with an edit/preview toggle. Compiles the source 500 ms after the last change; the preview
-  shows the extracted title and sanitized markup, and compilation issues are listed below. Before the first
-  compilation finishes, the source counts as an untitled document with no issues.
+  Markdown editor with edit/preview toggle. Compiles source with a 500 ms debounce;
+  before the first compilation finishes, the document is treated as untitled with no issues.
 -->
 <script lang="ts">
   import { articleIssueMessages, compileArticle, type CompiledArticle } from '#lib/markdown.js';

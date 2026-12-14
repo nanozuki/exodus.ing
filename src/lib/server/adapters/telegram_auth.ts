@@ -1,6 +1,3 @@
-// telegram_auth.ts implements Telegram sign-in: the browser redirect and server-side code exchange, and the
-// verification of the ID token that Telegram's in-app login hands to the handoff page.
-
 import * as client from 'openid-client';
 import { z } from 'zod';
 import { throwError } from '#lib/errors.js';
@@ -15,10 +12,10 @@ const claimsSchema = z.object({
 });
 
 /**
- * Telegram sign-in through `https://oauth.telegram.org`. Each round trip starts at this app's handoff page,
- * `/auth/telegram` on `appUrl`'s origin. A BotFather Login Widget with the default RS256 signing algorithm must allow
- * both the callback at `/auth/telegram/callback` and `appUrl`'s origin itself, by which Telegram identifies the in-app
- * login. Construction makes no network requests.
+ * Telegram sign-in adapter (`https://oauth.telegram.org`).
+ *
+ * - Each round trip starts at `/auth/telegram` on `appUrl`'s origin; BotFather must allow both `/auth/telegram/callback` and `appUrl`'s origin with RS256.
+ * - Construction makes no network requests.
  */
 export class TelegramSignIn implements SignInProvider {
   private readonly clientId: string;
@@ -72,8 +69,9 @@ export class TelegramSignIn implements SignInProvider {
   }
 
   /**
-   * Returns the URL of the handoff page, which carries the fresh `state`, the PKCE verifier's S256 challenge, and the
-   * `nonce`, each 32 random bytes as unpadded base64url, and no secret. The page continues with `handoff`.
+   * Returns the `/auth/telegram` handoff URL carrying fresh `state`, S256 PKCE challenge, and `nonce` (no secrets).
+   *
+   * The handoff page continues the flow with `handoff`.
    */
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const checks = {
@@ -89,9 +87,9 @@ export class TelegramSignIn implements SignInProvider {
   }
 
   /**
-   * Returns what the handoff page needs to continue the round trip whose `state` and S256 `codeChallenge` its URL
-   * carries: `authorizationUrl`, Telegram's browser authorization URL, for an ordinary browser; and `clientId`, for
-   * Telegram's in-app login. The values are used as given: Telegram rejects a malformed one.
+   * Returns the browser `authorizationUrl` and in-app `clientId` for the handoff page.
+   *
+   * `state` and `codeChallenge` are forwarded as given; Telegram rejects malformed values.
    */
   handoff(params: { state: string; codeChallenge: string }): { authorizationUrl: URL; clientId: string } {
     const authorizationUrl = client.buildAuthorizationUrl(this.codeFlowConfiguration(), {
@@ -105,13 +103,11 @@ export class TelegramSignIn implements SignInProvider {
   }
 
   /**
-   * Exchanges the authorization code using HTTP Basic client authentication and the stored PKCE verifier. Telegram
-   * does not announce RFC 9207, so this ignores `response.iss`. Requires an unexpired ID token issued by Telegram for
-   * this client, with an RS256 signature verified against Telegram's published keys. Returns provider `telegram`
-   * and the token's `sub` as the subject. Nonempty `preferred_username` and `name` claims supply the respective
-   * sign-up hints, and the display name is `preferred_username`, or `name` without one; neither email nor phone is
-   * requested or used. `checks.nonce`, which only the in-app login sends, is not checked. An exchange failure or
-   * invalid token throws EXTERNAL_API_ERROR for the operation `Telegram 登录`.
+   * Exchanges `response.code` and verifies Telegram's ID token to return the verified identity.
+   *
+   * - Ignores `response.iss` (no RFC 9207) and `checks.nonce` (only used by in-app login).
+   * - Uses `sub` as `subject`, `preferred_username` or `name` as `displayName`, and both as sign-up hints when nonempty; email and phone are unused.
+   * - Throws `EXTERNAL_API_ERROR` (`Telegram 登录`) on exchange or token verification failure.
    */
   async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { response, checks } = params;
@@ -134,11 +130,10 @@ export class TelegramSignIn implements SignInProvider {
   }
 
   /**
-   * Verifies an ID token from Telegram's in-app login: requires an RS256 signature verified against Telegram's
-   * published keys, issuer `https://oauth.telegram.org`, audience this client, an unexpired `exp`, and a `nonce` claim
-   * equal to `checks.nonce`. Returns what `verifyCallback` returns for the same claims, so the subject is the token's
-   * `sub` either way. Checks without a `nonce` throw BAD_REQUEST; an invalid token or a failure fetching the keys
-   * throws EXTERNAL_API_ERROR for the operation `Telegram 登录`.
+   * Verifies an ID token from Telegram's in-app login, returning the same identity shape as `verifyCallback`.
+   *
+   * - Requires `checks.nonce` (throws `BAD_REQUEST` if absent).
+   * - Throws `EXTERNAL_API_ERROR` (`Telegram 登录`) on invalid tokens or key-fetch failures.
    */
   async verifyIdToken(params: { idToken: string; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { idToken, checks } = params;

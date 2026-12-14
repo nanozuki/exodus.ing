@@ -34,7 +34,6 @@ describe('ensureDatabase', () => {
   });
 });
 
-// Covers: ensureDatabase, resetDatabase
 it('clones seeded data, keeps changes, rejects outdated versions, and resets only the named database', async () => {
   const name = `check-${process.pid}`;
   const other = `${name}-other`;
@@ -66,7 +65,6 @@ it('clones seeded data, keeps changes, rejects outdated versions, and resets onl
   await resetDatabase(name);
 });
 
-// Covers: ensureDatabase, resetDatabase
 // A separate cluster keeps the destructive template-reset regression test away from developers' databases.
 it('resets template by deleting every exodus database, keeping unrelated ones, and allowing recreation', async () => {
   const exec = promisify(execFile);

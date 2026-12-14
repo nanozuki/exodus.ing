@@ -9,10 +9,14 @@ import { getEditableArticle, saveMarkdownArticle } from '#lib/server/use-cases/a
 import { throwArticleIssue } from '#lib/markdown.js';
 
 /**
- * Loads the editor's initial data. Requires `CreateArticle`. Route ID `new` means a new article; any other ID loads
- * the viewer's own article through `getEditableArticle`, so another author's article throws FORBIDDEN and a missing
- * one NOT_FOUND. A nonempty `replyTo` resolves to its article summary or throws NOT_FOUND. The content type is the
- * stored one when editing; for a new article it is `markdown` or `external` from the search parameter, otherwise null.
+ * Loads initial data for the article editor.
+ *
+ * - Requires `CreateArticle`.
+ * - `articleId: 'new'` starts a new article; any other ID loads the viewer's
+ *   article (throws `FORBIDDEN` for another author's article, `NOT_FOUND` if missing).
+ * - A non-empty `replyTo` resolves to its summary or throws `NOT_FOUND`.
+ * - Returns the stored `contentType` when editing; for a new article, returns
+ *   `'markdown'`, `'external'`, or `null`.
  */
 export const loadPageData = query(
   z.object({ articleId: z.string(), replyTo: z.string().nullable(), contentType: z.string().nullable() }),
@@ -33,9 +37,10 @@ export const loadPageData = query(
 );
 
 /**
- * Creates or updates a Markdown article through `saveMarkdownArticle`, which owns compilation, ownership checks, and
- * persistence. Requires `CreateArticle` and nonempty source. The first compilation issue becomes a PARAMETER_INVALID
- * error on `content`. On success, redirects 303 to the article.
+ * Creates or updates a Markdown article and redirects 303 to it.
+ *
+ * - Requires `CreateArticle` (and authorship when updating).
+ * - Reports the first compilation issue as `PARAMETER_INVALID` on `content`.
  */
 export const createOrUpdateMarkdownArticle = form(
   z.object({ content: z.string().min(1), articleId: z.string().optional(), replyToId: z.string().optional() }),

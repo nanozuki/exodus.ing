@@ -13,8 +13,6 @@ afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-// Runs the script with `mode` in a fresh directory whose Dockerfile holds `contents`, returning the process result and
-// the Dockerfile afterwards.
 function run(contents: string, mode: string) {
   const directory = mkdtempSync(join(tmpdir(), 'sync-node-version-'));
   directories.push(directory);

@@ -18,9 +18,10 @@ function checkNames(suites: ListedSuite[], names = new Map<string, string>()): v
 }
 
 /**
- * Lists the tests in a subprocess, without running their setup, and rejects two titles that map to the same database,
- * naming both. Then runs `pnpm build` once with inherited output, rejecting a nonzero or signaled exit. The suite
- * lock is already held: `playwright.config.ts` acquires it when evaluated.
+ * Verifies that all E2E test titles map to unique database names, then builds
+ * the application once before the suite runs.
+ *
+ * Assumes `playwright.config.ts` has already acquired the suite lock.
  */
 export default async function globalSetup(config: FullConfig): Promise<void> {
   // List mode discovers names without running global setup or touching any databases.

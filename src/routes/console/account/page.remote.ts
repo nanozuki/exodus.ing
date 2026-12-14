@@ -36,12 +36,13 @@ const unlinkIdentitySchema = z.object({
 });
 
 /**
- * Requires login and removes the viewer's sign-in method at `provider` with `deleteUserIdentity`, only while its
- * subject is still the submitted `subject`, the one the page showed; it needs no re-authentication and signs
- * out no session. When nothing was deleted, because the method is no longer that identity or is the viewer's last one,
- * as on a stale page, redirects 303 to `/console/account?error=changed`; after a removal, redirects 303 to
- * `/console/account?unlinked=<provider>`. Either redirect reloads the page with current data and replaces any notice
- * the previous URL carried.
+ * Unlinks a sign-in method from the viewer's account without re-authentication
+ * or signing out any session.
+ *
+ * - Requires login; deletes only if the provider's current subject still matches
+ *   the submitted `subject` and another sign-in method remains.
+ * - Redirects 303 to `/console/account?unlinked=<provider>` on removal, or
+ *   `/console/account?error=changed` if nothing was removed.
  */
 export const unlinkIdentity = form(unlinkIdentitySchema, async ({ provider, subject }) => {
   const user = getRequestEvent().locals.requireLoggedInUser('解绑登录方式');
@@ -54,9 +55,9 @@ const updateUsernameSchema = z.object({
 });
 
 /**
- * Requires login and renames the viewer to the submitted username exactly as given, then redirects 301 to
- * `/u/@<username>`. The use case rejects a leading `@`, treats the current name as a no-op, and leaves duplicates to
- * database uniqueness. Its PARAMETER_INVALID `username` becomes a field issue; other errors propagate.
+ * Renames the signed-in viewer and redirects 301 to `/u/@<username>`.
+ *
+ * - Converts `PARAMETER_INVALID` on `username` to a field issue; other errors propagate.
  */
 export const updateUsername = form(updateUsernameSchema, async ({ username }, issue) => {
   const { locals } = getRequestEvent();

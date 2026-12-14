@@ -8,12 +8,11 @@ import type { AppDatabase } from '#lib/server/db/schema.js';
 import type { NameResolver } from '#lib/server/adapters/name_resolver.js';
 import { getArticleById, createArticle, updateArticle } from '#lib/server/repositories/article.js';
 
-/** A rejected document is a validation result, not an error; the remote maps `issues` to its `content` field. */
 export type SaveMarkdownArticleResult = { ok: true; articleId: string } | { ok: false; issues: MarkdownArticleIssue[] };
 
 /**
- * `unverified-domain` means the actor's verification code is missing from the URL host's TXT records; nothing was
- * written. The remote supplies the URL field's message.
+ * `unverified-domain` means the actor's verification code is missing from the URL
+ * host's TXT records and nothing was written.
  */
 export type SaveExternalArticleResult = { ok: true; articleId: string } | { ok: false; reason: 'unverified-domain' };
 
@@ -22,8 +21,10 @@ function requireAuthor(actor: LoggedInUser): void {
 }
 
 /**
- * Loads an article for its author's editor. Requires `CreateArticle`; another author's article throws FORBIDDEN and a
- * missing one NOT_FOUND. Route and search-parameter parsing stay with the caller.
+ * Loads an article for its author's editor.
+ *
+ * - Requires `CreateArticle`; throws `FORBIDDEN` if the actor lacks permission or is not the author.
+ * - Throws `NOT_FOUND` when the article does not exist.
  */
 export async function getEditableArticle(
   deps: { db: AppDatabase },
@@ -36,10 +37,13 @@ export async function getEditableArticle(
 }
 
 /**
- * Requires `CreateArticle`. Compiles `content` and takes the title from it; validation issues return `ok: false`
- * without writes. With `articleId`, updates the title and content of the actor's own article, keeping its stored
- * content type and reply parent; another author's article throws BAD_REQUEST. Without it, creates a Markdown article
- * by the actor, replying to `replyToId` when given.
+ * Creates or updates a Markdown article, deriving its title from compiled `content`.
+ *
+ * - Requires `CreateArticle` (`FORBIDDEN` otherwise).
+ * - Returns `{ ok: false, issues }` without writing on compilation issues.
+ * - With `articleId`, updates the actor's own article (keeping its content type and
+ *   reply parent); throws `BAD_REQUEST` for another author's article.
+ * - Without `articleId`, creates a new article (replying to `replyToId` if given).
  */
 export async function saveMarkdownArticle(
   deps: { db: AppDatabase },
@@ -65,8 +69,8 @@ export async function saveMarkdownArticle(
 }
 
 /**
- * Reports whether any TXT record of `url.hostname` contains `exodus-site-verification=<verificationCode>`, anywhere in
- * the record. Resolver failures propagate. URL parsing and actor authorization stay with the caller.
+ * Reports whether any TXT record of `url.hostname` contains
+ * `exodus-site-verification=<verificationCode>` as a substring.
  */
 export async function verifyDomainOwnership(
   deps: { nameResolver: NameResolver },
@@ -78,12 +82,14 @@ export async function verifyDomainOwnership(
 }
 
 /**
- * Saves an article that links to an external page. `content` is the submitted URL string, stored verbatim; `url` is
- * parsed from that same string by the caller. Requires `CreateArticle`. Returns `unverified-domain` without writes
- * when `verifyDomainOwnership` fails for the actor's verification code; this check runs before any edit target is
- * loaded, so its error takes precedence. With `articleId`, updates the title and content of the actor's own article;
- * another author's article throws BAD_REQUEST. Without it, creates an external article by the actor, replying to
- * `replyToId` when given.
+ * Creates or updates an article linking to an external page.
+ *
+ * - Pass the raw URL string as `content` (stored verbatim) and its parsed `URL` as `url`.
+ * - Requires `CreateArticle` (`FORBIDDEN` otherwise).
+ * - Verifies domain ownership before loading any edit target; returns
+ *   `{ ok: false, reason: 'unverified-domain' }` without writing if verification fails.
+ * - With `articleId`, updates the actor's own article (`BAD_REQUEST` for another author's);
+ *   without it, creates a new external article (replying to `replyToId` if given).
  */
 export async function saveExternalArticle(
   deps: { db: AppDatabase; nameResolver: NameResolver },

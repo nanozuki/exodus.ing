@@ -13,11 +13,11 @@ const dnsResponseSchema = z.object({
 });
 
 /**
- * Looks up `domain`'s TXT records through Cloudflare DNS-over-HTTPS (`1.1.1.1`) and returns each answer's raw `data`,
- * with Cloudflare's quoting and chunking and no answer-type filtering. A nonexistent domain (DNS status 3) or a
- * response without answers returns `[]`; another nonzero DNS status, an unsuccessful HTTP response, or a JSON body
- * without a numeric `Status` and answers carrying string `data` throws EXTERNAL_API_ERROR. Transport failures and a
- * body that is not JSON propagate.
+ * Resolves `domain`'s TXT records via Cloudflare DNS-over-HTTPS (`1.1.1.1`).
+ *
+ * - Returns raw answer `data` as provided by Cloudflare (including quoting/chunking), without answer-type filtering.
+ * - Returns `[]` for NXDOMAIN (DNS status 3) or responses without answers.
+ * - Throws `EXTERNAL_API_ERROR` on non-2xx HTTP, other nonzero DNS statuses, or malformed response shapes; network and JSON parse errors propagate.
  */
 export async function resolveTxt(domain: string): Promise<string[]> {
   const url = `https://1.1.1.1/dns-query?name=${domain}&type=TXT`;
@@ -39,5 +39,5 @@ export async function resolveTxt(domain: string): Promise<string[]> {
   return json.Answer?.map((record) => record.data) ?? [];
 }
 
-/** The production implementation, backed by `resolveTxt`; request entry points supply it as `deps.nameResolver`. */
+/** Production `NameResolver`; request entry points supply it as `deps.nameResolver`. */
 export const nameResolver: NameResolver = { resolveTxt };

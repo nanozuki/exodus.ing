@@ -31,7 +31,6 @@ export type ErrorValue = {
 
 export type ErrorTag = keyof ErrorValue;
 
-/** The Chinese UI title of each error tag. */
 export const errorTagTitle: { [Tag in ErrorTag]: string } = {
   BAD_REQUEST: '请求错误',
   PARAMETER_INVALID: '参数错误',
@@ -44,7 +43,6 @@ export const errorTagTitle: { [Tag in ErrorTag]: string } = {
   EXTERNAL_API_ERROR: '外部API错误',
 };
 
-/** Pairs each error tag with its own parameters: checking `tag` narrows `value`; mismatched pairs do not type-check. */
 export type ErrorDetail = {
   [Tag in ErrorTag]: {
     tag: Tag;
@@ -57,9 +55,10 @@ type ErrorArgs = {
 }[ErrorTag];
 
 /**
- * Interrupts request handling with a business error: throws SvelteKit's `error(status, message, { detail })` with the
- * tag's status from `ErrorValue`, a tag-specific Chinese message, and `detail` holding `{ tag, value }`. Recognize it
- * with Kit's `isHttpError`; the HTTP status is the error's `status`, with no separate `code` property.
+ * Throws a SvelteKit HTTP error for a business error tag, using the status from `ErrorValue` and a Chinese message.
+ *
+ * - Attaches `{ detail: { tag, value } }` to the error body.
+ * - Catchers should recognize it with SvelteKit's `isHttpError` and read `status` directly (there is no `code` property).
  */
 export function throwError(...[tag, value]: ErrorArgs): never {
   // Switching on the tuple discriminant narrows value without type assertions.

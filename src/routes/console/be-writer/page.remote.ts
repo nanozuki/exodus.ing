@@ -8,10 +8,11 @@ import { getRolesOfUser } from '#lib/server/repositories/role.js';
 import { loadLayoutData } from '../../layout.remote';
 
 /**
- * Requires login and redeems the invite code for the viewer; the code is consumed and its role granted atomically, so
- * a code cannot be redeemed twice. On success it sets the root layout query to the viewer with reloaded roles and
- * redirects 302 to `/console/invites?welcome=true`. PARAMETER_INVALID `inviteCode` becomes a field issue; other errors
- * propagate.
+ * Redeems an invite code for the signed-in viewer and redirects 302 to
+ * `/console/invites?welcome=true`.
+ *
+ * - Updates the root layout query with the viewer's reloaded roles on success.
+ * - Converts `PARAMETER_INVALID` on `inviteCode` to a field issue; other errors propagate.
  */
 export const acceptInviteCode = form(
   z.object({ inviteCode: z.string().min(1, '邀请码不能为空') }),

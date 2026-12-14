@@ -235,7 +235,6 @@ test('Profile field errors preserve values without JavaScript', async ({
   }
 });
 
-// Covers: load
 test('User opens the console from their profile page', async ({ actor }) => {
   const page = await actor('carol');
   await page.goto('/u/@carol');
@@ -244,7 +243,6 @@ test('User opens the console from their profile page', async ({ actor }) => {
   await expect(page.locator('input[name^="name/"]')).toBeVisible();
 });
 
-// Covers: load
 test('Visitor opening the console is sent to sign in, returning to it next', async ({ page }) => {
   await page.goto('/console/bookmarks');
   await expect(page).toHaveURL('/auth?next=%2Fconsole%2Fbookmarks');
@@ -263,16 +261,6 @@ test.describe('sign-in methods', () => {
     },
   });
 
-  /**
-   * A user who signs in with GitHub and Google sees GitHub by its display name, Google, whose name is unknown, by its
-   * user ID, and Telegram unlinked in account settings; linking Telegram first asks them to verify with a linked method.
-   * They unlink Google from a dialog showing its user ID under the title, after a warning naming GitHub as their only
-   * remaining method; a notice confirming the unlink replaces an earlier link notice, GitHub can no longer be unlinked,
-   * and the change survives a reload. Linking then explains that
-   * GitHub, named by its display name, verifies them first, and they can back out. Unlinking from a dialog whose method changed
-   * meanwhile changes nothing and returns with a notice and the current methods. A failed link that returns to the page
-   * is explained.
-   */
   test('User reviews, links, and unlinks sign-in methods', async ({ actor, db }) => {
     const page = await actor('dave');
     await test.step('Linked and unlinked methods are listed', async () => {
@@ -357,10 +345,6 @@ test.describe('sign-in methods with long names', () => {
     },
   });
 
-  /**
-   * On a phone-width screen, sign-in methods whose names are the longest unbreakable GitHub login and Telegram username
-   * wrap instead of widening the page, so every unlink button stays in view, and the unlink dialog fits its name.
-   */
   test('Long sign-in method names wrap on a narrow screen', async ({ actor }) => {
     const page = await actor('dave');
     await page.setViewportSize({ width: 375, height: 812 });

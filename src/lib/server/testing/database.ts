@@ -4,21 +4,24 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import type { AppDatabase } from '#lib/server/db/schema.js';
 import { ensureDatabase, resetDatabase } from '../../../scripts/lib/database';
 
-/**
- * One test-owned database clone. `close` ends the pool and then drops the clone; call it in teardown, including after
- * failures. Repeated calls are harmless. Cleanup never stops the shared PostgreSQL service or removes other databases.
- */
+/** One test-owned database clone. */
 export interface TestDatabase {
   db: AppDatabase;
+  /**
+   * Ends the pool and drops the clone.
+   *
+   * - Call in teardown, including after failures; repeated calls are safe.
+   * - Never stops the shared PostgreSQL service or affects other databases.
+   */
   close(): Promise<void>;
 }
 
 /**
- * Clones the seeded fixture template into a new database named from `suite` (normalized into a valid name) and a
- * unique run ID, so concurrent callers never share one, and connects to it through a dedicated pool without changing
- * connection environment variables. Tests may change their clone freely. An outdated template is never reset
- * silently: provisioning fails with explicit reset guidance, and provisioning failures propagate. Connections acquired
- * by a failed setup are closed. The development database is never accessed.
+ * Clones the seeded fixture template into an isolated database for a test suite and connects via a dedicated pool.
+ *
+ * - Each call gets a unique database name derived from `suite`, so concurrent callers never share a clone or touch the development database.
+ * - Does not mutate connection environment variables.
+ * - Propagates provisioning failures (including an outdated template, which is never reset silently) and closes any pool created before failure.
  */
 export async function createTestDatabase(suite: string): Promise<TestDatabase> {
   const slug =

@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
-const mocks = vi.hoisted(() => ({ validateSession: vi.fn(), findUser: vi.fn(), roles: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getConfig: vi.fn(),
+  validateSession: vi.fn(),
+  findUser: vi.fn(),
+  roles: vi.fn(),
+}));
+
+vi.mock('#lib/server/config.js', () => ({ getConfig: mocks.getConfig }));
 
 vi.mock('#lib/server/registry.js', () => ({ db: {} }));
 
@@ -25,6 +32,7 @@ const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.getConfig.mockReturnValue({ appUrl: 'https://app.test/' });
 });
 
 it.each([
@@ -40,13 +48,14 @@ it.each([
   ['https://evil.example', 'https://app.test/'],
   ['javascript:alert(1)', 'https://app.test/'],
 ])('turns next %j into %j', (next, expected) => {
-  expect(sanitizeNext(next, 'https://app.test/')).toBe(expected);
+  expect(sanitizeNext(next)).toBe(expected);
 });
 
 it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.example', '.evil.example'])(
   'keeps next %j on the app host',
   (next) => {
-    expect(new URL(sanitizeNext(next, 'https://app.test')).host).toBe('app.test');
+    mocks.getConfig.mockReturnValue({ appUrl: 'https://app.test' });
+    expect(new URL(sanitizeNext(next)).host).toBe('app.test');
   },
 );
 
@@ -94,7 +103,6 @@ describe('attachLocals', () => {
   });
 });
 
-// A cookie jar that keeps values by name, so reads observe earlier writes and deletions.
 function jar() {
   const values = new Map<string, string>();
   return {
@@ -120,7 +128,6 @@ describe('setSessionCookie', () => {
   });
 });
 
-// Covers: readSessionCookie, deleteSessionCookie
 it.each([
   ['auth', 'pre_auth'],
   ['pre_auth', 'auth'],
@@ -162,7 +169,6 @@ describe('setSignInState', () => {
   );
 });
 
-// Covers: setSignInState, takeSignInState
 it.each([
   ['github', authState],
   ['github', { checks, intent: { kind: 'sign_in' } }],
@@ -177,7 +183,6 @@ it.each([
   expect(takeSignInState(cookieJar, provider, state.checks.state)).toBeNull();
 });
 
-// Covers: setSignInState, takeSignInState
 it('takes each of several round trips in progress, whatever their provider and order', () => {
   const cookieJar = jar();
   const second = { checks: { state: 'state-2', codeVerifier: 'verifier-2' }, intent: { kind: 'sign_in' } } as const;
