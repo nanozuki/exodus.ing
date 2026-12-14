@@ -1,6 +1,3 @@
-// bookmark.ts reads bookmark state and keeps relationship changes consistent with the article's persisted bookmark
-// count.
-
 import type { BookmarkState } from '#lib/models/bookmark.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { tArticle, tBookmark, type AppDatabase } from '#lib/server/db/schema.js';
@@ -32,8 +29,8 @@ export interface GetBookmarkStateOfArticleParams {
 }
 
 /**
- * Reads, in one statement, the number of bookmark relationship rows for the article (0 when none) and whether the
- * viewer has any of them: `bookmarked` is null for an anonymous viewer and a boolean otherwise.
+ * Reads an article's bookmark count and whether the viewer bookmarked it.
+ * `bookmarked` is `null` when `userId` is omitted.
  */
 export async function getBookmarkStateOfArticle(
   db: AppDatabase,
@@ -48,9 +45,8 @@ export interface CreateBookmarkParams {
 }
 
 /**
- * Inserts one relationship and increments the article's bookmark count in one transaction, then returns the state read
- * in that transaction, with `bookmarked` true. It does not check for an existing relationship; the schema permits
- * duplicates.
+ * Adds a bookmark, increments the article's bookmark count, and returns the updated state.
+ * Does not check for an existing bookmark; the schema permits duplicates.
  */
 export async function createBookmark(db: AppDatabase, params: CreateBookmarkParams): Promise<BookmarkState> {
   return wrap('createBookmark', () =>
@@ -71,8 +67,8 @@ export interface DeleteBookmarkParams {
 }
 
 /**
- * Deletes every matching relationship and decrements the article's bookmark count by the number of rows deleted, in
- * one transaction. Deleting nothing leaves the count unchanged.
+ * Deletes all matching bookmarks for the user and article and decrements the article's bookmark count accordingly.
+ * No-op when no bookmark exists.
  */
 export async function deleteBookmark(db: AppDatabase, params: DeleteBookmarkParams): Promise<void> {
   return wrap('deleteBookmark', () =>

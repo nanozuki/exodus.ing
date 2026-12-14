@@ -1,7 +1,8 @@
 <!--
   @component
-  Render the inline EXODUS SVG mark without props or I/O. --size controls dimensions and defaults to --spacing-l; its
-  path uses --color-text.
+  Inline EXODUS SVG logo.
+
+  Set `--size` to override width and height (defaults to `--spacing-l`); fill uses `--color-text`.
 -->
 <svg
   xmlns="http://www.w3.org/2000/svg"

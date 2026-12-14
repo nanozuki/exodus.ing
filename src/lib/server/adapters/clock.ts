@@ -4,9 +4,7 @@ export interface Clock {
   now(): Date;
 }
 
-/**
- * The production implementation, returning a new `Date` on each call; request entry points supply it as `deps.clock`.
- */
+/** Production `Clock`; request entry points supply it as `deps.clock`. */
 export const clock: Clock = {
   now() {
     return new Date();

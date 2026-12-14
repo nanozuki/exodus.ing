@@ -1,6 +1,3 @@
-// comment.ts reads comment records and per-user grouped projections, and inserts and updates comments while keeping
-// article comment counts consistent.
-
 import type { Comment, CommentListItem } from '#lib/models/comment.js';
 import { decodeIdPath, decodePathField, encodeIdPath } from '#lib/models/id_path.js';
 import type { Pagination, Paginated } from '#lib/models/page.js';
@@ -41,8 +38,8 @@ export async function getCommentsOfArticle(db: AppDatabase, articleId: string): 
 }
 
 /**
- * Pages the user's comments, most recently updated first, then groups each page by article. `count` is the number of
- * comments, not groups, so an article's group can recur on another page. Count and rows share one snapshot.
+ * Pages the user's comments most recently updated first, then groups each page by article.
+ * `count` counts comments rather than groups, so an article may appear on multiple pages.
  */
 export async function listCommentsOfUser(
   db: AppDatabase,
@@ -97,9 +94,10 @@ export interface CreateCommentParams {
 }
 
 /**
- * Creates a comment with a generated unique six-character ID and the current time as both timestamps, and increments
- * the article's comment count, in one transaction that also maps the returned comment. A missing reply parent or
- * article throws NOT_FOUND and writes nothing. A reply parent is not checked to belong to the same article.
+ * Creates a comment and increments the article's comment count atomically.
+ *
+ * - Throws `NOT_FOUND` without writing if the article, reply parent, or author is missing.
+ * - Does not verify that `replyToId` belongs to `articleId`.
  */
 export async function createComment(db: AppDatabase, params: CreateCommentParams): Promise<Comment> {
   return wrap('createComment', () =>
@@ -134,7 +132,6 @@ export async function createComment(db: AppDatabase, params: CreateCommentParams
   );
 }
 
-/** Article, author, and ancestry cannot change through `updateComment`. */
 export interface UpdateCommentParams {
   id: string;
   content?: string;

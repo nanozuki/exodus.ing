@@ -1,6 +1,3 @@
-// session.ts persists supplied session data. Use cases own ID generation, current-time reads, lifetimes, and renewal
-// policy; this file reads no clock.
-
 import type { Session } from '#lib/models/session.js';
 import { eq, lte } from 'drizzle-orm';
 import { tSession, type AppDatabase } from '#lib/server/db/schema.js';
@@ -15,9 +12,8 @@ export async function findSessionById(db: AppDatabase, sessionId: string): Promi
 }
 
 /**
- * Stores the session as given, applying no lifetime policy, and returns it. In the same transaction it first deletes
- * every session, of any user, whose `expiresAt` is at or before `now`, so expired sessions are cleared as new ones
- * start.
+ * Stores `session` as given after deleting all sessions (of any user) with
+ * `expiresAt <= now`.
  */
 export async function createSession(db: AppDatabase, session: Session, now: Date): Promise<Session> {
   return wrap('createSession', () =>

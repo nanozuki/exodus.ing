@@ -1,6 +1,5 @@
-// session.ts creates, validates, and invalidates the auth sessions behind the `auth_session` cookie, and creates and
-// validates pre-auth sessions. Both kinds use one token scheme: a token is `<id>.<secret>`, and only the secret's hash
-// is stored. Cookie handling stays with the caller.
+// session.ts manages auth sessions (`auth_session`) and pre-auth sessions using a shared
+// `<id>.<secret>` token scheme where only the secret's hash is stored.
 
 import {
   hashSessionSecret,
@@ -22,8 +21,6 @@ const preAuthDuration = 10 * 60000;
 /** `refresh` is true when validation extended the expiry; the caller then rewrites its cookie with the same token. */
 export type ValidateSessionResult = { session: Session; refresh: boolean };
 
-// A malformed token, unknown ID, or mismatched secret yields null and leaves stored sessions untouched. `find` looks up
-// the stored session of the kind the token belongs to.
 async function findVerifiedToken<S extends { secretHash: string }>(
   token: string,
   find: (id: string) => Promise<S | null>,
@@ -52,8 +49,10 @@ function findVerifiedSession(deps: { db: AppDatabase }, params: { token: string 
 }
 
 /**
- * Creates a session for `userId` that expires 30 days after `clock.now()`, and returns it with its token. This is the
- * only place the token is available. It also deletes every session already expired at `clock.now()`.
+ * Creates a session expiring 30 days after `clock.now()` and returns its token.
+ *
+ * - The plaintext token is only available in this return value.
+ * - Side effect: deletes all sessions already expired at `clock.now()`.
  */
 export async function createSession(
   deps: { db: AppDatabase; clock: Clock; random: Random },
@@ -76,10 +75,11 @@ export async function createSession(
 }
 
 /**
- * Returns the session `token` names, or null when the token is malformed (not two non-empty parts), names no session,
- * or carries the wrong secret. A session at or past `expiresAt` yields null and stays stored until `createSession`
- * clears it. Validation writes only the renewal: with 20 days or less remaining, the expiry moves to 30 days after
- * `clock.now()` and `refresh` is true. The token itself never changes.
+ * Validates a session token, returning `null` if malformed, unknown, mismatched, or expired.
+ *
+ * - Expired sessions (`clock.now() >= expiresAt`) are left stored until `createSession` clears them.
+ * - When 20 days or less remain, extends `expiresAt` to 30 days after `clock.now()` and sets
+ *   `refresh: true`; the token itself does not change.
  */
 export async function validateSession(
   deps: { db: AppDatabase; clock: Clock },
@@ -109,9 +109,10 @@ export async function invalidateSession(deps: { db: AppDatabase }, params: { tok
 }
 
 /**
- * Creates a pre-auth session for `purpose` holding `payload`, expiring 10 minutes after `clock.now()`, and returns it
- * with its token, which is available only here. It also deletes every pre-auth session already expired at
- * `clock.now()`.
+ * Creates a pre-auth session expiring 10 minutes after `clock.now()` and returns its token.
+ *
+ * - The plaintext token is only available in this return value.
+ * - Side effect: deletes all pre-auth sessions already expired at `clock.now()`.
  */
 export async function createPreAuthSession<P extends PreAuthPurpose>(
   deps: { db: AppDatabase; clock: Clock; random: Random },
@@ -135,10 +136,11 @@ export async function createPreAuthSession<P extends PreAuthPurpose>(
 }
 
 /**
- * Returns the pre-auth session `token` names when its secret matches, it belongs to `purpose`, and `clock.now()` is
- * before its `expiresAt`; otherwise null. Validation writes nothing: it never extends the expiry, leaves an expired
- * session for `createPreAuthSession` to clear, and does not consume the session: the flow deletes it when it completes
- * or is cancelled. A stored payload that fails its purpose's schema throws DATABASE_ERROR.
+ * Validates a pre-auth token for `purpose`, returning `null` if invalid, mismatched, or expired.
+ *
+ * - Read-only: does not extend expiry, clear expired rows, or consume the session;
+ *   callers must delete it when the flow completes or cancels.
+ * - Throws `DATABASE_ERROR` if the stored payload fails its purpose schema.
  */
 export async function validatePreAuthSession<P extends PreAuthPurpose>(
   deps: { db: AppDatabase; clock: Clock },

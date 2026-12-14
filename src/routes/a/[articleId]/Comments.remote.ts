@@ -26,7 +26,6 @@ function commentViews(comments: Comment[]): CommentView[] {
   return views;
 }
 
-/** Lists all comments of an article in creation order. */
 export const listCommentsOfArticle = query(z.string(), async (articleId) => {
   const comments = await getCommentsOfArticle(db, articleId);
   return commentViews(comments);
@@ -40,9 +39,8 @@ const postCommentSchema = z.object({
 });
 
 /**
- * Creates or edits a comment through `saveComment`, which owns ownership checks and persistence. Requires a signed-in
- * viewer and nonempty content. On success, refreshes `listCommentsOfArticle` and redirects 303 to
- * `/a/<articleId>#comment-<commentId>`.
+ * Creates or edits a comment. Requires a signed-in viewer; on success, refreshes
+ * `listCommentsOfArticle` and redirects 303 to `/a/<articleId>#comment-<commentId>`.
  */
 export const postComment = form(postCommentSchema, async ({ articleId, content, commentId, replyToId }) => {
   const { locals } = getRequestEvent();

@@ -3,9 +3,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Config } from '#lib/server/config.js';
 
 /**
- * Constructs the node-postgres Drizzle database from `config.database` with SQL logging, and logs how long
- * construction took. Issues no readiness query, so it does not confirm that PostgreSQL is reachable, and exposes no
- * pool cleanup.
+ * Creates the database client from `config.database`.
+ *
+ * - Enables SQL query logging and logs construction time.
+ * - Issues no readiness query, so reachability is not verified here.
+ * - Exposes no pool cleanup handle.
  */
 export async function getDatabase(config: Config): Promise<AppDatabase> {
   const start = Date.now();

@@ -4,10 +4,8 @@ import { connectInAppLogin } from './in_app_login';
 type Receive = (eventType: string, eventData: unknown) => unknown;
 type LoginCallback = (result: { id_token?: string; error?: string }) => void;
 
-// A window inside a Telegram client, with a fake `telegram-login.js` that behaves as the real one: on load it installs
-// `receiveEvent` on `Telegram.WebView` and `Telegram.TelegramGameProxy` and sends its own `oauth_request` probe. The
-// client delivers events to the `receiver` one, and answers every `oauth_request` with `oauth_supported`
-// synchronously, before the page could hook the events, unless `supported` is false.
+// Fake Telegram in-app window mimicking `telegram-login.js`: on load it installs
+// both receivers and answers `oauth_request` synchronously before hooks attach.
 function telegramWindow({
   supported = true,
   loads = true as boolean | 'hangs' | 'empty',
@@ -49,7 +47,6 @@ function telegramWindow({
       },
     },
   };
-  // What the client calls to deliver an event: whatever its receiver's `receiveEvent` is at that moment.
   const receive = () => win.Telegram![receiver].receiveEvent;
   const lastCallback = () => auth.mock.lastCall![1];
   return { win: win as unknown as Window, scripts, postEvent, auth, receive, lastCallback, libraryEvents };

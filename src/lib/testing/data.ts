@@ -755,9 +755,9 @@ function buildTestDataset(): TestDataset {
 }
 
 /**
- * Six users (alice, bob, carol, dave, frank, erin), 26 articles, 28 comments, bookmarks, three author role records, and
- * four invitation codes. Encoded paths and interaction counts derive from the same relationship fixtures. The objects
- * and arrays are shared and mutable; callers isolate their own mutations.
+ * Shared deterministic seed dataset used by local database provisioning and E2E tests.
+ *
+ * Objects and arrays are shared and mutable; callers must isolate their own mutations.
  */
 export const testDataset = buildTestDataset();
 

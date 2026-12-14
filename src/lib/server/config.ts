@@ -37,12 +37,11 @@ const envSchema = z.object({
 });
 
 /**
- * Reads configuration from `env` when called, parsing it with zod. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
- * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TELEGRAM_CLIENT_ID, TELEGRAM_CLIENT_SECRET, APP_URL, PGHOST, PGUSER,
- * PGPASSWORD, and PGDATABASE are required, and an empty string is accepted; PGPORT is required and must be decimal
- * digits for an integer from 1 to 65535. A missing or invalid variable throws MISSING_CONFIG naming the first one.
- * PGCHANNELBINDING `prefer` or `require` enables `enableChannelBinding`; any other value, or none, disables it, so
- * `require` is not enforced.
+ * Reads runtime configuration from `env` on each call.
+ *
+ * - Required string variables accept an empty string; `PGPORT` must be decimal digits from 1 to 65535.
+ * - Throws `MISSING_CONFIG` naming the first missing or invalid variable.
+ * - `PGCHANNELBINDING` of `prefer` or `require` enables `enableChannelBinding`; any other value or absence disables it (`require` is not enforced).
  */
 export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = envSchema.safeParse(env);

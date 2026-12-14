@@ -7,9 +7,10 @@ import type { AuthChecks, AuthResponse, SignInProvider, VerifiedIdentity } from 
 const userResponseSchema = z.object({ id: z.number(), login: z.string(), name: z.string().nullable() });
 
 /**
- * GitHub sign-in through openid-client, configured with GitHub's OAuth endpoints rather than discovery. It redirects to
- * `/auth/github/callback` on `appUrl`'s origin and sends the client secret in the token request body. Construction
- * makes no network request.
+ * GitHub OAuth sign-in adapter.
+ *
+ * - Redirects to `/auth/github/callback` on `appUrl`'s origin.
+ * - Construction makes no network request.
  */
 export class GitHubSignIn implements SignInProvider {
   private config: client.Configuration;
@@ -30,11 +31,7 @@ export class GitHubSignIn implements SignInProvider {
     this.redirectUri = new URL('/auth/github/callback', config.appUrl).href;
   }
 
-  /**
-   * Generates a random `state` and PKCE code verifier, each 32 random bytes as unpadded base64url, and returns them
-   * with GitHub's authorization URL carrying the client ID, the redirect URI, the `state`, and the verifier's S256
-   * `code_challenge`, requesting no scopes.
-   */
+  /** Builds GitHub's authorization URL with fresh `state` and PKCE checks, requesting no scopes. */
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const checks = { state: client.randomState(), codeVerifier: client.randomPKCECodeVerifier() };
     const url = client.buildAuthorizationUrl(this.config, {
@@ -47,12 +44,11 @@ export class GitHubSignIn implements SignInProvider {
   }
 
   /**
-   * Exchanges `response.code` with `checks.codeVerifier` and the redirect URI, then fetches the GitHub user with the
-   * access token. GitHub does not announce RFC 9207 issuer identification, so `response.iss` is ignored. Returns
-   * provider `github` with the account's numeric ID in decimal as the subject, its login as the username hint and, when
-   * nonempty, the display name, and its profile name as the name hint when set. Any failure throws EXTERNAL_API_ERROR for the operation `GitHub 登录`: a token
-   * response carrying an OAuth `error`, a network failure, any other unexpected token response, a non-2xx user
-   * response, or a user body without a numeric `id`, a string `login`, and a string or null `name`.
+   * Exchanges `response.code` and returns the verified GitHub identity.
+   *
+   * - Ignores `response.iss` (GitHub does not announce RFC 9207 issuer identification).
+   * - Uses the numeric account ID as `subject`, `login` as `hints.username` (and `displayName` when nonempty), and profile `name` as `hints.name` when set.
+   * - Throws `EXTERNAL_API_ERROR` (`GitHub 登录`) on any token exchange, network, or user-profile failure.
    */
   async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
     // Rebuilt from the configured redirect URI, so the token request never depends on the request's Host.

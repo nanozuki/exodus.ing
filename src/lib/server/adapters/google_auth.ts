@@ -6,10 +6,10 @@ import type { AuthChecks, AuthResponse, SignInProvider, VerifiedIdentity } from 
 const issuer = new URL('https://accounts.google.com');
 
 /**
- * Google sign-in through OpenID Connect, configured by discovery at `https://accounts.google.com`. It redirects to
- * `/auth/google/callback` on `appUrl`'s origin and sends the client secret in the token request body. Construction
- * makes no network request: the first method call fetches the discovery document and reuses it for later calls; a
- * failed fetch is not cached, so the next call retries.
+ * Google OpenID Connect sign-in adapter.
+ *
+ * - Redirects to `/auth/google/callback` on `appUrl`'s origin.
+ * - Construction makes no network request; the first method call fetches and caches OIDC discovery, retrying on later calls if discovery fails.
  */
 export class GoogleSignIn implements SignInProvider {
   private clientId: string;
@@ -42,10 +42,9 @@ export class GoogleSignIn implements SignInProvider {
   }
 
   /**
-   * Generates a random `state`, PKCE code verifier, and `nonce`, each 32 random bytes as unpadded base64url, and
-   * returns them with Google's authorization URL carrying the client ID, the redirect URI, the `openid profile` scopes,
-   * the `state`, the `nonce`, and the verifier's S256 `code_challenge`. A failed discovery throws EXTERNAL_API_ERROR for
-   * the operation `Google OIDC 发现`.
+   * Builds Google's authorization URL (`openid profile`) with fresh `state`, PKCE, and `nonce` checks.
+   *
+   * Throws `EXTERNAL_API_ERROR` (`Google OIDC 发现`) if discovery fails.
    */
   async createAuthUrl(): Promise<{ url: URL; checks: AuthChecks }> {
     const config = await this.configuration();
@@ -66,15 +65,11 @@ export class GoogleSignIn implements SignInProvider {
   }
 
   /**
-   * Checks `response.iss` against Google's issuer, which Google's discovery announces under RFC 9207, then exchanges
-   * `response.code` with `checks.codeVerifier` and the redirect URI, and validates the ID token in the token response:
-   * its signature against Google's published keys, `iss`, `aud` equal to the client ID, `exp`, and `nonce` equal to
-   * `checks.nonce`. Returns provider `google` with the token's `sub` as the subject, and its nonempty `name` as the
-   * display name and both the username and name hints when set; email is neither requested nor used. Checks without a `nonce` throw BAD_REQUEST. A
-   * failed discovery throws EXTERNAL_API_ERROR for the operation `Google OIDC 发现`. Any other failure throws
-   * EXTERNAL_API_ERROR for the operation `Google 登录`: a missing or different `response.iss`, rejected before the token
-   * request, a token response carrying an OAuth `error`, a missing ID token, an ID token failing any check, a network
-   * failure, or any other unexpected response.
+   * Exchanges `response.code` and verifies Google's ID token to return the verified identity.
+   *
+   * - Requires `checks.nonce` (throws `BAD_REQUEST` if absent) and enforces RFC 9207 `response.iss`.
+   * - Uses `sub` as `subject`, and nonempty `name` as `displayName` and both sign-up hints; email is neither requested nor used.
+   * - Throws `EXTERNAL_API_ERROR` (`Google OIDC 发现`) on discovery failure, or `EXTERNAL_API_ERROR` (`Google 登录`) on any callback, exchange, or token verification failure.
    */
   async verifyCallback(params: { response: AuthResponse; checks: AuthChecks }): Promise<VerifiedIdentity> {
     const { checks } = params;

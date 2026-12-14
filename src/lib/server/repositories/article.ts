@@ -1,6 +1,3 @@
-// article.ts reads article models and projections, and inserts and updates persisted articles together with their
-// direct parent's reply count.
-
 import type {
   Article,
   ArticleSummary,
@@ -67,16 +64,18 @@ async function readArticle(db: QueryDatabase, articleId: string): Promise<Articl
 }
 
 /**
- * Reads an article with its current author and direct parent summary, all from one consistent snapshot. A missing
- * article throws NOT_FOUND; a stored path whose parent is unavailable throws INTERNAL_SERVER_ERROR.
+ * Reads an article with its author and direct parent summary from one snapshot.
+ *
+ * - Throws `NOT_FOUND` when the article does not exist.
+ * - Throws `INTERNAL_SERVER_ERROR` when the stored path's parent is missing.
  */
 export async function getArticleById(db: AppDatabase, articleId: string): Promise<Article> {
   return wrap('getArticleById', () => db.transaction((tx) => readArticle(tx, articleId), snapshot));
 }
 
 /**
- * Reads editable content without joining the author, so it works even when the stored author relationship is missing.
- * A missing article throws NOT_FOUND.
+ * Reads an article's editable content, throwing `NOT_FOUND` when missing.
+ * Succeeds even if the article's author record is missing.
  */
 export async function getArticleContentById(db: AppDatabase, articleId: string): Promise<ArticleContent> {
   return wrap(
@@ -96,7 +95,7 @@ export async function getArticleContentById(db: AppDatabase, articleId: string):
   );
 }
 
-/** Reads an article's title and current author. A missing article throws NOT_FOUND. */
+/** Reads an article summary; throws `NOT_FOUND` when the article does not exist. */
 export async function getArticleSummaryById(db: AppDatabase, articleId: string): Promise<ArticleSummary> {
   return wrap(
     'getArticleSummaryById',
@@ -167,7 +166,7 @@ export async function getRepliesOfArticle(db: AppDatabase, articleId: string): P
   );
 }
 
-/** Pages articles for feeds, most recently updated first, with a total from the same snapshot. */
+/** Pages articles for feeds, most recently updated first. */
 export async function listArticleFeeds(db: AppDatabase, page: Pagination): Promise<Paginated<ArticleFeedsItem>> {
   return wrap('listArticleFeeds', () =>
     db.transaction(
@@ -202,11 +201,13 @@ export interface CreateArticleParams {
 }
 
 /**
- * Creates an article with a generated unique six-character ID and the current time as both timestamps. With
- * `replyToId`, the parent's ancestry extends the new path and the parent's reply count is incremented; a missing
- * parent throws NOT_FOUND. The insert, counter update, and mapping of the returned article run in one transaction, so
- * a mapping failure rolls back all writes. A duplicate title for the same author throws PARAMETER_INVALID on `title`.
- * Authorization and content policy belong to use cases.
+ * Creates an article atomically with its parent reply count update.
+ *
+ * - When `replyToId` is given, extends the parent's ancestry path and increments
+ *   its reply count; throws `NOT_FOUND` if the parent does not exist.
+ * - Throws `PARAMETER_INVALID` on `title` when the author already has an article
+ *   with the same title.
+ * - Rolls back all writes if the created article cannot be read back (e.g. missing author).
  */
 export async function createArticle(db: AppDatabase, params: CreateArticleParams): Promise<Article> {
   return wrap('createArticle', () =>
@@ -236,7 +237,6 @@ export async function createArticle(db: AppDatabase, params: CreateArticleParams
   );
 }
 
-/** Omitted fields stay unchanged; content type and reply ancestry cannot change through `updateArticle`. */
 export interface UpdateArticleParams {
   id: string;
   title?: string;
@@ -244,8 +244,8 @@ export interface UpdateArticleParams {
 }
 
 /**
- * Updates the supplied fields by ID without checking existence or authorization, and leaves `updatedAt` unchanged. A
- * duplicate title for the same author throws PARAMETER_INVALID on `title`.
+ * Updates the supplied fields without checking existence and leaves `updatedAt` unchanged.
+ * Throws `PARAMETER_INVALID` on `title` when the author already has an article with that title.
  */
 export async function updateArticle(db: AppDatabase, { id, ...patch }: UpdateArticleParams): Promise<void> {
   return wrap('updateArticle', async () => {

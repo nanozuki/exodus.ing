@@ -1,8 +1,3 @@
-<!--
-  @component
-  Default variant to normal and pending to zero. Disable when pending > 0 or the passed disabled attribute is true;
-  set aria-busy from pending. Forward other button attributes and event callbacks.
--->
 <script lang="ts">
   import { type Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
@@ -11,7 +6,9 @@
   type Variant = 'normal' | 'primary' | 'danger' | 'accent';
 
   interface ButtonProps extends HTMLButtonAttributes {
+    /** @default 'normal' */
     variant?: Variant;
+    /** Disables the button and sets `aria-busy` while greater than `0`. @default 0 */
     pending?: number;
     children: Snippet;
   }

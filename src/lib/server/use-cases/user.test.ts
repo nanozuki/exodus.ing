@@ -66,7 +66,6 @@ async function rowVersion(identity: { provider: string; subject: string }): Prom
   return result.rows[0].xmin;
 }
 
-// Starts a pending sign-up for a new GitHub identity and returns its token.
 async function startSignUp(
   subject: string,
   hints: { username?: string; name?: string } = {},
@@ -321,7 +320,6 @@ describe('cancelSignUp', () => {
   });
 });
 
-// Creates a user signed up with GitHub `subject`, plus an auth session ID to act under.
 async function linkingUser(subject: string) {
   const user = await createUser(database.db, {
     username: `linker-${subject}`,
@@ -336,7 +334,6 @@ function google(subject: string) {
   return { provider: 'google' as const, subject };
 }
 
-// Re-authenticates `actor` with GitHub `subject` to link Google, and returns the account link token.
 async function startLink(actor: { userId: string; authSessionId: string }, subject: string) {
   const result = await confirmReauthentication(deps(`link-${subject}`), {
     ...actor,

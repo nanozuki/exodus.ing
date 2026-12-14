@@ -4,10 +4,13 @@ import type { AppDatabase } from '#lib/server/db/schema.js';
 import { getCommentById, createComment, updateComment } from '#lib/server/repositories/comment.js';
 
 /**
- * With `commentId`, updates the content of the actor's own comment; another author's comment throws BAD_REQUEST, and
- * the stored article and parent win over submitted `articleId` and `replyToId`. Without it, creates the actor's
- * comment on `articleId` (BAD_REQUEST when absent), replying to `replyToId` when given. Returns the identifiers the
- * caller refreshes and redirects with. `content` is stored as given; the caller rejects empty input.
+ * Creates or updates a comment and returns its `{ articleId, commentId }`.
+ *
+ * - Stores `content` as given; callers must reject empty input.
+ * - With `commentId`, updates the actor's own comment (ignoring `articleId` and
+ *   `replyToId`); throws `BAD_REQUEST` for another author's comment.
+ * - Without `commentId`, creates a comment on `articleId` (`BAD_REQUEST` if omitted),
+ *   replying to `replyToId` if given.
  */
 export async function saveComment(
   deps: { db: AppDatabase },

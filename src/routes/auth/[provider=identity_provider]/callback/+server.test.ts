@@ -52,9 +52,6 @@ const checks = { state: 'state', codeVerifier: 'verifier' };
 const googleChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
 const googleIssuer = 'https://accounts.google.com';
 
-// An anonymous callback request for `provider` with `query`, whose cookies hold each of `stored` as a sign-in state in
-// progress, as `startSignIn` leaves it. By default one round trip is in progress, holding `provider`'s checks and
-// `next`.
 function callback(
   next?: string,
   query = 'code=code&state=state',
@@ -79,7 +76,6 @@ function callback(
 
 const now = () => new Date();
 
-// The payload of the pending sign-up the callback's pre-auth cookie names.
 async function storedPayload(values: Map<string, string>) {
   const [id] = values.get('pre_auth_session')!.split('.');
   return (await findPreAuthSessionById(database.db, id, PreAuthPurpose.SignUp))?.payload;
@@ -306,8 +302,6 @@ async function viewer(subject: string) {
   return { userId: user.id, authSessionId: `auth-${subject}` };
 }
 
-// Re-authenticates `actor` with GitHub `subject` to link `target` and returns the account link token, whose session ID
-// is `id`.
 async function accountLinkToken(
   actor: { userId: string; authSessionId: string },
   subject: string,
@@ -495,7 +489,6 @@ describe('GET', () => {
 
 const telegramChecks = { state: 'state', codeVerifier: 'verifier', nonce: 'nonce' };
 
-// A string `body` is posted as JSON, which is not a form.
 function postCallback(
   body: Record<string, string> | string,
   intent: object = { kind: 'sign_in', next: '/console' },

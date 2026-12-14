@@ -17,11 +17,6 @@ const startSignInSchema = z.object({
   next: z.string().optional(),
 });
 
-/**
- * Starts sign-in with `provider`: stores the checks from that provider's `createAuthUrl` with a `sign_in` intent,
- * carrying `next` when it is nonempty, as its sign-in state, and redirects 302 to its URL. It creates no local user;
- * the provider's callback signs in a known identity or continues to sign-up.
- */
 export const startSignIn = form(startSignInSchema, async ({ provider, next }) => {
   const { url, checks } = await signInProviders[provider].createAuthUrl();
   const state: SignInState = { checks, intent: next ? { kind: 'sign_in', next } : { kind: 'sign_in' } };
@@ -35,12 +30,12 @@ const startReauthSchema = z.object({
 });
 
 /**
- * Starts linking an identity at `link` by first re-authenticating the viewer with `provider`, one of their linked
- * methods. Both the `/auth` page in link mode and the account page submit it. Requires login, throwing UNAUTHORIZED.
- * When the viewer has no identity at `provider`, throws BAD_REQUEST; when they already have one at `link`, redirects
- * 303 to `/console/account?error=provider_taken`. Otherwise stores the checks from `provider`'s `createAuthUrl` with a
- * `reauth` intent targeting `link` as `provider`'s sign-in state, and redirects 302 to its URL; its callback continues
- * the link.
+ * Starts re-authentication with a linked `provider` before linking `link`.
+ *
+ * - Requires a signed-in viewer; throws `UNAUTHORIZED` otherwise.
+ * - Throws `BAD_REQUEST` if `provider` is not linked to the viewer.
+ * - Redirects 303 to `/console/account?error=provider_taken` if `link` is
+ *   already linked.
  */
 export const startReauth = form(startReauthSchema, async ({ provider, link }) => {
   const { cookies, locals } = getRequestEvent();

@@ -1,5 +1,3 @@
-// role.ts reads assigned roles and invitation relationships, and persists invitation redemption atomically.
-
 import type { Relation, Role, UserRole } from '#lib/models/role.js';
 import { throwError } from '#lib/errors.js';
 import { and, desc, eq } from 'drizzle-orm';
@@ -56,10 +54,13 @@ export interface CreateRoleOfUserByInviteCodeParams {
 }
 
 /**
- * Redeems the code in one transaction that locks it: grants the user the code's role from the code's inviter, then
- * marks the code used. A missing or already used code, including one a concurrent redemption consumed first, throws
- * PARAMETER_INVALID on `inviteCode`. When the user already has the role, the existing relationship is kept and
- * returned, and the code is still consumed. A failed role write leaves the code unused.
+ * Atomically redeems an invitation code, granting its role and marking it used.
+ *
+ * - Throws `PARAMETER_INVALID` on `inviteCode` when missing or already used
+ *   (including by a concurrent redemption).
+ * - If the user already has the role, keeps and returns the existing assignment
+ *   and still consumes the code.
+ * - Rolls back if the role write fails, leaving the code unused.
  */
 export async function createRoleOfUserByInviteCode(
   db: AppDatabase,

@@ -6,16 +6,19 @@ import { throwError } from '#lib/errors.js';
 import { db } from '#lib/server/registry.js';
 import { getArticleById, getRepliesOfArticle } from '#lib/server/repositories/article.js';
 
-/** An article prepared for the article page; `loadPageData` defines its title and markup. */
 export interface ArticleDetail extends Article {
   markup: string;
 }
 
 /**
- * Loads an article with its direct responses. Markdown articles get sanitized markup and take their title from the H1;
- * external articles keep their stored title and get empty markup. A missing article throws NOT_FOUND and an unknown
- * content type INTERNAL_SERVER_ERROR. An exactly 16-character legacy ID finds the article by its first six characters,
- * but responses are looked up by the full supplied ID. Comments and bookmark state are separate queries.
+ * Loads an article and its direct responses.
+ *
+ * - Markdown articles populate `markup` and take `title` from the compiled H1;
+ *   external articles keep their stored `title` and return empty `markup`.
+ * - A 16-character legacy ID looks up the article by its first 6 characters,
+ *   while responses are queried with the full `articleId`.
+ * - Throws `NOT_FOUND` if the article does not exist, or `INTERNAL_SERVER_ERROR`
+ *   for an unrecognized content type.
  */
 export const loadPageData = query(z.object({ articleId: z.string() }), async ({ articleId }) => {
   const [stored, replies] = await Promise.all([

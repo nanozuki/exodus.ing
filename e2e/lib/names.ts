@@ -1,7 +1,9 @@
 /**
- * Derives a journey's database suffix from its title alone: lowercase, with runs outside `a-z0-9` replaced by
- * hyphens, edge hyphens stripped, truncated to 52 characters, and prefixed `e2e-`, so it fits the 56-character
- * provisioning limit. Throws when no slug remains. Global setup detects collisions.
+ * Derives an `e2e-` database suffix from a test title, bounded to the
+ * 56-character provisioning limit.
+ *
+ * - Throws when the title yields an empty slug (no ASCII alphanumerics).
+ * - Does not guarantee uniqueness; `globalSetup` rejects colliding titles.
  */
 export function databaseSuffix(title: string): string {
   const slug = title

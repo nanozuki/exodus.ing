@@ -1,12 +1,15 @@
 # src/lib/server/transport
 
-Part of the entry-point layer: the request handling that several entry points
-(remote functions, route handlers, and hooks) share. It covers cookies, request
-data, redirect targets, and `App.Locals`; for example, a cookie one entry point
-writes and another reads. Transport may call use cases and repositories; models,
-use cases, repositories, and adapters never import it. Importing a module
-performs no database, network, or cookie operation.
+Shared request handling for the entry-point layer (remote functions, route
+handlers, and hooks): cookies, request data, redirect targets, and `App.Locals`.
 
-Follow the
+- Put logic here only when two or more entry points share it (for example, a
+  cookie one entry point writes and another reads).
+- May call use cases and repositories; models, use cases, repositories, and
+  adapters never import this directory.
+- Keep module imports side-effect free: no database, network, or cookie
+  operations on import.
+
+See the
 [request boundary conventions](../../../../docs/architecture.md#request-boundaries-and-remote-functions)
-for what entry points decide and what they leave to use cases and adapters.
+for what entry points decide versus use cases and adapters.

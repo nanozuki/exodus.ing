@@ -16,10 +16,6 @@ import { findUserById } from '#lib/server/repositories/user.js';
 import { getRolesOfUser } from '#lib/server/repositories/role.js';
 import { loadLayoutData } from '../../layout.remote';
 
-/**
- * Returns `fetchPendingSignUp` for the pre-auth cookie's token. Without a live pending sign-up, redirects 302 to
- * `/auth` and leaves the cookie, since a query cannot write cookies; it expires with the pending sign-up.
- */
 export const loadPageData = query(async (): Promise<PendingSignUp> => {
   const { cookies } = getRequestEvent();
   const token = readSessionCookie(cookies, 'pre_auth');
@@ -28,9 +24,8 @@ export const loadPageData = query(async (): Promise<PendingSignUp> => {
   return prefill;
 });
 
-// Reads the pending sign-up the pre-auth cookie names. One that is live but is not `id`, the sign-up the page showed,
-// redirects: another tab replaced it, so acting on it would act on a sign-up the page never showed. A redirect rather
-// than a form issue, because a re-rendered page would pair the newer sign-up's ID with the older page's input.
+// Redirect when another tab replaced the pending sign-up (`pending.id !== id`).
+// A form issue would re-render and pair the newer sign-up's ID with this tab's input.
 async function readPendingSignUp(id: string) {
   const token = readSessionCookie(getRequestEvent().cookies, 'pre_auth');
   const pending = token ? await fetchPendingSignUp({ db, clock }, { token }) : null;
@@ -45,13 +40,14 @@ const submitSignUpSchema = z.object({
 });
 
 /**
- * Creates the account for the pending sign-up the page showed, `id` being its `PendingSignUp.id`, with the trimmed
- * `username` and `name`; then sets the auth cookie, deletes the pre-auth cookie, sets the root layout query to the new
- * viewer, and redirects 303 to the sanitized stored `next`. When the pre-auth cookie names a live pending sign-up other
- * than `id`, as after another tab started a newer one, changes nothing and redirects 303 to `/auth?error=changed`.
- * PARAMETER_INVALID `username` and `name` become field issues. A missing, expired, or already used pending
- * sign-up creates nothing, deletes the cookie, and redirects 303 to `/auth?error=expired`. Other errors propagate.
- * Field issues and other errors keep the pending sign-up and its cookie.
+ * Completes the pending sign-up identified by `id` and signs the new user in.
+ *
+ * - Redirects 303 to `/auth?error=changed` if another tab replaced the pending
+ *   sign-up, leaving it intact.
+ * - Redirects 303 to `/auth?error=expired` if the pending sign-up is missing,
+ *   expired, or already used.
+ * - Turns `PARAMETER_INVALID` on `username`/`name` into field issues and keeps
+ *   the pending sign-up and cookie.
  */
 export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name }, issue) => {
   const { cookies } = getRequestEvent();
@@ -79,15 +75,9 @@ export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name
   loadLayoutData().set({ user: user && { ...user, roles } });
   // SvelteKit treats an absolute URL as external unless it matches the request origin, so allow the app's own origin.
   const { appUrl } = getConfig();
-  redirect(303, sanitizeNext(result.next, appUrl), { external: [appUrl] });
+  redirect(303, sanitizeNext(result.next), { external: [appUrl] });
 });
 
-/**
- * Deletes the pending sign-up the page showed, `id` being its `PendingSignUp.id`, and the pre-auth cookie, and
- * redirects 303 to `/auth`. When the pre-auth cookie names a live pending sign-up other than `id`, changes nothing and
- * redirects 303 to `/auth?error=changed`. Without a live pending sign-up, deletes only the cookie; an expired
- * pending sign-up stays stored until the next one is created.
- */
 export const cancelSignUp = form(z.object({ id: z.string() }), async ({ id }) => {
   const { cookies } = getRequestEvent();
   const { token, pending } = await readPendingSignUp(id);

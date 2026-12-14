@@ -2,11 +2,6 @@ import { test, expect } from './lib/fixtures';
 
 const identityOwner = 'SELECT u.username FROM user_identity i JOIN "user" u ON u.id = i.user_id WHERE i.subject = $1';
 
-/**
- * A visitor arrives from GitHub with an identity that has no account yet, holding a pending sign-up that asked to
- * return to account settings. They first pick a username someone else holds, correct it, and land in account settings
- * signed in as the new account, which lists the GitHub sign-in method by its GitHub display name. The spent pending sign-up then leads only back to the authentication page.
- */
 test('Visitor with a new identity corrects a taken username and signs up', async ({ pendingSignUp, db }) => {
   const page = await pendingSignUp({
     subject: '7001',
@@ -43,10 +38,6 @@ test('Visitor with a new identity corrects a taken username and signs up', async
   });
 });
 
-/**
- * A visitor holding a pending sign-up for a new identity cancels it on the sign-up page. They return to the
- * authentication page without an account, and the pending sign-up cannot be resumed.
- */
 test('Visitor cancels a pending sign-up', async ({ pendingSignUp, db }) => {
   const page = await pendingSignUp({ subject: '7002', username: 'octo-leaving' });
   await page.goto('/auth/sign-up');
@@ -57,11 +48,6 @@ test('Visitor cancels a pending sign-up', async ({ pendingSignUp, db }) => {
   await expect(page).toHaveURL('/auth');
 });
 
-/**
- * A visitor who already has an account came back through GitHub by mistake and holds a pending sign-up. From the
- * sign-up page they choose to sign in another way, reaching the authentication page with only the other providers and
- * their original destination.
- */
 test('Visitor with an account leaves sign-up to sign in with another provider', async ({ pendingSignUp }) => {
   const page = await pendingSignUp({ subject: '7003', username: 'octo-mistaken', next: '/console/account' });
   await page.goto('/auth/sign-up');
@@ -76,11 +62,6 @@ test('Visitor with an account leaves sign-up to sign in with another provider', 
   ]);
 });
 
-/**
- * A visitor holds a sign-up page for one new identity while another tab starts a sign-up for a second one, replacing
- * it. Submitting the older page changes nothing: they return to the authentication page with a notice, no account
- * exists for either identity, and the sign-up page now shows the newer pending sign-up.
- */
 test('Visitor submits a sign-up page that another tab replaced', async ({ pendingSignUp, db }) => {
   const page = await pendingSignUp({ subject: '7004', username: 'octo-older' });
   const newer = await pendingSignUp({ subject: '7005', username: 'octo-newer' });

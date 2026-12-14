@@ -1,35 +1,3 @@
-<!--
-  @component
-  Shows the viewer's account: the username from the console layout query, edited in a dialog, then a 登录方式 section
-  with one grid row per sign-in method from `loadPageData`. The dialog form starts from the current username and shows field
-  issues; Cancel closes it without submitting. Reopening the dialog resets the form, discarding the closed dialog's edits
-  and issues, while the first mount keeps native-submission feedback. A successful submission navigates to the renamed
-  profile; other submission errors go to the error page.
-
-  A linked method's name is its display name, or `id:<subject>` without one. Each method row shows the provider and,
-  below it in a secondary style, `绑定用户名：<name>`, or 未绑定 when unlinked. A name wraps anywhere, so a long one
-  keeps the page and dialogs within a narrow screen. Linking an unlinked provider
-  re-authenticates first: with one linked method, a dialog explains that the viewer verifies with that method, its name
-  following the provider in a secondary style, first, and that providers they are signed in to and have authorized may
-  pass without showing a page; continuing submits `startReauth` with that method. Otherwise it goes to
-  `/auth?providers=<linked methods>&link=<provider>`. Unlinking is a danger-styled button that asks for
-  confirmation in a dialog titled with the provider, `绑定用户名：<name>` below the title in a secondary style, that
-  names the providers left to sign in with; the unlink control is hidden while only one method is linked. A
-  `linked=<provider>` or `unlinked=<provider>` search parameter shows a success notice, the linked one when both are
-  present. The `error` search parameter `cancelled`, `expired`,
-  `changed`, `reauth_mismatch`, `provider_taken`, or `identity_taken` shows its notice from
-  [Authentication Flows](../../../../docs/auth.md#error-notices); other values show nothing. The unlink form submits the
-  subject the page showed, so a method changed elsewhere is not removed.
-
-  - the success notice and the error, each when present
-  - username row: the username, edit `Dialog`
-    - `updateUsername` form: `Input` username, cancel `Button`, submit `Button`
-  - 登录方式 heading, then one row per provider, in `loadPageData` order:
-    - linked: the provider, its name, unlink `Dialog` when another method is linked
-      - the method's name, then `unlinkIdentity` form: the remaining-methods warning, cancel `Button`, submit `Button`
-    - unlinked: the provider, 未绑定, then a link `Dialog` with one linked method, or a link `ButtonLink` to `/auth`
-      - `startReauth` form: the re-authentication explanation, cancel `Button`, continue `Button`
--->
 <script lang="ts">
   import { page } from '$app/state';
   import { loadLayoutData } from '../layout.remote';

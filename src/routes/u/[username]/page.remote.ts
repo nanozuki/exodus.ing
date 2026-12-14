@@ -34,13 +34,6 @@ async function getUser(param: string): Promise<User> {
   return user ? user : throwError('NOT_FOUND', { resource: '用户' });
 }
 
-/**
- * Loads a profile page. `@<username>` finds a user by exact username and any other value by user ID, with the legacy
- * 16-character ID rule; an unknown user throws NOT_FOUND. Writers have the `articles` and `comments` tabs and get
- * `articles` unless `tab` is exactly `comments`; readers have only `comments`. `page` must be at least 1 and defaults
- * to 1; pages hold 20 items. Returns the user, including `verifyCode`, with the biography compiled,
- * plus whether the viewer is that user and whether the user is a writer.
- */
 export const loadPageData = query(
   z.object({
     username: z.string(),
@@ -83,10 +76,6 @@ export const loadPageData = query(
   },
 );
 
-/**
- * Signs out: deletes the stored session of the auth cookie's token, if any, then the cookie, and redirects 303 to `/`.
- * Replaying the token afterward yields an anonymous request.
- */
 export const logout = form(async () => {
   const { cookies } = getRequestEvent();
   const token = readSessionCookie(cookies, 'auth');

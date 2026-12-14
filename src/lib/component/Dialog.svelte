@@ -1,10 +1,9 @@
 <!--
   @component
-  Own the trigger button, custom overlay, native modal dialog, and Melt open state. The trigger snippet supplies
-  button content only; triggerVariant is the trigger's `Button` variant, normal by default. labelledby identifies the heading supplied in content. Pass close to the content snippet.
-  Closing through the snippet callback, Escape, or an outside click restores trigger focus. Reopening starts with
-  fresh content rather than discarded edits. Use ordinary dialog semantics; no externally bound open state or
-  Melt-specific configuration is exposed.
+  Modal dialog that owns its trigger button and open state.
+
+  - Closing via `close`, Escape, or an outside click restores focus to the trigger.
+  - Reopening remounts `content`, discarding unsaved edits.
 -->
 <script lang="ts">
   import { mergeAttrs } from 'melt';
@@ -13,9 +12,12 @@
   import Button from './Button.svelte';
 
   interface DialogProps {
+    /** Inner content of the trigger button (not a `<button>` element). */
     trigger: Snippet;
     content: Snippet<[close: () => void]>;
+    /** ID of the heading rendered inside `content`, used for `aria-labelledby`. */
     labelledby: string;
+    /** Variant passed to the trigger `Button`. @default 'normal' */
     triggerVariant?: ComponentProps<typeof Button>['variant'];
   }
 

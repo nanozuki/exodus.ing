@@ -22,12 +22,13 @@ const fieldConflicts: Record<string, Record<string, Record<string, string>>> = {
 };
 
 /**
- * Runs a repository operation, logging its duration on success. Pass the exported operation's name, which keys the
- * conflict mapping: a PostgreSQL unique violation on a known constraint becomes PARAMETER_INVALID on the field
- * (`createUser` and `updateUser`: `username`, `name`; `createArticle` and `updateArticle`: `title`;
- * `createUserIdentity`: `identity` for the primary key, `provider` for the per-user provider index). HTTP errors
- * propagate unchanged; other errors become DATABASE_ERROR with the operation name and the error message, or the
- * JSON-serialized value for non-Error throws. A value that cannot be serialized propagates the serialization failure.
+ * Runs a repository operation, logging duration on success and normalizing errors.
+ *
+ * - Pass the exported function's name as `operation`; it keys `fieldConflicts` so known
+ *   PostgreSQL unique violations become `PARAMETER_INVALID`.
+ * - HTTP errors propagate unchanged.
+ * - Other errors become `DATABASE_ERROR` with `operation` and the error message (or
+ *   JSON-serialized value for non-`Error` throws; unserializable values propagate the serialization error).
  */
 export async function wrap<T>(operation: string, fn: () => Promise<T>): Promise<T> {
   try {

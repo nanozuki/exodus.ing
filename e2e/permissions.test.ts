@@ -33,7 +33,6 @@ test("Reader and author cannot edit another author's article", async ({ actor, d
     await reader.goto('/a/new/edit');
     await restricted(reader);
     await reader.goto('/console/invites');
-    // The console may restrict access by returning the reader to a permitted settings page.
     await expect(reader).toHaveURL('/console/profile');
     await expect(reader.getByRole('button', { name: /^创建邀请码/ })).toHaveCount(0);
     await expect(reader.getByRole('link', { name: '邀请', exact: true })).toHaveCount(0);

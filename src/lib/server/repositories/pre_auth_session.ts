@@ -1,6 +1,3 @@
-// pre_auth_session.ts persists supplied pre-auth session data. Use cases own ID generation, current-time reads, and
-// lifetimes; this file reads no clock.
-
 import {
   preAuthPayloadSchemas,
   type PreAuthPayload,
@@ -12,9 +9,11 @@ import { tPreAuthSession, type AppDatabase } from '#lib/server/db/schema.js';
 import { wrap } from './utils';
 
 /**
- * Returns the stored pre-auth session when it belongs to `purpose`, with its payload parsed by that purpose's schema in
- * `preAuthPayloadSchemas`; a session of another purpose yields null. A stored payload that fails parsing throws
- * DATABASE_ERROR. The result includes the secret hash; the caller verifies the secret.
+ * Finds a pre-auth session matching both `sessionId` and `purpose`.
+ *
+ * - Returns `null` if the session is missing or belongs to another purpose.
+ * - Throws `DATABASE_ERROR` if the stored payload fails its purpose schema.
+ * - Returns the stored `secretHash`; the caller must verify the secret.
  */
 export async function findPreAuthSessionById<P extends PreAuthPurpose>(
   db: AppDatabase,
@@ -35,9 +34,8 @@ export async function findPreAuthSessionById<P extends PreAuthPurpose>(
 }
 
 /**
- * Stores the pre-auth session as given, applying no lifetime policy, and returns it. In the same transaction it first
- * deletes every pre-auth session, of any purpose, whose `expiresAt` is at or before `now`, so abandoned flows are
- * cleared as new ones start.
+ * Stores `session` as given after deleting all pre-auth sessions (of any purpose)
+ * with `expiresAt <= now`.
  */
 export async function createPreAuthSession<P extends PreAuthPurpose>(
   db: AppDatabase,

@@ -27,8 +27,6 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-// An RS256 ID token signed by `key` under key ID `kid`, with valid claims for `checks` unless `overrides` replaces
-// them; an `undefined` override removes the claim.
 function idToken(
   overrides: Record<string, unknown> = {},
   key: KeyObject = googleKey.privateKey,
@@ -52,7 +50,6 @@ function idToken(
   return `${input}.${sign('sha256', Buffer.from(input), key).toString('base64url')}`;
 }
 
-// A successful token response carrying `token` as its ID token, or none when `token` is null.
 function tokenResponse(token: string | null = idToken()): Response {
   return json({
     access_token: 'token',
@@ -63,7 +60,6 @@ function tokenResponse(token: string | null = idToken()): Response {
   });
 }
 
-// Stubs global fetch to answer Google's discovery, token, and key endpoints, recording each request.
 function stubGoogle(responses: {
   discovery?: () => Response | Promise<Response>;
   token?: () => Response | Promise<Response>;
@@ -107,7 +103,6 @@ function stubGoogle(responses: {
 
 const badRequest = { status: 400, body: { detail: { tag: 'BAD_REQUEST' } } };
 
-// An EXTERNAL_API_ERROR for `operation` whose message names `cause`, such as an openid-client error code.
 function externalError(operation: string, cause: string) {
   return {
     status: 502,

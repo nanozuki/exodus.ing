@@ -5,9 +5,10 @@ import { testDataset } from '#lib/testing/data.js';
 import type { Client } from 'pg';
 
 /**
- * Replaces all application data in the connected `client`'s database with the shared test dataset, user roles
- * included, in one transaction, and moves the invite-code sequence to the highest inserted ID. A failure rolls back and
- * propagates. The caller keeps ownership of `client`. Logs the inserted counts.
+ * Replaces all application data in `client`'s database with the shared test dataset in one transaction.
+ *
+ * - Resets the `invite_code` ID sequence to match the seeded rows.
+ * - The caller retains ownership of `client` and must close it.
  */
 export async function seedE2EData(client: Client): Promise<void> {
   const { users, articles, comments, bookmarks, userRoles, inviteCodes } = testDataset;

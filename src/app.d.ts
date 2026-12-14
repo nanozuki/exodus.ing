@@ -1,5 +1,3 @@
-// app.d.ts declares the ambient SvelteKit `App` types and the icon modules; it has no runtime effect.
-
 import type { Permission } from '#lib/models/role.js';
 import type { LoggedInUser } from '#lib/models/user.js';
 import type { ErrorDetail } from '#lib/errors.js';
@@ -11,7 +9,6 @@ declare global {
       detail?: ErrorDetail;
     }
     interface Locals {
-      /** The authenticated viewer, or null for anonymous requests. */
       loggedInUser: LoggedInUser | null;
       /** The ID of the auth session that authenticated `loggedInUser`; null exactly when `loggedInUser` is null. */
       authSessionId: string | null;

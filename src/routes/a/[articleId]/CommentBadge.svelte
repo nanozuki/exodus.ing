@@ -1,6 +1,6 @@
 <!--
   @component
-  A comment action linking to `#reply-section`, the article-response section; shows `count` when it is positive.
+  Comment count badge linking to `#reply-section` (not `#comment-section`).
 -->
 <script lang="ts">
   import MdiCommentTextOutline from '~icons/mdi/comment-text-outline';

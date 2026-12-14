@@ -43,23 +43,64 @@ const temporaryVersionFile = new URL(
 
 ## Comments
 
-Write interface comments from the caller's perspective: explain why or when to
-use the interface, how to use it correctly, and constraints, side effects,
-failures, or lifecycle obligations missing from its name and signature. A caller
-should not need to inspect the implementation to discover these commitments.
+Default to no comment. Write a comment only for information a reader cannot see
+from the code itself.
 
-Write implementation comments for the maintainer: explain the reason for a
-decision or an invariant that future changes must preserve, rather than
-narrating the statements.
+- **Interface comments (for callers):** Open with a brief sentence stating what
+  the declaration is or does. Then state when to use it, constraints, side
+  effects, edge cases, lifecycle obligations, or expected thrown errors. Leave
+  out what the name, signature, types, or project-wide conventions already
+  express, as well as implementation details.
+- **Implementation comments (for maintainers):** Summarize what a complex block
+  accomplishes at a higher level when the code takes effort to parse, or explain
+  why the code is written this way (such as a hidden assumption future edits
+  must keep, or a quirk in a browser, library, or external system).
+- **File overviews and directory `README.md`:** State why the file or directory
+  exists, what belongs in it, and what does not. Leave them out when the
+  filename and path already make that clear.
 
-Apply this test to every comment, including file overviews, exported
-declarations, private helpers, fields, and inline comments. Leave
-self-explanatory code uncommented, including public declarations.
+Keep comments scannable: use one or two short sentences for a single point; when
+covering multiple independent points, separate them into short paragraphs or a
+bullet list with one point per item.
 
-Keep each fact in one authoritative place. Put caller-facing information beside
-the relevant interface, implementation rationale beside the decision,
-constraints that span a file in its overview, and constraints that span a
-directory in that directory's `README.md`.
+Update or remove a comment when its explanation stops applying.
+
+### Examples
+
+Interface comment (abstraction summary plus caller caveats in a bullet list):
+
+```typescript
+/**
+ * Builds an absolute redirect URL on the configured `APP_URL` origin from a
+ * user-supplied post-sign-in `next` path.
+ *
+ * Use for every redirect to a user-supplied `next`:
+ * - Falls back to `/` when `next` is absent, empty, or does not start with `/`.
+ * - Does not otherwise normalize or validate `next`; strings like
+ *   `//evil.example` remain paths on the `APP_URL` origin.
+ */
+export function sanitizeNext(next: string | undefined): string;
+```
+
+Implementation comment (external quirk):
+
+```typescript
+// Safari cancels in-flight fetch requests on cross-origin navigation, so
+// submit natively instead of enhancing the form.
+```
+
+Directory `README.md` (responsibility boundary):
+
+```markdown
+# transport/
+
+Shared HTTP request and response helpers (cookies, redirects, request parsing).
+
+- Put logic here only when two or more entry points share it.
+- Keep business rules out; call use cases or models instead.
+```
+
+### Syntax
 
 Write interface comments in the form the language server shows on hover:
 `/** */` directly above a TypeScript or JavaScript declaration,
@@ -74,7 +115,7 @@ follow imports or required directives. A Svelte component's `@component` comment
 takes its place.
 
 Preserve required license notices and tool directives in the syntax their tools
-recognize. Update or remove a comment when its explanation stops applying.
+recognize.
 
 ## Imports
 
@@ -93,7 +134,66 @@ references are resource locations, not import specifiers.
 
 ## Review
 
-For every changed file, check that each blank line marks a useful boundary, each
-retained comment answers a reader's question, and every import follows the
-target location rule. Formatting tools handle syntax; logical grouping and
-comment usefulness require reading the surrounding code.
+For every changed file, check that each blank line marks a useful boundary and
+every import follows the target location rule. Formatting tools handle syntax;
+logical grouping and comments require reading the surrounding code.
+
+### Comment review checklist
+
+Review every added or modified comment in the diff, plus existing comments
+adjacent to changed code (or every comment, file overview, and directory
+`README.md` in the target directory during an audit). Do not request new
+comments.
+
+Flag a comment only when it fails one of these checks:
+
+1. **Stale**: The comment contradicts the current code, signature, or behavior.
+
+2. **Redundant**: Deleting the comment loses no information a reader can already
+   get from the name, signature, types, filename/path, project conventions, or
+   the code itself. An interface comment whose only content restates the
+   signature fails this check; keep an opening summary sentence only when it
+   clarifies an abstraction the name cannot convey or pairs with non-obvious
+   caller information.
+
+   ```typescript
+   /** Finds a user by ID and returns the user or null. */
+   export function findUserById(id: string): Promise<User | null>;
+   ```
+
+   ```typescript
+   // math.ts contains math helpers such as add and clamp.
+   ```
+
+3. **Leaked implementation**: An interface comment describes how the code works
+   internally instead of what it does and what callers must watch out for.
+
+   ```typescript
+   /** Queries `users` with a LEFT JOIN on `roles` and caches the row in an LRU map. */
+   export function getUserProfile(id: string): Promise<UserProfile>;
+   ```
+
+4. **Agent noise**: An implementation comment narrates statements step-by-step,
+   argues against an unshown alternative from a prior chat, or records edit
+   history.
+
+   ```typescript
+   // Loop through items and filter out expired ones
+   // Note: NOT using map here; previously this mutated the array
+   ```
+
+5. **Wall of text**: A comment or README section packs multiple independent
+   constraints, edge cases, or caveats into one dense paragraph instead of short
+   paragraphs or a bullet list.
+
+   ```typescript
+   /** Builds an absolute redirect URL on the configured `APP_URL` origin from a user-supplied post-sign-in `next` path, falling back to `/` when `next` is absent, empty, or does not start with `/`, without otherwise normalizing or validating `next` so strings like `//evil.example` remain paths on the `APP_URL` origin. */
+   ```
+
+Report only failing comments, one entry per finding:
+
+- `<file>:<line>` **[Rule name]**: <one-sentence reason referencing the code or
+  signature>. **Action**: `Delete` | `Split into bullets` |
+  `Rewrite: <proposed text>`
+
+If all checked comments pass, reply: `No comment issues found.`

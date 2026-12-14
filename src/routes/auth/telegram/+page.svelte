@@ -1,22 +1,3 @@
-<!--
-  @component
-  The handoff page every Telegram round trip starts at, as `TelegramSignIn.createAuthUrl` returns it, continuing the
-  round trip whose `state`, `code_challenge`, and `nonce` search parameters it passes to `loadPageData`.
-
-  Outside Telegram's in-app browser, a script in the server-rendered page replaces it with Telegram's authorization
-  page before the app loads. A link to that page shows without JavaScript, and after the app loads in case the script
-  did not run.
-
-  Inside it, the page runs `connectInAppLogin` and starts a login at once. A confirmed login submits `state` and the ID
-  token natively to `/auth/telegram/callback`. A failed one goes to `/auth/telegram/callback?state=<state>`, which ends
-  the round trip as cancelled. A client without in-app login goes to Telegram's authorization page.
-
-  - status line: leaving for Telegram, connecting, confirming in Telegram's prompt, or signing in
-  - outside Telegram's in-app browser: link to Telegram's authorization page
-  - inside it, while connecting or confirming: retry `Button` once confirming, which starts a new login; cancel link
-    to the cancelling callback
-  - hidden callback form: `state`, `id_token`
--->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { page } from '$app/state';

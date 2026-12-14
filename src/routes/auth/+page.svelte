@@ -1,24 +1,3 @@
-<!--
-  @component
-  Starts sign-in with Telegram, Google, or GitHub, submitting the chosen provider and the optional `next` search
-  parameter. The optional `providers` search parameter, a comma-separated list, shows only the listed providers'
-  buttons; unknown names are ignored, and an absent or empty list, or one naming no known provider, shows all. It
-  filters the page only and enforces nothing.
-
-  With a known provider in the `link` search parameter, the page is titled 验证身份 instead and its buttons submit
-  `startReauth` with that `link`, which re-checks it; `next` and the simulated-login link are then omitted.
-
-  The `error` search parameter `cancelled`, `expired`, or `changed` shows its notice from
-  [Authentication Flows](../../../docs/auth.md#error-notices); other values show nothing. Submission errors go to the error page. The simulated-login link
-  appears only when `PROD` is false; the testing remote enforces its own environment check.
-
-  - the error notice, when present
-  - `startSignIn` form, or `startReauth` form in link mode:
-    - In link mode, a note to verify with a linked method first, and that providers the viewer is signed in to and
-      has authorized may pass without showing a page
-    - Submit `Button`s for the shown providers among Telegram, Google, and GitHub, in that order
-    - Simulated-login `ButtonLink` outside production builds, sign-in mode only
--->
 <script lang="ts">
   import { page } from '$app/state';
   import Button from '#lib/component/Button.svelte';

@@ -17,7 +17,6 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-// Stubs global fetch to answer GitHub's token and user endpoints, recording each request.
 function stubGitHub(responses: { token?: () => Response | Promise<Response>; user?: () => Response }) {
   const requests: Request[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -35,7 +34,6 @@ function stubGitHub(responses: { token?: () => Response | Promise<Response>; use
   return requests;
 }
 
-// An EXTERNAL_API_ERROR for GitHub sign-in whose message names `cause`, such as an OAuth error or a status.
 function externalError(cause: string) {
   return {
     status: 502,

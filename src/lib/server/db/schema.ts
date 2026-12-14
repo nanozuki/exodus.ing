@@ -1,7 +1,9 @@
-// schema.ts declares the Drizzle tables and their inferred row types; insert shapes come from each table's
-// $inferInsert. `createdAt` and `updatedAt` columns are required and default to now. Tables declare no foreign keys.
-// Unique and composite primary key constraints carry explicit names: the repositories map unique violations to form
-// errors by constraint name, and the names match the production database created before drizzle 1.0.
+// schema.ts declares the database tables and row types.
+//
+// - Tables declare no foreign keys.
+// - Unique and composite primary key constraints carry explicit names:
+//   repositories map unique violations to form errors by constraint name, and
+//   the names match the production database created before drizzle 1.0.
 
 import { index, integer, jsonb, pgTable, text, uniqueIndex, primaryKey, timestamp, serial } from 'drizzle-orm/pg-core';
 import { type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -23,7 +25,7 @@ export const tUser = pgTable('user', {
   verifyCode: text('verify_code').notNull(),
 });
 
-/** Indexed on `user_id` and on `expires_at`. Expired rows are deleted whenever a session is created. */
+/** Expired rows are deleted whenever a session is created. */
 export const tSession = pgTable(
   'session',
   {
@@ -36,10 +38,11 @@ export const tSession = pgTable(
 );
 
 /**
- * Short-lived, single-use state for flows that hold a provider round trip's result before acting on it, such as sign-up
- * before an account exists and linking a sign-in method after re-authentication. `id` is a non-secret lookup key and `secret_hash` the hash of the token's secret. The `payload` shape depends on `purpose` and is not
- * validated by the database. Expired rows are deleted whenever a pre-auth session is created. `expires_at` has no
- * index, so that delete scans the table, which stays small because rows expire after a short lifetime.
+ * Short-lived, single-use state holding a provider round trip's result before acting on it (such as sign-up or linking a sign-in method).
+ *
+ * - `id` is a non-secret lookup key; `secret_hash` hashes the token's secret.
+ * - `payload` shape depends on `purpose` and is not validated by the database.
+ * - Expired rows are deleted on each insert; `expires_at` is intentionally unindexed because short lifetimes keep the table small.
  */
 export const tPreAuthSession = pgTable('pre_auth_session', {
   id: text('id').notNull().primaryKey(),
@@ -50,13 +53,7 @@ export const tPreAuthSession = pgTable('pre_auth_session', {
   expiresAt: timestamp('expires_at').notNull(),
 });
 
-/**
- * A user's sign-in method. `subject` is the provider's user ID as text, and `display_name` the nullable
- * `UserIdentity.displayName`. The primary key is (`subject`, `provider`), so
- * an identity belongs to at most one user. The unique index `user_identity_user_id_provider_unique` on (`user_id`,
- * `provider`) gives a user at most one identity per provider; `user_identity_user_id_idx` on `user_id` lists a user's
- * identities.
- */
+/** A user's sign-in method; `subject` is the provider's user ID as text. */
 export const tUserIdentity = pgTable(
   'user_identity',
   {
@@ -73,7 +70,6 @@ export const tUserIdentity = pgTable(
   ],
 );
 
-/** Indexed on `inviter_id`. */
 export const tInviteCode = pgTable(
   'invite_code',
   {
@@ -86,10 +82,7 @@ export const tInviteCode = pgTable(
   (table) => [index('invite_code_inviter_id_idx').on(table.inviterId)],
 );
 
-/**
- * `path` holds trailing-slash strings; the database validates neither ancestry nor `contentType`. The unique index
- * `article_title_idx` on (`title`, `user_id`) keeps one author's titles distinct; `user_id` and `path` are indexed.
- */
+/** `path` holds trailing-slash strings; the database validates neither ancestry nor `contentType`. */
 export const tArticle = pgTable(
   'article',
   {
@@ -111,7 +104,6 @@ export const tArticle = pgTable(
   ],
 );
 
-/** Indexed on `article_id`, `user_id`, and `path`. */
 export const tComment = pgTable(
   'comment',
   {
@@ -129,10 +121,7 @@ export const tComment = pgTable(
   ],
 );
 
-/**
- * Duplicate user/article pairs are permitted; counts are of relationships, not distinct users. Indexed on `user_id`
- * and on `article_id`.
- */
+/** Duplicate user/article pairs are permitted; counts are of relationships, not distinct users. */
 export const tBookmark = pgTable(
   'bookmark',
   {
@@ -143,7 +132,6 @@ export const tBookmark = pgTable(
   (table) => [index('bookmark_user_id_idx').on(table.userId), index('bookmark_article_id_idx').on(table.articleId)],
 );
 
-/** The primary key is (`user_id`, `role_key`), so a user holds each role once; `inviter_id` is indexed. */
 export const tUserRole = pgTable(
   'user_role',
   {

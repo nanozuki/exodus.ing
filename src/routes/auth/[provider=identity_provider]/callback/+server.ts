@@ -10,33 +10,14 @@ import { random } from '#lib/server/adapters/random.js';
 import { completeAccountLink, confirmReauthentication, signInWithIdentity } from '#lib/server/use-cases/user.js';
 
 /**
- * Handles the callback of the `provider` route parameter, such as `/auth/google/callback`, where the provider redirects
- * the browser with an authorization code; the route matches only a supported provider. Takes the round trip's sign-in
- * state with `takeSignInState` and the callback's `state` query parameter. A callback that matches no round trip in
- * progress, as after its round trip expired or its callback already ran, starts no flow, writes no data, and redirects
- * with `error=expired` to `/console/account` for a signed-in viewer and to `/auth` otherwise. A callback with a valid
- * `state` but no `code`, with or without `error`, means the user cancelled or the provider refused, and ends the flow
- * as described below without contacting the provider; providers differ in which parameters they send then. Otherwise
- * has that provider verify an `AuthResponse` of the callback's `code` and its `iss`, when present, with the stored
- * checks, then continues the stored intent. Every redirect is 302 to an absolute URL on the `APP_URL` origin, except
- * the `reauth` chain to the URL the target provider's `createAuthUrl` returns, and failures propagate to SvelteKit's
- * default error handling.
+ * Handles authorization-code callbacks for `/auth/<provider>/callback` across
+ * `sign_in`, `reauth`, and `link` intents.
  *
- * - `sign_in`: passes the verified identity, its display name, and its hints to `signInWithIdentity` with the intent's `next`. A known
- *   identity gets the auth cookie and a redirect to the sanitized `next`. An unknown identity gets the pre-auth cookie
- *   and a redirect to `/auth/sign-up`; no user is created. A cancellation redirects to `/auth?error=cancelled`, with
- *   the intent's `next` as the `next` search parameter when present.
- * - `reauth` and `link` require a valid auth session, throwing UNAUTHORIZED without one before the provider verifies
- *   anything, so the one-time code stays unspent; they pass the session's user and ID, and the verified
- *   identity and its display name, to the use case. Their failures
- *   redirect to `/console/account?error=<code>`, and a cancellation in either is `cancelled`. Neither reads,
- *   sets, or deletes the pre-auth cookie, so a pending sign-up survives them.
- * - `reauth`: `confirmReauthentication` with the intent's `target`. On `confirmed`, stores the checks from `target`'s
- *   `createAuthUrl` with a `link` intent carrying the `account_link` token as `target`'s sign-in state, and
- *   redirects to its URL. `reauth_mismatch` and `provider_taken` are the error codes.
- * - `link`: `completeAccountLink` with the intent's token. `linked` redirects to `/console/account?linked=<provider>`;
- *   `identity_taken` and `provider_taken` are the error codes, and a null result is `expired`. A cancellation
- *   leaves the `account_link` session to expire, since its token ended with the round trip.
+ * - Missing or expired state redirects with `error=expired` without verifying
+ *   anything.
+ * - Valid state without `code` ends the round trip as `cancelled`.
+ * - `reauth` and `link` throw `UNAUTHORIZED` without an auth session before
+ *   spending the code, and leave any pre-auth cookie untouched.
  */
 export async function GET(request: RequestEvent<{ provider: IdentityProvider }>): Promise<Response> {
   const { searchParams } = request.url;
@@ -51,13 +32,14 @@ export async function GET(request: RequestEvent<{ provider: IdentityProvider }>)
 }
 
 /**
- * Handles the same callback when the provider handed an ID token to this app's page instead of redirecting with a
- * code, as Telegram's in-app login does: the page submits a native form with `state` and `id_token`. A provider
- * without `SignInProvider.verifyIdToken` answers 405 with `Allow: GET` and reads no state. Otherwise behaves as `GET`,
- * with the form's `state` and `id_token` in place of the query's `state` and `code`, and `verifyIdToken` in place of
- * `verifyCallback`. A body that is not a form counts as one without `state`. Outside development, SvelteKit's CSRF
- * check answers 403 before this runs unless the form comes from the app's own origin, so another site cannot post a
- * token into this browser's round trip.
+ * Handles form-posted ID-token callbacks (such as Telegram in-app login) with
+ * `state` and `id_token` fields.
+ *
+ * - Responds 405 (`Allow: GET`) without reading state for providers that do not
+ *   support ID-token verification.
+ * - Non-form bodies are treated as missing `state`.
+ * - Relies on SvelteKit's CSRF check outside development to block cross-origin
+ *   posts.
  */
 export async function POST(request: RequestEvent<{ provider: IdentityProvider }>): Promise<Response> {
   const provider = signInProviders[request.params.provider];
@@ -111,7 +93,7 @@ async function finishRoundTrip(
     const result = await signInWithIdentity({ db, clock, random }, { ...verified, next: intent.next });
     if (result.status === 'signed_in') {
       setSessionCookie(request.cookies, 'auth', { token: result.token, expiresAt: result.session.expiresAt });
-      return found(sanitizeNext(intent.next, appUrl));
+      return found(sanitizeNext(intent.next));
     }
     setSessionCookie(request.cookies, 'pre_auth', { token: result.token, expiresAt: result.session.expiresAt });
     return found(`${origin}/auth/sign-up`);

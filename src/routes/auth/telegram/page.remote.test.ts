@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ handoff: vi.fn() }));
 
-// The query mock runs the real input schema before the handler, as SvelteKit does at the remote boundary.
 vi.mock('$app/server', () => ({
   query: (schema: { parse(input: unknown): unknown }, handler: (input: unknown) => unknown) =>
     Object.assign(async (input: unknown) => handler(schema.parse(input)), { __: { type: 'query' } }),
