@@ -329,8 +329,8 @@ tests cover it.
   deletes the pre-auth cookie and redirects to `/auth?error=expired`, and
   success sets the auth cookie and the viewer.
 - The GitHub callback, the simulated login, and `submitSignUp` each redirect to
-  `sanitizeNext(next, appUrl)`, whose tests cover every unsafe `next`. Each
-  caller needs one unsafe `next` to show that it applies the function.
+  `sanitizeNext(next)`, whose tests cover every unsafe `next`. Each caller needs
+  one unsafe `next` to show that it applies the function.
 
 Pages and layouts compose remote functions and components, and E2E scenarios
 cover the journeys through them, as [E2E Testing](e2e-testing.md) describes.

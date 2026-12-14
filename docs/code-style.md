@@ -71,17 +71,15 @@ Interface comment (abstraction summary plus caller caveats in a bullet list):
 
 ```typescript
 /**
- * Builds an absolute, same-origin redirect URL from a user-supplied
- * post-sign-in `next` path.
+ * Builds an absolute redirect URL on the configured `APP_URL` origin from a
+ * user-supplied post-sign-in `next` path.
  *
  * Use for every redirect to a user-supplied `next`:
- * - Pass the configured `APP_URL`, not the request URL (whose origin depends
- *   on the `Host` header).
  * - Falls back to `/` when `next` is absent, empty, or does not start with `/`.
  * - Does not otherwise normalize or validate `next`; strings like
- *   `//evil.example` remain paths on `appUrl`'s origin.
+ *   `//evil.example` remain paths on the `APP_URL` origin.
  */
-export function sanitizeNext(next: string | undefined, appUrl: string): string
+export function sanitizeNext(next: string | undefined): string;
 ```
 
 Implementation comment (external quirk):
@@ -160,7 +158,7 @@ Flag a comment only when it fails one of these checks:
 
    ```typescript
    /** Finds a user by ID and returns the user or null. */
-   export function findUserById(id: string): Promise<User | null>
+   export function findUserById(id: string): Promise<User | null>;
    ```
 
    ```typescript
@@ -172,7 +170,7 @@ Flag a comment only when it fails one of these checks:
 
    ```typescript
    /** Queries `users` with a LEFT JOIN on `roles` and caches the row in an LRU map. */
-   export function getUserProfile(id: string): Promise<UserProfile>
+   export function getUserProfile(id: string): Promise<UserProfile>;
    ```
 
 4. **Agent noise**: An implementation comment narrates statements step-by-step,
@@ -189,7 +187,7 @@ Flag a comment only when it fails one of these checks:
    paragraphs or a bullet list.
 
    ```typescript
-   /** Builds an absolute, same-origin redirect URL from a user-supplied post-sign-in `next` path, falling back to `/` when `next` is absent, empty, or does not start with `/`, without otherwise normalizing or validating `next` so strings like `//evil.example` remain paths on `appUrl`'s origin, and requires the configured `APP_URL` rather than the request URL whose origin depends on the `Host` header. */
+   /** Builds an absolute redirect URL on the configured `APP_URL` origin from a user-supplied post-sign-in `next` path, falling back to `/` when `next` is absent, empty, or does not start with `/`, without otherwise normalizing or validating `next` so strings like `//evil.example` remain paths on the `APP_URL` origin. */
    ```
 
 Report only failing comments, one entry per finding:
