@@ -316,10 +316,12 @@ and normalize unexpected failures.
 ## Testing
 
 - Test through the public interface and assert observable results.
+- Cover each input state the function distinguishes, such as missing, empty,
+  valid, and each kind of invalid value, with at least one case.
 - Cover each case once, in the tests of the public function that decides it. The
   tests of `sanitizeNext` cover every unsafe `next`; each caller that redirects
   through it needs one unsafe `next`.
-- Name each test after the behavior it checks.
+- Name each test after the behavior or input state it checks.
 - A bug fix includes a test that reproduces the bug.
 - List modified or deleted existing tests separately in the change report (the
   pull request description).
