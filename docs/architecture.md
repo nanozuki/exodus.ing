@@ -315,24 +315,11 @@ and normalize unexpected failures.
 
 ## Testing
 
-Every exported function has tests of its own that cover the behavior its doc
-comment promises. A caller's tests therefore cover only the caller's own
-decisions: the arguments it passes to an exported function of this project, and
-what it does with each kind of result that function returns or throws, with one
-representative case for each kind. They leave the callee's cases to the callee's
-tests. A function that is not exported has no tests of its own, so its callers'
-tests cover it.
-
-- `submitSignUp` calls `completeSignUp`, whose tests cover taken usernames and
-  spent pending sign-ups. The remote's tests cover what it does with each
-  outcome: a PARAMETER_INVALID field becomes that field's issue, a null result
-  deletes the pre-auth cookie and redirects to `/auth?error=expired`, and
-  success sets the auth cookie and the viewer.
-- The GitHub callback, the simulated login, and `submitSignUp` each redirect to
-  `sanitizeNext(next)`, whose tests cover every unsafe `next`. Each caller needs
-  one unsafe `next` to show that it applies the function.
-
-Pages and layouts compose remote functions and components, and E2E scenarios
-cover the journeys through them, as [E2E Testing](e2e-testing.md) describes.
-Give one a component test only for display logic it decides itself, such as
-`+error.svelte` choosing a title for each status.
+- Test through the public interface and assert observable results.
+- Cover each case once, in the tests of the public function that decides it. The
+  tests of `sanitizeNext` cover every unsafe `next`; each caller that redirects
+  through it needs one unsafe `next`.
+- Name each test after the behavior it checks.
+- A bug fix includes a test that reproduces the bug.
+- List modified or deleted existing tests separately in the change report (the
+  pull request description).

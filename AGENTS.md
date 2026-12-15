@@ -1,7 +1,7 @@
 # Project Instructions
 
-Before designing a feature, deciding where code belongs, or changing or
-reviewing application code, read
+Before designing a feature, deciding where code belongs, changing or reviewing
+application code, or writing or reviewing tests, read
 [Architecture and Development Conventions](docs/architecture.md).
 
 Before writing, editing, or reviewing code, read
@@ -11,8 +11,8 @@ Before changing or reviewing an authentication flow (sign-in, sign-up, or
 linking or unlinking a sign-in method) or its cookies and pre-auth sessions,
 read [Authentication Flows](docs/auth.md).
 
-Before adding E2E coverage or changing its fixtures or execution environment,
-read [E2E Testing](docs/e2e-testing.md).
+Before testing pages, layouts, or components, or changing E2E fixtures or the
+execution environment, read [E2E Testing](docs/e2e-testing.md).
 
 Before changing request-origin configuration or canonical redirects, changing
 the database schema or migrations, or diagnosing production CSRF failures or a
