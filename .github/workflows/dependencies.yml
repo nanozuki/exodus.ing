@@ -1,11 +1,10 @@
 name: Update dependencies
 
 on:
-  # The second run rebases whichever update PR fell behind main after the
-  # other merged; see docs/dependency-updates.md.
+  # Tuesday and Thursday open the staggered update windows; Wednesday and
+  # Friday rebase any PR that fell behind main. See docs/dependency-updates.md.
   schedule:
-    - cron: '17 2 * * 1'
-    - cron: '17 8 * * 1'
+    - cron: '23 0 * * 2-5'
   workflow_dispatch:
 
 permissions:

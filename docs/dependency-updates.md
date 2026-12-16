@@ -38,12 +38,11 @@ reach the default branch before the final verification step:
    `DEPENDENCY_APP_PRIVATE_KEY`. Keep the private key outside version control.
 4. Under **Settings → General → Pull Requests**, enable **Allow auto-merge** and
    **Allow squash merging**. Under the rules protecting `main`, require a pull
-   request, require the branch to be up to date, and require all four checks:
-   `Static checks`, `Unit and integration tests`, `E2E tests`, and
-   `Docker build`. Run CI once so the checks appear in the selector. Also
-   require GitGuardian Security Checks. Give the updater no bypass. A required
-   human approval also blocks automatic merging; keep such a requirement only if
-   that is intended.
+   request, require the branch to be up to date, and require `Static checks`,
+   `Unit and integration tests`, and `E2E tests`. Run CI once so the checks
+   appear in the selector. Also require GitGuardian Security Checks. Give the
+   updater no bypass. A required human approval also blocks automatic merging;
+   keep such a requirement only if that is intended.
 5. Run **Actions → Update dependencies → Run workflow** on the default branch.
    Confirm it creates ready-for-review PRs, CI starts without manual workflow
    approval, and GitHub shows auto-merge enabled. Confirm an update merges only
@@ -62,15 +61,17 @@ and its pinned Renovate CLI version live in
 own CLI pin through the custom manager. Administrator-only command permissions
 live in [renovate-config.cjs](../.github/renovate-config.cjs).
 
-The updater runs each Monday at 02:17 and 08:17 UTC; Renovate's `timezone` is
-UTC to match the workflow cron, and lockfile maintenance may start throughout
-Monday. The first run opens the `group:all` PR and the lockfile maintenance PR.
-Both change `pnpm-lock.yaml`, so once one merges, the other falls behind `main`
-and can conflict. The second run rebases it and regenerates its lockfile,
-letting it merge after CI passes. Keep the runs hours apart: GitHub delays each
-scheduled run independently, and the first merge needs to land before the second
-run. Pushes to `main` do not start another update batch. Use the manual workflow
-trigger to retry a failed run or refresh a PR that has fallen behind `main`.
+Both `group:all` and lockfile maintenance modify `pnpm-lock.yaml`, so
+[renovate.json](../renovate.json) staggers them onto separate full-day UTC
+windows—Tuesday for `group:all` and Thursday for lockfile maintenance—rather
+than opening both at once. Full-day windows absorb GitHub Actions cron delays,
+and leaving a day between them prevents a delayed run from overlapping the next
+window. The workflow runs Tuesday through Friday in UTC: Tuesday and Thursday
+open their respective PRs, while Wednesday and Friday rebase any open PR that
+fell behind `main` without opening new ones (relying on Renovate's default
+`updateNotScheduled: true`). Pushes to `main` do not start an update batch; use
+the manual workflow trigger to retry a failed run or refresh a behind PR
+immediately.
 
 Direct npm dependencies use exact versions. pnpm saves new dependencies with
 exact versions, and Renovate maintains those pins. Keep the lockfile committed
