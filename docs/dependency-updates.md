@@ -38,12 +38,11 @@ reach the default branch before the final verification step:
    `DEPENDENCY_APP_PRIVATE_KEY`. Keep the private key outside version control.
 4. Under **Settings → General → Pull Requests**, enable **Allow auto-merge** and
    **Allow squash merging**. Under the rules protecting `main`, require a pull
-   request, require the branch to be up to date, and require all four checks:
-   `Static checks`, `Unit and integration tests`, `E2E tests`, and
-   `Docker build`. Run CI once so the checks appear in the selector. Also
-   require GitGuardian Security Checks. Give the updater no bypass. A required
-   human approval also blocks automatic merging; keep such a requirement only if
-   that is intended.
+   request, require the branch to be up to date, and require `Static checks`,
+   `Unit and integration tests`, and `E2E tests`. Run CI once so the checks
+   appear in the selector. Also require GitGuardian Security Checks. Give the
+   updater no bypass. A required human approval also blocks automatic merging;
+   keep such a requirement only if that is intended.
 5. Run **Actions → Update dependencies → Run workflow** on the default branch.
    Confirm it creates ready-for-review PRs, CI starts without manual workflow
    approval, and GitHub shows auto-merge enabled. Confirm an update merges only
