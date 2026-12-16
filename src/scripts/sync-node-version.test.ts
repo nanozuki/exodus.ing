@@ -24,23 +24,27 @@ function run(contents: string, mode: string) {
 }
 
 it('check rejects a stale image without modifying the Dockerfile', () => {
-  const contents = 'FROM node:0.0.0-slim AS base\nRUN node --version\n';
+  const contents = 'FROM mirror.gcr.io/library/node:0.0.0-slim AS base\nRUN node --version\n';
   const result = run(contents, '--check');
 
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain(`Dockerfile must use FROM node:${process.versions.node}-slim AS base.`);
+  expect(result.stderr).toContain(
+    `Dockerfile must use FROM mirror.gcr.io/library/node:${process.versions.node}-slim AS base.`,
+  );
   expect(result.contents).toBe(contents);
 });
 
 it('write synchronizes the image and preserves the rest of the Dockerfile', () => {
-  const result = run('FROM node:0.0.0-slim AS base\r\nRUN node --version\r\n', '--write');
+  const result = run('FROM mirror.gcr.io/library/node:0.0.0-slim AS base\r\nRUN node --version\r\n', '--write');
 
   expect(result.status, result.stderr).toBe(0);
-  expect(result.contents).toBe(`FROM node:${process.versions.node}-slim AS base\r\nRUN node --version\r\n`);
+  expect(result.contents).toBe(
+    `FROM mirror.gcr.io/library/node:${process.versions.node}-slim AS base\r\nRUN node --version\r\n`,
+  );
 });
 
 it('check accepts the current runtime version', () => {
-  const contents = `FROM node:${process.versions.node}-slim AS base\n`;
+  const contents = `FROM mirror.gcr.io/library/node:${process.versions.node}-slim AS base\n`;
   const result = run(contents, '--check');
 
   expect(result.status, result.stderr).toBe(0);
@@ -48,26 +52,26 @@ it('check accepts the current runtime version', () => {
 });
 
 it('write is idempotent', () => {
-  const contents = `FROM node:${process.versions.node}-slim AS base\n`;
+  const contents = `FROM mirror.gcr.io/library/node:${process.versions.node}-slim AS base\n`;
   const result = run(contents, '--write');
 
   expect(result.status, result.stderr).toBe(0);
   expect(result.contents).toBe(contents);
 });
 
-it.each(['FROM node:24-slim AS base\n', 'FROM node:0.0.0-slim AS base\nFROM node:1.0.0-slim AS base\n'])(
-  'write rejects the ambiguous or unsupported base image %j',
-  (contents) => {
-    const result = run(contents, '--write');
+it.each([
+  'FROM mirror.gcr.io/library/node:24-slim AS base\n',
+  'FROM mirror.gcr.io/library/node:0.0.0-slim AS base\nFROM mirror.gcr.io/library/node:1.0.0-slim AS base\n',
+])('write rejects the ambiguous or unsupported base image %j', (contents) => {
+  const result = run(contents, '--write');
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/exactly one/);
-    expect(result.contents).toBe(contents);
-  },
-);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/exactly one/);
+  expect(result.contents).toBe(contents);
+});
 
 it('an invalid mode fails without changing the Dockerfile', () => {
-  const contents = 'FROM node:0.0.0-slim AS base\n';
+  const contents = 'FROM mirror.gcr.io/library/node:0.0.0-slim AS base\n';
   const result = run(contents, '--invalid');
 
   expect(result.status).toBe(1);
