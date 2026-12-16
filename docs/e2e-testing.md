@@ -1,9 +1,8 @@
 # E2E Testing
 
-Read this specification when testing pages, layouts, or components, or when
-changing E2E fixtures or the execution environment. It defines the intended
-coverage and lifecycle; compare the suite with the [test cases](#test-cases) to
-identify implementation gaps.
+Read this specification when adding E2E coverage or changing its fixtures or
+execution environment. It defines the intended coverage and lifecycle; compare
+the suite with the [test cases](#test-cases) to identify implementation gaps.
 
 ## Responsibilities
 
@@ -29,13 +28,13 @@ tests. Examples include Markdown parsing and sanitization, invite quota
 calculations, session expiration, duplicate bookmark operations, and atomic
 invitation redemption. Test JSON Feed through HTTP integration tests. Test
 GitHub OAuth with controlled provider responses; ordinary E2E journeys start
-with a prepared session.
+with a prepared session. Add component tests for isolated editor or form
+behavior when browser journeys would otherwise repeat many input combinations.
 
-Pages and layouts compose remote functions and components, and E2E journeys
-cover them. Give one a component test only for display logic it decides itself,
-such as `+error.svelte` choosing a title for each status. Add component tests
-for isolated editor or form behavior when browser journeys would otherwise
-repeat many input combinations.
+Pages and layouts compose remote functions and components, and E2E scenarios
+cover the journeys through them. Give one a component test only for display
+logic it decides itself, such as `+error.svelte` choosing a title for each
+status.
 
 ## Application and authentication
 
