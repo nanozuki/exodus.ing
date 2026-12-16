@@ -16,8 +16,9 @@
   "prFooter": "",
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["* * * * 1"]
+    "schedule": ["* * * * 4"]
   },
+  "schedule": ["* * * * 2"],
   "timezone": "UTC",
   "packageRules": [
     {
