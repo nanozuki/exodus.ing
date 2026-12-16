@@ -31,6 +31,11 @@ GitHub OAuth with controlled provider responses; ordinary E2E journeys start
 with a prepared session. Add component tests for isolated editor or form
 behavior when browser journeys would otherwise repeat many input combinations.
 
+Pages and layouts compose remote functions and components, and E2E scenarios
+cover the journeys through them. Give one a component test only for display
+logic it decides itself, such as `+error.svelte` choosing a title for each
+status.
+
 ## Application and authentication
 
 Build the application once per suite run. Run tests against the compiled
