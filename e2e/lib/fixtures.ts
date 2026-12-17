@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type BrowserContext } from '@playwright/test';
+import { test as base, expect, type Page, type BrowserContext, type TestStepInfo } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
@@ -188,5 +188,13 @@ export const test = base.extend<Fixtures>({
     }
   },
 });
+
+/** Captures a viewport screenshot of `page` and attaches it to the current `test.step`. */
+export async function attachScreenshot(step: TestStepInfo, page: Page, name = 'screenshot'): Promise<void> {
+  await step.attach(name, {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+}
 
 export { expect };

@@ -125,6 +125,7 @@ jobs:
           name: e2e-diagnostics
           path: |
             test-results/
+            playwright-report/
             .direnv/*.log
           include-hidden-files: true
           if-no-files-found: ignore
