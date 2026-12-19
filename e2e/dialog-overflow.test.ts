@@ -3,14 +3,18 @@ import { test, expect, attachScreenshot } from './lib/fixtures';
 test('Username dialog fits its content while opening and typing', async ({ actor }) => {
   const page = await actor('carol');
 
+  await test.step('Open account settings', async (step) => {
+    await page.goto('/console/account');
+    await attachScreenshot(step, page);
+  });
+
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 375, height: 812 },
     { width: 1440, height: 900 },
   ]) {
-    await test.step(`Open, focus, and type in the username dialog at ${viewport.width}x${viewport.height} without overflow`, async (step) => {
+    await test.step(`Resize to ${viewport.width}x${viewport.height} and open, focus, and type in the username dialog without overflow`, async (step) => {
       await page.setViewportSize(viewport);
-      await page.goto('/console/account');
       await page.getByRole('button', { name: '编辑', exact: true }).click();
       const modal = page.getByRole('dialog', { name: '修改用户名' });
       const measure = (frames: number) =>
