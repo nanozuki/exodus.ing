@@ -189,7 +189,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-/** Captures a viewport screenshot of `page` and attaches it to the current `test.step`. */
+/** Captures a viewport screenshot of `page` and attaches it to `step`. */
 export async function attachScreenshot(step: TestStepInfo, page: Page, name = 'screenshot'): Promise<void> {
   await step.attach(name, {
     body: await page.screenshot(),

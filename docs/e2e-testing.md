@@ -45,9 +45,10 @@ file's titles alone. Follow the structure in `e2e/sign-up.test.ts`:
   order as a complete script. Phrase each step title as the action and its
   user-visible outcome (a pure trigger step without a UI change names the event
   itself).
-- **Step screenshots:** Inside each visible step, call
-  `attachScreenshot(step, page)` from `e2e/lib/fixtures.ts` at the step's key
-  visual state. Pass a distinct third argument `name` when a step captures more
+- **Step screenshots:** Inside each step that shows or changes the UI, call
+  `attachScreenshot(step, page)` from `e2e/lib/fixtures.ts` while the step's key
+  visual state is on screen. Scroll below-the-fold elements into view before
+  capturing, and pass a distinct third argument `name` when a step captures more
   than one page or state. Captures use the viewport so screenshots reflect what
   a user sees on screen.
 

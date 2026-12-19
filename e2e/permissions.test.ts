@@ -105,6 +105,7 @@ test('User signs out and loses authenticated access', async ({ actor }) => {
     await expect(page.getByText('登录后方可评论', { exact: true })).toBeVisible();
     await expect(page.locator('#comment-section').getByRole('link', { name: '登录或注册', exact: true })).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
+    await page.locator('#comment-section').scrollIntoViewIfNeeded();
     await attachScreenshot(step, page);
   });
 });

@@ -91,6 +91,7 @@ test('User cancels and saves edits to an existing comment', async ({ actor }) =>
     await other.goto('/a/A25');
     await expect(comment(other, 'C01').getByText('The saved comment edit persists.', { exact: true })).toBeVisible();
     await expect(comment(other, 'C01').getByRole('button', { name: '编辑', exact: true })).toHaveCount(0);
+    await comment(other, 'C01').scrollIntoViewIfNeeded();
     await attachScreenshot(step, other);
   });
 });

@@ -44,15 +44,18 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
   });
 
   await test.step('Visit the homepage and author profile and find the updated title without the old one', async (step) => {
-    for (const list of ['/', '/u/@alice']) {
+    for (const [list, name] of [
+      ['/', 'homepage'],
+      ['/u/@alice', 'author-profile'],
+    ]) {
       await page.goto(list);
       await expect(page.getByRole('link', { name: 'Revised Markdown journey', exact: true })).toHaveAttribute(
         'href',
         path!,
       );
       await expect(page.getByRole('link', { name: 'A new Markdown journey', exact: true })).toHaveCount(0);
+      await attachScreenshot(step, page, name);
     }
-    await attachScreenshot(step, page);
   });
 });
 

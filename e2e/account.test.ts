@@ -32,11 +32,12 @@ test('User updates profile and account identity', async ({ actor }) => {
     await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeFocused();
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(page.locator('input[name^="username/"]')).toHaveValue('carol');
+    await attachScreenshot(step, page, 'reopened-dialog');
     await page.getByRole('button', { name: '取消', exact: true }).click();
     await expect(page.getByText('carol', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText('carol', { exact: true })).toBeVisible();
-    await attachScreenshot(step, page);
+    await attachScreenshot(step, page, 'after-cancel');
   });
 
   await test.step('Dismiss username editing with Escape and an outside click, restoring focus each time', async (step) => {
@@ -44,6 +45,7 @@ test('User updates profile and account identity', async ({ actor }) => {
     const username = page.locator('input[name^="username/"]');
     await trigger.click();
     await expect(username).toBeVisible();
+    await attachScreenshot(step, page, 'dialog-open');
     await page.keyboard.press('Escape');
     await expect(username).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -52,7 +54,7 @@ test('User updates profile and account identity', async ({ actor }) => {
     await page.getByRole('dialog', { name: '修改用户名' }).click({ position: { x: -10, y: -10 } });
     await expect(username).toBeHidden();
     await expect(trigger).toBeFocused();
-    await attachScreenshot(step, page);
+    await attachScreenshot(step, page, 'after-dismiss');
   });
 
   await test.step('Submit an available username and persist the new profile address', async (step) => {
@@ -86,6 +88,7 @@ test('User corrects invalid profile and account input', async ({ actor, db }) =>
     await page.getByRole('button', { name: '更新', exact: true }).click();
     await expect.poll(() => name.evaluate((input) => (input as HTMLInputElement).validity.valueMissing)).toBe(true);
     expect((await db.query('SELECT name FROM "user" WHERE username = $1', ['carol'])).rows[0].name).toBe('Carol');
+    await attachScreenshot(step, page, 'empty-name-rejected');
     await page.reload();
     await expect(name).toHaveValue('Carol');
     await name.fill('Carol Valid');
@@ -93,7 +96,7 @@ test('User corrects invalid profile and account input', async ({ actor, db }) =>
     await expect(page.getByRole('link', { name: 'Carol Valid', exact: true })).toBeVisible();
     await page.reload();
     await expect(name).toHaveValue('Carol Valid');
-    await attachScreenshot(step, page);
+    await attachScreenshot(step, page, 'saved-name');
   });
 
   await test.step('Reject a username beginning with @ while keeping input, then save a valid username', async (step) => {
@@ -229,10 +232,11 @@ test('Identity conflicts stay on their fields and preserve unsaved input', async
     await expect(page.getByText('昵称已存在', { exact: true })).toBeVisible();
     await expect(page.locator('textarea[name^="aboutMe/"]')).toHaveValue('Keep this unsaved biography.');
     expect((await db.query('SELECT name FROM "user" WHERE username = $1', ['carol'])).rows[0].name).toBe('Carol');
-    await attachScreenshot(step, page);
+    await attachScreenshot(step, page, 'conflict-error');
     await page.locator('input[name^="name/"]').fill('Carol Conflict Resolved');
     await page.getByRole('button', { name: '更新', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Carol Conflict Resolved', exact: true })).toBeVisible();
+    await attachScreenshot(step, page, 'conflict-resolved');
   });
 
   await test.step('Reject a taken username on its field while preserving the entered value', async (step) => {
