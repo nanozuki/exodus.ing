@@ -6,7 +6,8 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
   const page = await actor('alice');
   let path: string;
   const source = '# A new Markdown journey\n\nA **formatted** first body.';
-  await test.step('Choose Markdown, preview and publish', async () => {
+
+  await test.step('Create, preview, and publish a Markdown article and view it on its detail page', async () => {
     await page.goto('/u/@alice');
     await page.getByRole('link', { name: '新文章', exact: true }).click();
     await page.getByRole('link', { name: '创建 Markdown 文章', exact: true }).click();
@@ -22,7 +23,8 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
       '/u/@alice',
     );
   });
-  await test.step('Reload, reopen saved source and edit', async () => {
+
+  await test.step('Reload, reopen the saved Markdown source, and persist an edit', async () => {
     await page.reload();
     await articleContent(page, 'A new Markdown journey', 'A formatted first body.');
     await page.getByRole('link', { name: '编辑', exact: true }).first().click();
@@ -38,7 +40,8 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
     await page.reload();
     await articleContent(page, 'Revised Markdown journey', 'The revised body persists.');
   });
-  await test.step('Find the saved article in both lists', async () => {
+
+  await test.step('Visit the homepage and author profile and find the updated title without the old one', async () => {
     for (const list of ['/', '/u/@alice']) {
       await page.goto(list);
       await expect(page.getByRole('link', { name: 'Revised Markdown journey', exact: true })).toHaveAttribute(
@@ -53,23 +56,30 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
 test('Author corrects invalid Markdown before publishing', async ({ actor, db }) => {
   const page = await actor('alice');
   const before = (await db.query('SELECT count(*) FROM article')).rows[0].count;
-  await page.goto('/a/new/edit?contentType=markdown');
-  await page.getByRole('textbox').fill('This body is missing its required title.');
-  await expect(page.getByText('缺少标题', { exact: true })).toBeVisible();
-  await expect(page.getByText('标题为第一个一级标题', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '发布', exact: true })).toBeDisabled();
-  expect((await db.query('SELECT count(*) FROM article')).rows[0].count).toBe(before);
-  await publishMarkdown(page, 'Corrected Markdown title', 'This body is missing its required title.');
-  await articleContent(page, 'Corrected Markdown title', 'This body is missing its required title.');
-  await page.reload();
-  await articleContent(page, 'Corrected Markdown title', 'This body is missing its required title.');
+
+  await test.step('Enter Markdown without a title and keep publishing disabled with validation guidance', async () => {
+    await page.goto('/a/new/edit?contentType=markdown');
+    await page.getByRole('textbox').fill('This body is missing its required title.');
+    await expect(page.getByText('缺少标题', { exact: true })).toBeVisible();
+    await expect(page.getByText('标题为第一个一级标题', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '发布', exact: true })).toBeDisabled();
+    expect((await db.query('SELECT count(*) FROM article')).rows[0].count).toBe(before);
+  });
+
+  await test.step('Add the required title, publish, and persist the corrected article after reloading', async () => {
+    await publishMarkdown(page, 'Corrected Markdown title', 'This body is missing its required title.');
+    await articleContent(page, 'Corrected Markdown title', 'This body is missing its required title.');
+    await page.reload();
+    await articleContent(page, 'Corrected Markdown title', 'This body is missing its required title.');
+  });
 });
 
 test('Author verifies a domain to publish and edit an external article', async ({ actor, db }) => {
   const page = await actor('alice');
   const url = 'https://crows.moe/e2e-original';
   const before = (await db.query('SELECT count(*) FROM article')).rows[0].count;
-  await test.step('Submit with a nonmatching verification code', async () => {
+
+  await test.step('Submit an external article with a nonmatching verification code and fail without creating an article', async () => {
     await page.goto('/a/new/edit');
     await page.getByRole('link', { name: '链接外部文章', exact: true }).click();
     await page.locator('input[name^="url/"]').fill(url);
@@ -84,7 +94,8 @@ test('Author verifies a domain to publish and edit an external article', async (
     await expect(page.locator('input[name^="title/"]')).toHaveValue('Verified external journey');
     expect((await db.query('SELECT count(*) FROM article')).rows[0].count).toBe(before);
   });
-  await test.step('Match the real DNS record and publish', async () => {
+
+  await test.step('Match the DNS TXT record, reload, and publish the external article', async () => {
     await db.query('UPDATE "user" SET verify_code = $1 WHERE username = $2', [
       'g8nlb5qg59n11wh6f7bpgnqc9wb2muaq',
       'alice',
@@ -100,7 +111,8 @@ test('Author verifies a domain to publish and edit an external article', async (
     await articleContent(page, 'Verified external journey');
     await expect(page.getByRole('link', { name: '阅读原文' })).toHaveAttribute('href', url);
   });
-  await test.step('Edit the title and original URL and reload', async () => {
+
+  await test.step('Reject a duplicate title during edit, then save and persist the revised title and URL', async () => {
     await page.getByRole('link', { name: '编辑', exact: true }).click();
     await expect(page.locator('input[name^="url/"]')).toHaveValue(url);
     await expect(page.locator('input[name^="title/"]')).toHaveValue('Verified external journey');
@@ -130,7 +142,8 @@ test('Author creates and follows nested article responses', async ({ actor }) =>
   const page = await actor('alice');
   let first: string;
   let second: string;
-  await test.step('Respond to an existing article', async () => {
+
+  await test.step('Publish a response to an article and link parent and child in both directions', async () => {
     await page.goto('/a/A06');
     await page.locator('#reply-section').getByRole('link', { name: '回应', exact: true }).click();
     await page.getByRole('link', { name: '创建 Markdown 文章', exact: true }).click();
@@ -156,7 +169,8 @@ test('Author creates and follows nested article responses', async ({ actor }) =>
     await articleContent(page, 'First response journey', 'Responding to the original.');
     await page.unroute(remoteQueries);
   });
-  await test.step('Respond to the response and follow direct parents', async () => {
+
+  await test.step('Publish a nested response and keep direct parent links and counts consistent after reloading', async () => {
     await page.locator('#reply-section').getByRole('link', { name: '回应', exact: true }).click();
     await page.getByRole('link', { name: '创建 Markdown 文章', exact: true }).click();
     await expect(page.getByRole('link', { name: 'First response journey', exact: true })).toHaveAttribute(

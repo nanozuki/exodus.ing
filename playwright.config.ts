@@ -6,13 +6,16 @@ import { acquireSuiteLock } from './e2e/lib/suite-lock';
 acquireSuiteLock();
 
 /**
- * Runs the e2e tests fully parallel on two workers, without retries, with a 60-second timeout and global setup. Failed
- * tests keep their traces and screenshots. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, when set, selects the Chromium
- * binary. There is no shared web server; fixtures start a deployment per test.
+ * Configures the E2E suite for parallel execution without retries.
+ *
+ * - Runs on two workers with a 60-second timeout and global setup; fixtures start a deployment per test.
+ * - Writes list output and a static HTML report (`playwright-report/`) with traces recorded for every test; failed
+ *   tests also keep failure screenshots.
+ * - Uses `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, when set, to select the Chromium binary.
  */
 export default defineConfig({
   globalSetup: './e2e/lib/global-setup.ts',
-  reporter: 'list',
+  reporter: [['list'], ['html', { open: 'never' }]],
   testDir: 'e2e',
   // e2e/lib holds the journeys' infrastructure; its tests run in vitest's `tooling` project.
   testIgnore: 'lib/**',
@@ -21,7 +24,7 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   use: {
-    trace: 'retain-on-failure',
+    trace: 'on',
     screenshot: 'only-on-failure',
     launchOptions: {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,

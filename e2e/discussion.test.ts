@@ -7,7 +7,8 @@ test('Two users exchange comments and replies', async ({ actor }) => {
   let first: string;
   let second: string;
   let third: string;
-  await test.step('A posts a multiline comment', async () => {
+
+  await test.step('Carol posts a multiline comment and the comment count increases', async () => {
     await alice.goto('/a/A06');
     first = await postComment(alice, 'A multiline journey comment.\nIts second line remains visible.');
     await expect(comment(alice, first).getByRole('link', { name: 'Carol', exact: true })).toHaveAttribute(
@@ -16,7 +17,8 @@ test('Two users exchange comments and replies', async ({ actor }) => {
     );
     await expect(alice.getByRole('heading', { name: '评论 2', exact: true })).toBeVisible();
   });
-  await test.step('B replies to A, then A replies to B', async () => {
+
+  await test.step('Dave replies to Carol and Carol replies to Dave, updating targets and count', async () => {
     await bob.goto('/a/A06');
     await comment(bob, first!).getByRole('button', { name: '回复', exact: true }).click();
     await expect(bob.getByRole('textbox')).toBeFocused();
@@ -35,7 +37,8 @@ test('Two users exchange comments and replies', async ({ actor }) => {
     await expect(comment(alice, third).getByRole('link', { name: 'Carol', exact: true })).toBeVisible();
     await expect(alice.getByRole('heading', { name: '评论 4', exact: true })).toBeVisible();
   });
-  await test.step('Reload the discussion and follow A’s profile comment link', async () => {
+
+  await test.step('Reload the discussion and follow Carol’s profile comment link back to the article', async () => {
     await alice.reload();
     await expect(comment(alice, first!)).toContainText('Its second line remains visible.');
     await expect(comment(alice, second!)).toContainText('回复 Carol');
@@ -52,8 +55,9 @@ test('Two users exchange comments and replies', async ({ actor }) => {
 test('User cancels and saves edits to an existing comment', async ({ actor }) => {
   const page = await actor('carol');
   const original = 'Great showcase of markdown features.';
-  await page.goto('/a/A25');
-  await test.step('Cancel an edit without changing the original', async () => {
+
+  await test.step('Cancel editing a comment and leave the original text unchanged', async () => {
+    await page.goto('/a/A25');
     await comment(page, 'C01').getByRole('button', { name: '编辑', exact: true }).click();
     await expect(page.getByRole('textbox')).toHaveValue(original);
     await page.getByRole('textbox').fill('This edit will be cancelled.');
@@ -62,7 +66,8 @@ test('User cancels and saves edits to an existing comment', async ({ actor }) =>
     await expect(page.getByRole('textbox')).toHaveValue('');
     await expect(page.getByRole('button', { name: '更新评论', exact: true })).toHaveCount(0);
   });
-  await test.step('Save another edit without adding a comment', async () => {
+
+  await test.step('Save a comment edit and persist the new text without increasing the count', async () => {
     await comment(page, 'C01').getByRole('button', { name: '编辑', exact: true }).click();
     await page.getByRole('textbox').fill('The saved comment edit persists.');
     await page.getByRole('button', { name: '更新评论', exact: true }).click();
@@ -74,10 +79,13 @@ test('User cancels and saves edits to an existing comment', async ({ actor }) =>
     await expect(page.getByRole('button', { name: '回复', exact: true })).toHaveCount(14);
     await expect(page.getByRole('heading', { name: '评论 14', exact: true })).toBeVisible();
   });
-  const other = await actor('dave');
-  await other.goto('/a/A25');
-  await expect(comment(other, 'C01').getByText('The saved comment edit persists.', { exact: true })).toBeVisible();
-  await expect(comment(other, 'C01').getByRole('button', { name: '编辑', exact: true })).toHaveCount(0);
+
+  await test.step('View the edited comment as another user without an edit button', async () => {
+    const other = await actor('dave');
+    await other.goto('/a/A25');
+    await expect(comment(other, 'C01').getByText('The saved comment edit persists.', { exact: true })).toBeVisible();
+    await expect(comment(other, 'C01').getByRole('button', { name: '编辑', exact: true })).toHaveCount(0);
+  });
 });
 
 test.describe('bookmark pagination', () => {
@@ -89,9 +97,11 @@ test.describe('bookmark pagination', () => {
       },
     },
   });
+
   test('User adds and removes a bookmark', async ({ actor }) => {
     const page = await actor('carol');
-    await test.step('Save an article and find it after reloading', async () => {
+
+    await test.step('Bookmark an article, reload, and find it on the second page of bookmarks', async () => {
       await page.goto('/a/A01');
       await page.getByRole('button', { name: '收藏 1', exact: true }).first().click();
       await expect(page.getByRole('button', { name: '已收藏 2', exact: true })).toBeVisible();
@@ -111,7 +121,8 @@ test.describe('bookmark pagination', () => {
       );
       await page.getByRole('link', { name: 'External Article 01', exact: true }).click();
     });
-    await test.step('Remove the bookmark and verify both pages of the saved collection', async () => {
+
+    await test.step('Remove the bookmark, reload, and confirm it disappears from the saved collection', async () => {
       await page.getByRole('button', { name: '已收藏 2', exact: true }).first().click();
       await expect(page.getByRole('button', { name: '收藏 1', exact: true })).toBeVisible();
       await page.reload();
@@ -131,12 +142,15 @@ test.describe('bookmark pagination', () => {
 test('Invalid hidden discussion context reaches the error page', async ({ actor, db }) => {
   const page = await actor('carol');
   const before = (await db.query('SELECT count(*) FROM comment')).rows[0].count;
-  await page.goto('/a/A25');
-  await page.locator('#comment-input').fill('This must not become an orphan comment.');
-  await page.locator('#comment-section input[name^="articleId/"]').evaluate((input) => {
-    (input as HTMLInputElement).value = 'absent';
+
+  await test.step('Submit a comment with a nonexistent article ID and show a 404 without creating a comment', async () => {
+    await page.goto('/a/A25');
+    await page.locator('#comment-input').fill('This must not become an orphan comment.');
+    await page.locator('#comment-section input[name^="articleId/"]').evaluate((input) => {
+      (input as HTMLInputElement).value = 'absent';
+    });
+    await page.getByRole('button', { name: '发表评论', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
+    expect((await db.query('SELECT count(*) FROM comment')).rows[0].count).toBe(before);
   });
-  await page.getByRole('button', { name: '发表评论', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
-  expect((await db.query('SELECT count(*) FROM comment')).rows[0].count).toBe(before);
 });

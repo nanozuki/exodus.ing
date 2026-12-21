@@ -41,7 +41,8 @@ test.describe('public navigation', () => {
 
   test('Visitor browses articles and an author profile', async ({ page }) => {
     const ordered = [...testDataset.articles].reverse();
-    await test.step('Browse the homepage and inspect representative metadata', async () => {
+
+    await test.step('Open the homepage and paginate to the next page without repeating items', async () => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 2 })).toHaveText(
         ordered.slice(0, 20).map((article) => article.title),
@@ -71,7 +72,8 @@ test.describe('public navigation', () => {
         await expect(page.getByRole('heading', { name: article.title, exact: true })).toHaveCount(0);
       }
     });
-    await test.step('Follow an article and its author; paginate both profile tabs', async () => {
+
+    await test.step('Follow an article to its author profile and paginate both tabs across a reload', async () => {
       await page.getByRole('link', { name: 'External Article 01', exact: true }).click();
       await articleContent(page, 'External Article 01');
       await page.getByRole('article').getByRole('link', { name: 'Alice', exact: true }).click();
@@ -113,7 +115,7 @@ test.describe('public navigation', () => {
 });
 
 test('Visitor reads Markdown and external articles', async ({ page }) => {
-  await test.step('Read representative Markdown with a controlled image response', async () => {
+  await test.step('Open a Markdown article and render headings, lists, code, table, and image without duplicating the title', async () => {
     await page.route('https://picsum.photos/seed/exodus/800/400', (route) =>
       route.fulfill({
         contentType: 'image/svg+xml',
@@ -143,7 +145,8 @@ test('Visitor reads Markdown and external articles', async ({ page }) => {
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(800);
   });
-  await test.step('Read an external article and its available interactions', async () => {
+
+  await test.step('Open an external article and show the external notice, original link, and interaction sections', async () => {
     await page.goto('/a/A01');
     await articleContent(page, 'External Article 01');
     await expect(page.getByRole('article').getByRole('link', { name: 'Alice' })).toHaveAttribute('href', '/u/@alice');
@@ -170,29 +173,45 @@ test.describe('empty collections', () => {
       },
     },
   });
+
   test('Reader profiles and empty collections remain usable', async ({ page, actor }) => {
-    await page.goto('/u/@carol');
-    await expect(page.getByRole('heading', { name: 'Carol', exact: true })).toBeVisible();
-    await expect(page.getByText('Enjoys reading long-form essays.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '评论列表', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: '文章列表', exact: true })).toHaveCount(0);
-    await expect(page.getByText('Short comment on article 09.', { exact: true })).toBeVisible();
-    await page.goto('/u/@frank');
-    await expect(page.getByRole('heading', { name: 'Frank', exact: true })).toBeVisible();
-    await expect(page.getByText('暂无评论', { exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
-    const reader = await actor('frank');
-    await reader.goto('/console/bookmarks');
-    await expect(reader.getByText('还没有收藏的文章', { exact: true })).toBeVisible();
-    await expect(reader.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
+    await test.step('Open a reader profile and show comments without an author article tab', async () => {
+      await page.goto('/u/@carol');
+      await expect(page.getByRole('heading', { name: 'Carol', exact: true })).toBeVisible();
+      await expect(page.getByText('Enjoys reading long-form essays.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '评论列表', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '文章列表', exact: true })).toHaveCount(0);
+      await expect(page.getByText('Short comment on article 09.', { exact: true })).toBeVisible();
+    });
+
+    await test.step('Open a profile with no comments and show an empty state without pagination', async () => {
+      await page.goto('/u/@frank');
+      await expect(page.getByRole('heading', { name: 'Frank', exact: true })).toBeVisible();
+      await expect(page.getByText('暂无评论', { exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
+    });
+
+    await test.step('Open bookmarks with no saved articles and show an empty state without pagination', async () => {
+      const reader = await actor('frank');
+      await reader.goto('/console/bookmarks');
+      await expect(reader.getByText('还没有收藏的文章', { exact: true })).toBeVisible();
+      await expect(reader.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
+    });
   });
 });
 
 test('Missing articles and users show a not-found result', async ({ page }) => {
-  for (const path of ['/a/nonexistent-article', '/u/@nonexistent-user']) {
-    await page.goto(path);
+  await test.step('Visit a nonexistent article and show a 404 without exposing another resource', async () => {
+    await page.goto('/a/nonexistent-article');
     await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Alice', exact: true })).toHaveCount(0);
-  }
+  });
+
+  await test.step('Visit a nonexistent user and show a 404 without exposing another resource', async () => {
+    await page.goto('/u/@nonexistent-user');
+    await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Alice', exact: true })).toHaveCount(0);
+  });
 });
