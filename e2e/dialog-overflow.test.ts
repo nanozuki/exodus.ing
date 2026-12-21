@@ -1,11 +1,10 @@
-import { test, expect, attachScreenshot } from './lib/fixtures';
+import { test, expect } from './lib/fixtures';
 
 test('Username dialog fits its content while opening and typing', async ({ actor }) => {
   const page = await actor('carol');
 
-  await test.step('Open account settings', async (step) => {
+  await test.step('Open account settings', async () => {
     await page.goto('/console/account');
-    await attachScreenshot(step, page);
   });
 
   for (const viewport of [
@@ -13,7 +12,7 @@ test('Username dialog fits its content while opening and typing', async ({ actor
     { width: 375, height: 812 },
     { width: 1440, height: 900 },
   ]) {
-    await test.step(`Resize to ${viewport.width}x${viewport.height} and open, focus, and type in the username dialog without overflow`, async (step) => {
+    await test.step(`Resize to ${viewport.width}x${viewport.height} and open, focus, and type in the username dialog without overflow`, async () => {
       await page.setViewportSize(viewport);
       await page.getByRole('button', { name: '编辑', exact: true }).click();
       const modal = page.getByRole('dialog', { name: '修改用户名' });
@@ -50,7 +49,6 @@ test('Username dialog fits its content while opening and typing', async ({ actor
         expect(sample.scrollWidth, `Horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(sample.width);
         expect(sample.scrollHeight, `Vertical overflow at ${viewport.width}px`).toBeLessThanOrEqual(sample.height);
       }
-      await attachScreenshot(step, page);
       await page.getByRole('button', { name: '取消', exact: true }).click();
     });
   }
@@ -59,7 +57,7 @@ test('Username dialog fits its content while opening and typing', async ({ actor
 test('Autofill controls stay aligned inside the username dialog', async ({ actor }) => {
   const page = await actor('carol');
 
-  await test.step('Open the username dialog and keep an injected autofill control aligned without overflow', async (step) => {
+  await test.step('Open the username dialog and keep an injected autofill control aligned without overflow', async () => {
     await page.goto('/console/account');
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     const placement = await page.getByRole('dialog', { name: '修改用户名' }).evaluate((element) => {
@@ -88,6 +86,5 @@ test('Autofill controls stay aligned inside the username dialog', async ({ actor
     expect(Math.abs(placement.actual.y - placement.target.y)).toBeLessThan(1);
     expect(placement.scrollWidth).toBeLessThanOrEqual(placement.width);
     expect(placement.scrollHeight).toBeLessThanOrEqual(placement.height);
-    await attachScreenshot(step, page);
   });
 });

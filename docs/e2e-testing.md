@@ -41,20 +41,14 @@ file's titles alone. Follow the structure in `e2e/sign-up.test.ts`:
 
 - **Test title:** State the journey's purpose in user-visible terms.
 - **Step script:** Wrap browser interactions and assertions in native
-  `test.step(title, async (step) => ...)` blocks so the step titles read in
-  order as a complete script. Phrase each step title as the action and its
-  user-visible outcome (a pure trigger step without a UI change names the event
-  itself).
-- **Step screenshots:** Inside each step that shows or changes the UI, call
-  `attachScreenshot(step, page)` from `e2e/lib/fixtures.ts` while the step's key
-  visual state is on screen. Scroll below-the-fold elements into view before
-  capturing, and pass a distinct third argument `name` when a step captures more
-  than one page or state. Captures use the viewport so screenshots reflect what
-  a user sees on screen.
+  `test.step(title, async () => ...)` blocks so the step titles read in order as
+  a complete script. Phrase each step title as the action and its user-visible
+  outcome (a pure trigger step without a UI change names the event itself).
 
-Every run writes a static HTML report to `playwright-report/` with each
-screenshot nested under its step. Inspect it locally after any passing or
-failing run with `pnpm exec playwright show-report`; CI uploads
+Every run records Playwright traces (`trace: 'on'`) and writes a static HTML
+report to `playwright-report/`. Inspect the report locally after any passing or
+failing run with `pnpm exec playwright show-report`, then open a test's trace to
+step through its rendered page snapshots alongside the step script. CI uploads
 `playwright-report/` only when the E2E job fails.
 
 ## Application and authentication

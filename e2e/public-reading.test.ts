@@ -1,4 +1,4 @@
-import { test, expect, attachScreenshot } from './lib/fixtures';
+import { test, expect } from './lib/fixtures';
 import { testDataset, articleSamples, getAuthor } from '#lib/testing/data.js';
 import { articleContent } from './lib/journeys';
 
@@ -42,7 +42,7 @@ test.describe('public navigation', () => {
   test('Visitor browses articles and an author profile', async ({ page }) => {
     const ordered = [...testDataset.articles].reverse();
 
-    await test.step('Open the homepage and paginate to the next page without repeating items', async (step) => {
+    await test.step('Open the homepage and paginate to the next page without repeating items', async () => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 2 })).toHaveText(
         ordered.slice(0, 20).map((article) => article.title),
@@ -59,7 +59,6 @@ test.describe('public navigation', () => {
       for (const count of [sample.replyCount, sample.commentCount, sample.bookmarkCount]) {
         await expect(item.getByText(String(count), { exact: true })).toBeVisible();
       }
-      await attachScreenshot(step, page, 'page-1');
       await page
         .getByRole('navigation', { name: 'pagination' })
         .getByRole('link', { name: 'Next page', exact: true })
@@ -72,10 +71,9 @@ test.describe('public navigation', () => {
       for (const article of ordered.slice(0, 20)) {
         await expect(page.getByRole('heading', { name: article.title, exact: true })).toHaveCount(0);
       }
-      await attachScreenshot(step, page, 'page-2');
     });
 
-    await test.step('Follow an article to its author profile and paginate both tabs across a reload', async (step) => {
+    await test.step('Follow an article to its author profile and paginate both tabs across a reload', async () => {
       await page.getByRole('link', { name: 'External Article 01', exact: true }).click();
       await articleContent(page, 'External Article 01');
       await page.getByRole('article').getByRole('link', { name: 'Alice', exact: true }).click();
@@ -84,7 +82,6 @@ test.describe('public navigation', () => {
       await expect(page.getByText('Writes about engineering and design systems.', { exact: true })).toBeVisible();
       const articleNames = await page.getByRole('heading', { level: 2 }).allTextContents();
       expect(articleNames).toHaveLength(20);
-      await attachScreenshot(step, page, 'author-profile');
       await page
         .getByRole('navigation', { name: 'pagination' })
         .getByRole('link', { name: 'Next page', exact: true })
@@ -113,13 +110,12 @@ test.describe('public navigation', () => {
       await page.reload();
       await expect(page).toHaveURL('/u/@alice?tab=comments&page=2#list-top');
       await expect(page.getByRole('list')).toHaveText(comments, { useInnerText: true });
-      await attachScreenshot(step, page, 'comments-page-2');
     });
   });
 });
 
 test('Visitor reads Markdown and external articles', async ({ page }) => {
-  await test.step('Open a Markdown article and render headings, lists, code, table, and image without duplicating the title', async (step) => {
+  await test.step('Open a Markdown article and render headings, lists, code, table, and image without duplicating the title', async () => {
     await page.route('https://picsum.photos/seed/exodus/800/400', (route) =>
       route.fulfill({
         contentType: 'image/svg+xml',
@@ -148,10 +144,9 @@ test('Visitor reads Markdown and external articles', async ({ page }) => {
     const image = article.getByRole('img', { name: 'Sample image', exact: true });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(800);
-    await attachScreenshot(step, page);
   });
 
-  await test.step('Open an external article and show the external notice, original link, and interaction sections', async (step) => {
+  await test.step('Open an external article and show the external notice, original link, and interaction sections', async () => {
     await page.goto('/a/A01');
     await articleContent(page, 'External Article 01');
     await expect(page.getByRole('article').getByRole('link', { name: 'Alice' })).toHaveAttribute('href', '/u/@alice');
@@ -163,7 +158,6 @@ test('Visitor reads Markdown and external articles', async ({ page }) => {
     await expect(page.getByRole('heading', { name: '回应', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '评论', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^收藏/ })).toBeVisible();
-    await attachScreenshot(step, page);
   });
 });
 
@@ -181,48 +175,43 @@ test.describe('empty collections', () => {
   });
 
   test('Reader profiles and empty collections remain usable', async ({ page, actor }) => {
-    await test.step('Open a reader profile and show comments without an author article tab', async (step) => {
+    await test.step('Open a reader profile and show comments without an author article tab', async () => {
       await page.goto('/u/@carol');
       await expect(page.getByRole('heading', { name: 'Carol', exact: true })).toBeVisible();
       await expect(page.getByText('Enjoys reading long-form essays.', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: '评论列表', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '文章列表', exact: true })).toHaveCount(0);
       await expect(page.getByText('Short comment on article 09.', { exact: true })).toBeVisible();
-      await attachScreenshot(step, page);
     });
 
-    await test.step('Open a profile with no comments and show an empty state without pagination', async (step) => {
+    await test.step('Open a profile with no comments and show an empty state without pagination', async () => {
       await page.goto('/u/@frank');
       await expect(page.getByRole('heading', { name: 'Frank', exact: true })).toBeVisible();
       await expect(page.getByText('暂无评论', { exact: true })).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
-      await attachScreenshot(step, page);
     });
 
-    await test.step('Open bookmarks with no saved articles and show an empty state without pagination', async (step) => {
+    await test.step('Open bookmarks with no saved articles and show an empty state without pagination', async () => {
       const reader = await actor('frank');
       await reader.goto('/console/bookmarks');
       await expect(reader.getByText('还没有收藏的文章', { exact: true })).toBeVisible();
       await expect(reader.getByRole('navigation', { name: 'pagination' })).toHaveCount(0);
-      await attachScreenshot(step, reader);
     });
   });
 });
 
 test('Missing articles and users show a not-found result', async ({ page }) => {
-  await test.step('Visit a nonexistent article and show a 404 without exposing another resource', async (step) => {
+  await test.step('Visit a nonexistent article and show a 404 without exposing another resource', async () => {
     await page.goto('/a/nonexistent-article');
     await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Alice', exact: true })).toHaveCount(0);
-    await attachScreenshot(step, page);
   });
 
-  await test.step('Visit a nonexistent user and show a 404 without exposing another resource', async (step) => {
+  await test.step('Visit a nonexistent user and show a 404 without exposing another resource', async () => {
     await page.goto('/u/@nonexistent-user');
     await expect(page.getByRole('heading', { name: 'Error: 404', exact: true })).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Alice', exact: true })).toHaveCount(0);
-    await attachScreenshot(step, page);
   });
 });
