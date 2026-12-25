@@ -88,13 +88,14 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
     await cp(new URL('./', import.meta.url), join(root, 'src/scripts/lib'), { recursive: true });
     await cp(new URL('../../lib/', import.meta.url), join(root, 'src/lib'), { recursive: true });
     await cp(new URL('../../../flake.lock', import.meta.url), join(root, 'flake.lock'));
+    await cp(new URL('../../../flake.workaround.nix', import.meta.url), join(root, 'flake.workaround.nix'));
     await cp(new URL('../../../drizzle.config.ts', import.meta.url), join(root, 'drizzle.config.ts'));
     const flake = await readFile(new URL('../../../flake.nix', import.meta.url), 'utf8');
     await writeFile(join(root, 'flake.nix'), flake.replace(/port = \d+;/, `port = ${port};`));
     await cp(new URL('../../../package.json', import.meta.url), join(root, 'package.json'));
     await symlink(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(root, 'node_modules'));
     await exec('git', ['init', '-q', root]);
-    await exec('git', ['-C', root, 'add', 'flake.nix', 'flake.lock']);
+    await exec('git', ['-C', root, 'add', 'flake.nix', 'flake.lock', 'flake.workaround.nix']);
     process.env.PGPORT = String(port);
     const { ensureDatabase, resetDatabase } = await import(
       pathToFileURL(join(root, 'src/scripts/lib/database.ts')).href
