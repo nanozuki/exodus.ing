@@ -34,6 +34,11 @@
           ...
         }:
         {
+          _module.args.pkgs = import inputs.nixpkgs {
+            inherit system;
+            overlays = [ (import ./flake.workaround.nix) ];
+          };
+
           process-compose.pg = {
             imports = [ inputs.services-flake.processComposeModules.default ];
             cli = {
