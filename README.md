@@ -139,7 +139,7 @@ and can also be started manually. Its jobs run in parallel on separate runners:
 
 | Job      | Required check             | Scope                                                         |
 | -------- | -------------------------- | ------------------------------------------------------------- |
-| `check`  | Static checks              | Prettier, ESLint, type checks, and Node version consistency   |
+| `check`  | Static checks              | Prettier, ESLint, type checks, Node version, and migrations   |
 | `docker` | Docker build               | Build the production Docker image                             |
 | `test`   | Unit and integration tests | Vitest (including browser tests) and script integration tests |
 | `e2e`    | E2E tests                  | Playwright journeys against a production build                |

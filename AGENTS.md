@@ -18,6 +18,9 @@ Before changing request-origin configuration or canonical redirects, changing
 the database schema or migrations, or diagnosing production CSRF failures or a
 failed release, read [Deployment](docs/deployment.md).
 
+Before claiming work is done, run `pnpm verify` until it passes. Use
+`pnpm check` for fast static checks while iterating.
+
 ## Documentation
 
 When creating or updating files under `docs/` or `AGENTS.md`, use the
