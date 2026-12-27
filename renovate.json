@@ -26,10 +26,12 @@
       "allowedVersions": "<7"
     },
     {
+      "description": "Exclude 7-hex-digit commit snapshots: semver ranks them above later RCs (e.g. rc.5-<hash> > rc.6) and would downgrade.",
       "matchPackageNames": ["drizzle-orm", "drizzle-kit"],
       "allowedVersions": "!/-[0-9a-f]{7}$/"
     },
     {
+      "description": "Match lockFileMaintenance so branch-level tasks apply regardless of the PR's first upgrade; keep the Dockerfile manager disabled.",
       "matchUpdateTypes": ["lockFileMaintenance"],
       "postUpgradeTasks": {
         "commands": ["nix develop --command node src/scripts/sync-node-version.ts --write"],

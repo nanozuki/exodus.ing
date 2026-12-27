@@ -1,8 +1,9 @@
 name: Update dependencies
 
 on:
-  # Tuesday and Thursday open the staggered update windows; Wednesday and
-  # Friday rebase any PR that fell behind main. See docs/dependency-updates.md.
+  # Both group:all (Tuesday) and lockFileMaintenance (Thursday) touch pnpm-lock.yaml, so
+  # stagger them across full-day UTC windows to avoid overlap and absorb cron delays;
+  # Wednesday and Friday rebase any open PR that fell behind main.
   schedule:
     - cron: '23 0 * * 2-5'
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
           APP_PRIVATE_KEY: ${{ secrets.DEPENDENCY_APP_PRIVATE_KEY }}
         run: |
           if [[ -z "$APP_ID" || -z "$APP_PRIVATE_KEY" ]]; then
-            echo 'Configure DEPENDENCY_APP_ID and DEPENDENCY_APP_PRIVATE_KEY; see docs/dependency-updates.md.' >&2
+            echo 'Configure DEPENDENCY_APP_ID and DEPENDENCY_APP_PRIVATE_KEY.' >&2
             exit 1
           fi
 
@@ -49,6 +50,8 @@ jobs:
           nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate-config-validator --strict --no-global renovate.json
           nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate-config-validator --strict .github/renovate-config.cjs
 
+      # Use a GitHub App token rather than GITHUB_TOKEN so update PRs trigger CI
+      # without manual approval and merges trigger deployment.
       - name: Create installation token
         id: app-token
         uses: actions/create-github-app-token@v3.5.0

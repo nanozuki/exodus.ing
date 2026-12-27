@@ -160,9 +160,8 @@ and deploys the application using the internal HTTP health check configured in
 `fly.toml`. It does not rerun the CI test suites. Deployments are serialized and
 are not interrupted by later pushes.
 
-Scheduled dependency updates use Renovate and GitHub auto-merge. Follow
-[Dependency updates](docs/dependency-updates.md) to configure the GitHub App,
-enable merging, or repair a failed update PR.
+Scheduled dependency updates use Renovate and GitHub auto-merge. Disable
+auto-merge on a failing update PR before pushing a repair that needs review.
 
 ## Stack
 
