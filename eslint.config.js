@@ -34,6 +34,6 @@ export default [
     },
   },
   {
-    ignores: ['dist/'],
+    ignores: ['dist/', 'docs/sveltekit-latest-compare/'],
   },
 ];

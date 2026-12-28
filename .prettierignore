@@ -8,4 +8,5 @@ yarn.lock
 bun.lock
 bun.lockb
 migrations/
+docs/sveltekit-latest-compare/
 
