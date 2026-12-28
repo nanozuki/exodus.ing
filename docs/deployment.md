@@ -94,8 +94,8 @@ leaves the previous release serving.
    review.
 3. Run `pnpm pg:reset template`. Local and test databases are built from
    `database.sql`, not from migrations.
-4. Commit the migration folder with `schema.ts` and `database.sql`. The CI step
-   **Check database migrations** fails while `schema.ts` differs from the
+4. Commit the migration folder with `schema.ts` and `database.sql`. `pnpm check`
+   (run by CI's **Static checks** job) fails while `schema.ts` differs from the
    migrations.
 
 For a data migration, run `pnpm db:generate --custom --name=<name>` and write

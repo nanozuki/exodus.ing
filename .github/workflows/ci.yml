@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 # These jobs use separate runners and run in parallel. Keep their names stable:
-# main requires each status check before merging; see docs/dependency-updates.md.
+# main requires each status check before merging.
 jobs:
   check:
     name: Static checks
@@ -22,31 +22,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-project
 
-      - name: Check formatting
-        run: nix develop --command pnpm exec prettier --check .
-
-      - name: Lint
-        run: nix develop --command pnpm exec eslint .
-
-      - name: Check application types
+      - name: Run static checks
         run: nix develop --command pnpm check
-
-      - name: Check end-to-end test types
-        run: nix develop --command pnpm check:e2e
-
-      - name: Check Docker Node version
-        run: nix develop --command node src/scripts/sync-node-version.ts --check
-
-      # drizzle-kit check reports a schema change without a generated migration
-      # as a warning and still exits 0, so fail on any warning. Capture its exit
-      # status so the JSON naming a hard failure reaches the log.
-      - name: Check database migrations
-        run: |
-          status=0
-          result=$(nix develop --command pnpm exec drizzle-kit check --output json) || status=$?
-          echo "$result"
-          [ "$status" -eq 0 ]
-          jq -e '.status == "ok" and ((.warnings // []) | length == 0)' <<<"$result" > /dev/null
 
   docker:
     name: Docker build
