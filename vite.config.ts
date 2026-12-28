@@ -12,8 +12,7 @@ import { defineConfig } from 'vitest/config';
  * project runs `*.svelte.{test,spec}` files in headless Chromium, excluding `src/lib/server`; the `app` project runs
  * the other `src` test and spec files, excluding `src/scripts`, in Node, including repository integration and use-case
  * unit tests, with timeouts that cover local database provisioning. The `tooling` project runs tests in `src/scripts`
- * and `e2e/lib` serially in Node, with timeouts that cover real processes and cold Nix starts. `vitest-setup-client.ts`
- * is not registered as a setup file.
+ * and `e2e/lib` serially in Node, with timeouts that cover real processes and cold Nix starts.
  */
 export default defineConfig({
   plugins: [

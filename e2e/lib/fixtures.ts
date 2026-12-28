@@ -3,16 +3,23 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Client } from 'pg';
+import postgres from 'postgres';
 import { ensureDatabase, resetDatabase } from '../../src/scripts/lib/database';
 import { testDataset } from '#lib/testing/data.js';
 import { databaseSuffix } from './names';
 
-type Scenario = { prepare: (db: Client) => Promise<void> };
+type TestDatabase = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: <T extends Record<string, any> = Record<string, any>>(
+    text: string,
+    values?: unknown[],
+  ) => Promise<{ rows: T[] }>;
+};
+type Scenario = { prepare: (db: TestDatabase) => Promise<void> };
 type PendingSignUp = { subject: string; displayName?: string; username?: string; name?: string; next?: string };
 type Fixtures = {
   scenario: Scenario;
-  db: Client;
+  db: TestDatabase;
   sessions: Map<string, string>;
   app: string;
   actor: (username: string) => Promise<Page>;
@@ -49,15 +56,20 @@ export const test = base.extend<Fixtures>({
     const suffix = databaseSuffix(info.title);
     const database = `exodus-${suffix}`;
     info.annotations.push({ type: 'database', description: database });
-    const db = new Client({ database, connectionTimeoutMillis: 5000 });
+    const sql = postgres({ database, max: 1, connect_timeout: 5 });
+    const db: TestDatabase = {
+      async query<T extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]) {
+        const rows = await sql.unsafe(text, values as postgres.ParameterOrJSON<never>[]);
+        return { rows: [...rows] as unknown as T[] };
+      },
+    };
     try {
       await resetDatabase(suffix);
       await ensureDatabase(suffix);
-      await db.connect();
       await scenario.prepare(db);
       await use(db);
     } finally {
-      await db.end();
+      await sql.end();
       if (info.status === 'passed') {
         await resetDatabase(suffix);
       } else {

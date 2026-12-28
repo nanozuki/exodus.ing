@@ -1,8 +1,8 @@
 import { tArticle, tBookmark, tComment, tInviteCode, tSession, tUser, tUserRole } from '#lib/server/db/schema.js';
 import { sql } from 'drizzle-orm/sql';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { testDataset } from '#lib/testing/data.js';
-import type { Client } from 'pg';
+import type { Sql } from 'postgres';
 
 /**
  * Replaces all application data in `client`'s database with the shared test dataset in one transaction.
@@ -10,7 +10,7 @@ import type { Client } from 'pg';
  * - Resets the `invite_code` ID sequence to match the seeded rows.
  * - The caller retains ownership of `client` and must close it.
  */
-export async function seedE2EData(client: Client): Promise<void> {
+export async function seedE2EData(client: Sql): Promise<void> {
   const { users, articles, comments, bookmarks, userRoles, inviteCodes } = testDataset;
   const db = drizzle({ client });
   await db.transaction(async (tx) => {

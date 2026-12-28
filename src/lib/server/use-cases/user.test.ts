@@ -63,7 +63,7 @@ async function rowVersion(identity: { provider: string; subject: string }): Prom
   const result = await database.db.execute<{ xmin: string }>(
     sql`SELECT xmin::text FROM user_identity WHERE provider = ${identity.provider} AND subject = ${identity.subject}`,
   );
-  return result.rows[0].xmin;
+  return result[0].xmin;
 }
 
 async function startSignUp(

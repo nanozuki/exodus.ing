@@ -80,7 +80,7 @@ migration, or diagnosing a failed release. For drizzle-kit behavior, such as
 rename prompts or migrations from several branches, use the `drizzle` skill.
 
 Production schema changes ship as migration folders in `migrations/`. Each
-deploy runs `drizzle-kit migrate` as the Fly.io release command, on a release
+deploy runs `node build/migrate.js` as the Fly.io release command, on a release
 machine with the new image, before any application machine is replaced. It
 applies, in one transaction, every folder whose name has no row in
 `drizzle.__drizzle_migrations`. A failure rolls back, stops the deploy, and

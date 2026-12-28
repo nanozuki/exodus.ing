@@ -6,7 +6,7 @@
 //   the names match the production database created before drizzle 1.0.
 
 import { index, integer, jsonb, pgTable, text, uniqueIndex, primaryKey, timestamp, serial } from 'drizzle-orm/pg-core';
-import { type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { ArticleContentType } from '#lib/models/article.js';
 import type { PreAuthPurpose } from '#lib/models/session.js';
 import type { IdentityProvider } from '#lib/models/user.js';
@@ -147,7 +147,7 @@ export const tUserRole = pgTable(
 );
 
 /** Transaction contexts stay inside repository operations. */
-export type AppDatabase = NodePgDatabase;
+export type AppDatabase = PostgresJsDatabase;
 
 export type ArticleRow = typeof tArticle.$inferSelect;
 

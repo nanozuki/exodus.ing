@@ -9,8 +9,8 @@ it('isolates concurrent clones, preserves connection environment, and closes onl
   let second: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
   try {
     second = await createTestDatabase('Same suite: spaces / unicode 测试');
-    const firstName = (await first.db.execute<{ name: string }>(sql`select current_database() as name`)).rows[0].name;
-    const secondName = (await second.db.execute<{ name: string }>(sql`select current_database() as name`)).rows[0].name;
+    const firstName = (await first.db.execute<{ name: string }>(sql`select current_database() as name`))[0].name;
+    const secondName = (await second.db.execute<{ name: string }>(sql`select current_database() as name`))[0].name;
     expect(firstName).not.toBe(secondName);
     await first.db.delete(tUser);
     expect(await second.db.$count(tUser)).toBe(6);
@@ -20,7 +20,7 @@ it('isolates concurrent clones, preserves connection environment, and closes onl
     const databases = await second.db.execute<{ datname: string }>(
       sql`select datname from pg_database where datname = ${firstName}`,
     );
-    expect(databases.rows).toEqual([]);
+    expect(databases).toEqual([]);
     expect(await second.db.$count(tUser)).toBe(6);
   } finally {
     await first.close();

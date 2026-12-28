@@ -32,7 +32,7 @@ describe('getConfig', () => {
         user: 'exodus',
         password: 'secret',
         database: 'exodus',
-        enableChannelBinding: false,
+        channelBinding: 'disable',
       },
     });
   });
@@ -60,11 +60,11 @@ describe('getConfig', () => {
   );
 
   it.each([
-    ['prefer', true],
-    ['require', true],
-    ['disable', false],
-    [undefined, false],
-  ])('maps PGCHANNELBINDING %j to channel binding %j', (PGCHANNELBINDING, enabled) => {
-    expect(getConfig({ ...env, PGCHANNELBINDING }).database.enableChannelBinding).toBe(enabled);
+    ['prefer', 'prefer'],
+    ['require', 'require'],
+    ['disable', 'disable'],
+    [undefined, 'disable'],
+  ])('maps PGCHANNELBINDING %j to channel binding %j', (PGCHANNELBINDING, channelBinding) => {
+    expect(getConfig({ ...env, PGCHANNELBINDING }).database.channelBinding).toBe(channelBinding);
   });
 });

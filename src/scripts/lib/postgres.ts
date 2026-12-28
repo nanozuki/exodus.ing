@@ -6,7 +6,7 @@ import { mkdir, readFile, realpath, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Client } from 'pg';
+import postgres from 'postgres';
 
 const exec = promisify(execFile);
 
@@ -85,17 +85,16 @@ export async function ensurePostgres(): Promise<void> {
   }
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const client = new Client({ database: 'postgres', connectionTimeoutMillis: 1000 });
+    const client = postgres({ database: 'postgres', max: 1, connect_timeout: 1 });
     try {
-      await client.connect();
-      const result = await client.query('SHOW data_directory');
-      if ((await realpath(result.rows[0].data_directory)) !== (await realpath(new URL('pg/', stateDir)))) {
+      const [row] = await client`SHOW data_directory`;
+      if ((await realpath(row.data_directory)) !== (await realpath(new URL('pg/', stateDir)))) {
         throw new Error('The configured connection belongs to another PostgreSQL cluster.');
       }
       return;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (!['ECONNREFUSED', '57P03', 'ECONNRESET'].includes(code ?? '') || Date.now() >= deadline) {
+      if (!['ECONNREFUSED', '57P03', 'ECONNRESET', 'CONNECT_TIMEOUT'].includes(code ?? '') || Date.now() >= deadline) {
         throw new Error('PostgreSQL is unavailable; inspect .direnv/pg-process-compose.log.', { cause: error });
       }
     } finally {
