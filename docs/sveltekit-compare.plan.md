@@ -106,7 +106,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 - **代码风格**：新项目为
   `useTabs: true`、`trailingComma: 'none'`、`printWidth: 100`；当前项目使用空格缩进、默认尾逗号、`printWidth: 120`，并增加了 Markdown `printWidth: 80` + `proseWrap: "always"` 覆盖。
 
-### 6. `.prettierignore`
+### 6. `.prettierignore` （已完成）
 
 - 新项目忽略 `/static/` 和 `/drizzle/`；当前项目忽略 `migrations/`，不忽略
   `/static/`。

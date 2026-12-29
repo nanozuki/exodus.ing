@@ -1,5 +1,5 @@
-# .prettierignore excludes package-manager lockfiles and migrations from formatting. Prettier also skips everything
-# .gitignore excludes.
+# .prettierignore excludes package-manager lockfiles, static assets, and migrations from formatting. Prettier also skips
+# everything .gitignore excludes.
 
 # Package Managers
 package-lock.json
@@ -7,6 +7,9 @@ pnpm-lock.yaml
 yarn.lock
 bun.lock
 bun.lockb
-migrations/
-docs/sveltekit-latest-compare/
+
+# Miscellaneous
+/static/
+/migrations/
+/docs/sveltekit-latest-compare/
 
