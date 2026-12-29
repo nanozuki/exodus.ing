@@ -111,26 +111,26 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 - 新项目忽略 `/static/` 和 `/drizzle/`；当前项目忽略 `migrations/`，不忽略
   `/static/`。
 
-### 7. `.gitignore`
+### 7. `.gitignore` （已完成）
 
 - 新项目多了 `.cloudflare`；当前项目多了
   `playwright-report`、`.direnv/`、`.envrc`、`.idea/`、`.vscode/`、`.claude/worktrees/`、`*.sqlite`，且写的是
   `.wrangler/`（带斜杠）。
 
-### 8. `pnpm-workspace.yaml`
+### 8. `pnpm-workspace.yaml` （已完成）
 
 - 两者都有 `allowBuilds: { esbuild: true }` 和 `engineStrict: true`。
 - 当前项目更严格，额外配置了
   `saveExact: true`、`minimumReleaseAge: 4320`、`minimumReleaseAgeStrict: true`
   以及 `permissions.drizzle-kit.skills: true`。
 
-### 9. `.vscode/extensions.json` 与 `.vscode/settings.json`
+### 9. `.vscode/extensions.json` 与 `.vscode/settings.json` （已完成）
 
 - 新项目内置了 VS Code 推荐扩展（Svelte、Prettier、ESLint、Tailwind）和
   `"*.css": "tailwindcss"` 关联。
 - 当前项目在 `.gitignore` 中忽略了整个 `.vscode/` 目录，未提交编辑器配置。
 
-### 10. `.env` / `.env.example` 与 `src/env.ts`
+### 10. `.env` / `.env.example` 与 `src/env.ts` （已完成）（已完成）
 
 - 新项目引入了 SvelteKit 3 的 **`src/env.ts`**，通过 `@sveltejs/kit/env` 的
   `defineEnvVars(...)` 声明环境变量，并在业务代码中通过 `$app/env/private`
@@ -140,7 +140,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   `.envrc`（direnv）管理本地环境变量，并在 `src/lib/server/config.ts` 用 `zod`
   解析 `process.env`。
 
-### 11. `drizzle.config.ts` 与 `src/lib/server/db/index.ts`
+### 11. `drizzle.config.ts` 与 `src/lib/server/db/index.ts` （已完成）
 
 - **驱动与连接方式**：新项目使用 `postgres`（`postgres.js`）+ `DATABASE_URL`
   连接串，在模块顶层直接实例化导出 `db`，且 `drizzle.config.ts` 开启了
@@ -150,7 +150,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   指定了 `out: './migrations'`、`schemaFilter: ['public']` 和 Neon `-pooler`
   替换逻辑，未设 `strict: true`。
 
-### 12. `playwright.config.ts`
+### 12. `playwright.config.ts` （已完成）
 
 - 新项目极简，使用 `webServer`（`build && preview`）和
   `testMatch: '**/*.e2e.{ts,js}'`（把 E2E 测试就近放在 `src/routes/` 下）。
@@ -158,7 +158,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   和 fixture 启动独立部署，并配置了
   `workers: 2`、HTML 报告、trace/screenshot 及 Nix Chromium 路径。
 
-### 13. `src/app.html`
+### 13. `src/app.html` （已完成）
 
 - 新项目新增了
   **`<meta name="text-scale" content="scale" />`**（响应系统字体缩放偏好），且不在
@@ -168,12 +168,12 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   中声明了多套 `%sveltekit.assets%` 图标、`manifest.webmanifest`、JSON Feed 和
   `og:site_name`。
 
-### 14. `src/app.d.ts`
+### 14. `src/app.d.ts` （已完成）
 
 - 结构一致（`declare global { namespace App { ... } } export {};`）。当前项目填充了
   `App.Error`、`App.Locals` 并声明了 `virtual:icons/*` 和 `~icons/*` 模块类型。
 
-### 15. `src/lib/index.ts`
+### 15. `src/lib/index.ts` （已完成）
 
 - 新项目提供了占位文件以对应 `package.json` 中的 `"#lib": "./src/lib/index.js"`
   入口；当前项目 `package.json` 虽然保留了这条映射，但实际没有
