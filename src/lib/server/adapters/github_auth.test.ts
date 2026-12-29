@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitHubSignIn } from './github_auth';
 import type { Config } from '#lib/server/config.js';
+import { expectStringContaining } from '#lib/testing/matchers.js';
 
 const config = { githubClientId: 'id', githubClientSecret: 'secret', appUrl: 'https://app.test' } as Config;
 const checks = { state: 'state', codeVerifier: 'v'.repeat(43) };
@@ -40,7 +41,7 @@ function externalError(cause: string) {
     body: {
       detail: {
         tag: 'EXTERNAL_API_ERROR',
-        value: { operation: 'GitHub 登录', message: expect.stringContaining(cause) },
+        value: { operation: 'GitHub 登录', message: expectStringContaining(cause) },
       },
     },
   };

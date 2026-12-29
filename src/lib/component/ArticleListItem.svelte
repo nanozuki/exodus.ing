@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import MdiCalendar from '~icons/mdi/calendar';
   import MdiReply from '~icons/mdi/reply';
   import MdiReplyOutline from '~icons/mdi/reply-outline';
@@ -20,30 +21,33 @@
 
 <article>
   {#if article.contentType === 'markdown'}
-    <a href="/a/{article.id}">
+    <a href={resolve('/a/[articleId]', { articleId: article.id })}>
       <h2 class="font-serif font-bold">
         {article.title}
       </h2>
     </a>
   {:else}
     <h2 class="font-serif font-bold">
-      <a href={article.content} target="_blank" rel="noopener noreferrer" class="text-accent-alt">
+      <a href={article.content} target="_blank" rel="external noopener noreferrer" class="text-accent-alt">
         <MdiLinkVariant class="inline" />
       </a>
-      <a href="/a/{article.id}">{article.title}</a>
+      <a href={resolve('/a/[articleId]', { articleId: article.id })}>{article.title}</a>
     </h2>
   {/if}
   {#if article.replyTo}
-    <p class="text-subtle bg-accent-alt/10 px-2xs w-fit">
+    <p class="w-fit bg-accent-alt/10 px-2xs text-subtle">
       <MdiReply style="display: inline; vertical-align: text-top;" />
       <UserBadge user={article.replyTo.author} />
       的
-      <a class="text-text inline font-serif font-bold underline" href={`/a/${article.replyTo.id}`}>
+      <a
+        class="inline font-serif font-bold text-text underline"
+        href={resolve('/a/[articleId]', { articleId: article.replyTo.id })}
+      >
         {article.replyTo.title}
       </a>
     </p>
   {/if}
-  <div class="gap-x-2xs flex flex-wrap items-center text-sm">
+  <div class="flex flex-wrap items-center gap-x-2xs text-sm">
     <UserBadge user={article.author} />
     <div class={info}>
       <MdiCalendar /><span>{format(article.createdAt, 'yyyy-MM-dd')}</span>

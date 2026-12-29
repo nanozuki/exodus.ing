@@ -35,7 +35,7 @@ export class GoogleSignIn implements SignInProvider {
         this.discovered = undefined;
         return throwError('EXTERNAL_API_ERROR', {
           operation: 'Google OIDC 发现',
-          message: e instanceof Error && 'code' in e ? `${e.code}: ${e.message}` : String(e),
+          message: e instanceof Error && 'code' in e ? `${String(e.code)}: ${e.message}` : String(e),
         });
       });
     return this.discovered;
@@ -103,7 +103,7 @@ export class GoogleSignIn implements SignInProvider {
     } catch (e) {
       return throwError('EXTERNAL_API_ERROR', {
         operation: 'Google 登录',
-        message: e instanceof Error && 'code' in e ? `${e.code}: ${e.message}` : String(e),
+        message: e instanceof Error && 'code' in e ? `${String(e.code)}: ${e.message}` : String(e),
       });
     }
   }

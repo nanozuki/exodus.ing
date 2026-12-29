@@ -59,7 +59,7 @@
   });
 </script>
 
-<nav class="gap-xs flex flex-row items-center" aria-label="pagination">
+<nav class="flex flex-row items-center gap-xs" aria-label="pagination">
   <ButtonLink
     class="h-8 w-8 p-0.5"
     variant={hasPrev ? 'normal' : 'disabled'}
@@ -69,9 +69,9 @@
   >
     <MdiChevronLeft class="size-6" />
   </ButtonLink>
-  {#each pageItems as item}
+  {#each pageItems as item, i (item === 'ellipsis' ? `ellipsis-${i}` : item)}
     {#if item === 'ellipsis'}
-      <div class="text-text grid h-8 items-center justify-center">
+      <div class="grid h-8 items-center justify-center text-text">
         <span>/</span>
       </div>
     {:else}

@@ -2,13 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 const mocks = vi.hoisted(() => ({
-  getConfig: vi.fn(),
+  appUrl: vi.fn<() => string>(),
   validateSession: vi.fn(),
   findUser: vi.fn(),
   roles: vi.fn(),
 }));
 
-vi.mock('#lib/server/config.js', () => ({ getConfig: mocks.getConfig }));
+vi.mock('#lib/server/config.js', () => ({
+  config: {
+    get appUrl() {
+      return mocks.appUrl();
+    },
+  },
+}));
 
 vi.mock('#lib/server/registry.js', () => ({ db: {} }));
 
@@ -32,7 +38,7 @@ const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.getConfig.mockReturnValue({ appUrl: 'https://app.test/' });
+  mocks.appUrl.mockReturnValue('https://app.test/');
 });
 
 it.each([
@@ -54,7 +60,7 @@ it.each([
 it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.example', '.evil.example'])(
   'keeps next %j on the app host',
   (next) => {
-    mocks.getConfig.mockReturnValue({ appUrl: 'https://app.test' });
+    mocks.appUrl.mockReturnValue('https://app.test');
     expect(new URL(sanitizeNext(next)).host).toBe('app.test');
   },
 );

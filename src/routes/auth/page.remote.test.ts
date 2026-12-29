@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  cookies: { set: vi.fn() },
+  cookies: { set: vi.fn<(name: string, value: string, opts?: unknown) => void>() },
   github: { createAuthUrl: vi.fn() },
   google: { createAuthUrl: vi.fn() },
   telegram: { createAuthUrl: vi.fn() },
@@ -20,7 +20,7 @@ vi.mock('#lib/server/registry.js', () => ({
 }));
 
 vi.mock('#lib/server/repositories/user.js', () => ({ getIdentitiesOfUser: mocks.getIdentitiesOfUser }));
-vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
+vi.mock('#lib/server/config.js', () => ({ config: { appUrl: 'https://exodus.test' } }));
 
 import { startReauth, startSignIn } from './page.remote';
 
@@ -119,7 +119,7 @@ describe('startReauth', () => {
   });
 
   it('propagates UNAUTHORIZED for an anonymous viewer without starting a round trip', async () => {
-    const unauthorized = { status: 401 };
+    const unauthorized = Object.assign(new Error('unauthorized'), { status: 401 });
     mocks.locals.requireLoggedInUser.mockImplementation(() => {
       throw unauthorized;
     });

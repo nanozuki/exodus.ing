@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
 import { articleSamples, getAuthor } from '#lib/testing/data.js';
 
@@ -37,9 +38,28 @@ async function serve(): Promise<Response> {
   return GET({} as never);
 }
 
-async function itemOf(id: string) {
-  const feed = await (await serve()).json();
-  return feed.items.find((item: { id: string }) => item.id === id);
+const jsonFeedAuthorSchema = z.object({ name: z.string(), url: z.string() });
+const jsonFeedItemSchema = z.object({
+  id: z.string(),
+  content_html: z.string().optional(),
+  external_url: z.string().optional(),
+  author: jsonFeedAuthorSchema.optional(),
+  authors: z.array(jsonFeedAuthorSchema).optional(),
+});
+const jsonFeedSchema = z.object({ version: z.string(), items: z.array(jsonFeedItemSchema) });
+
+type JsonFeed = z.infer<typeof jsonFeedSchema>;
+type JsonFeedItem = z.infer<typeof jsonFeedItemSchema>;
+
+async function readFeed(): Promise<JsonFeed> {
+  return jsonFeedSchema.parse(await (await serve()).json());
+}
+
+async function itemOf(id: string): Promise<JsonFeedItem> {
+  const feed = await readFeed();
+  const item = feed.items.find((entry) => entry.id === id);
+  if (!item) throw new Error(`Expected item ${id}`);
+  return item;
 }
 
 describe('GET', () => {
@@ -50,7 +70,7 @@ describe('GET', () => {
   });
 
   it('serves a JSON Feed 1.1 document with every article when there are fewer than 30', async () => {
-    const feed = await (await serve()).json();
+    const feed = await readFeed();
     expect(feed.version).toBe('https://jsonfeed.org/version/1.1');
     expect(feed.items).toHaveLength(26);
   });

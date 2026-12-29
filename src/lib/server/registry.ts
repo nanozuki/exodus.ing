@@ -3,17 +3,16 @@ import { GitHubSignIn } from '#lib/server/adapters/github_auth.js';
 import { GoogleSignIn } from '#lib/server/adapters/google_auth.js';
 import type { SignInProvider } from '#lib/server/adapters/sign_in_provider.js';
 import { TelegramSignIn } from '#lib/server/adapters/telegram_auth.js';
-import { getDatabase } from '#lib/server/db/index.js';
+import { getDatabase } from '#lib/server/db/connection.js';
 import type { AppDatabase } from '#lib/server/db/schema.js';
-import { getConfig } from './config';
+import { config } from './config';
 
 /**
- * Reads configuration and initializes `db` and `signInProviders`. Await it before using either binding. Calling it
+ * Reads configuration and initializes `db` and `signInProviders`. Call it before using either binding. Calling it
  * again replaces both without closing the previous database pool.
  */
-export async function buildServices(): Promise<void> {
-  const config = getConfig();
-  db = await getDatabase(config);
+export function buildServices(): void {
+  db = getDatabase(config);
   signInProviders = {
     github: new GitHubSignIn(config),
     google: new GoogleSignIn(config),

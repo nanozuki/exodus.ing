@@ -8,8 +8,12 @@ type LoginCallback = (result: { id_token?: string; error?: string }) => void;
 // both receivers and answers `oauth_request` synchronously before hooks attach.
 function telegramWindow({
   supported = true,
-  loads = true as boolean | 'hangs' | 'empty',
-  receiver = 'WebView' as 'WebView' | 'TelegramGameProxy',
+  loads = true,
+  receiver = 'WebView',
+}: {
+  supported?: boolean;
+  loads?: boolean | 'hangs' | 'empty';
+  receiver?: 'WebView' | 'TelegramGameProxy';
 } = {}) {
   const scripts: { src?: string; onload?: () => void; onerror?: () => void }[] = [];
   const libraryEvents: string[] = [];

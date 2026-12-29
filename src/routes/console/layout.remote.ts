@@ -12,7 +12,7 @@ import { getConsoleRoutes } from './routes';
  *   query key, so child pages must pass the same `pathname` to share the
  *   layout's cached result.
  */
-export const loadLayoutData = query(z.object({ pathname: z.string() }), async ({ pathname }) => {
+export const loadLayoutData = query(z.object({ pathname: z.string() }), ({ pathname }) => {
   const user = getRequestEvent().locals.requireLoggedInUser('settings');
   const routes = getConsoleRoutes(user);
   if (!routes.some((route) => route.route === pathname)) redirect(302, routes[0].route);

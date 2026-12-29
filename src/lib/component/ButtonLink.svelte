@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes } from 'svelte/elements';
-  import { twMerge } from 'tailwind-merge';
+  import { cn } from './cn';
 
   type Variant = 'normal' | 'primary' | 'danger' | 'accent' | 'disabled';
 
@@ -25,6 +25,6 @@
   };
 </script>
 
-<a {...rest} class={twMerge(colorClass[variant], 'w-full border-2 px-4 py-1 font-semibold ' + classProp)}>
+<a {...rest} class={cn(colorClass[variant], 'w-full border-2 px-4 py-1 font-semibold', classProp)}>
   {@render children()}
 </a>

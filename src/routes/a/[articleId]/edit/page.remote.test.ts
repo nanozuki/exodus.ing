@@ -11,7 +11,7 @@ vi.mock('$app/server', () => ({
   ) =>
     Object.assign(
       handler
-        ? async (input: unknown) => handler((schemaOrHandler as { parse(input: unknown): unknown }).parse(input))
+        ? async (input: unknown) => await handler((schemaOrHandler as { parse(input: unknown): unknown }).parse(input))
         : schemaOrHandler,
       { __: { type: 'query' } },
     ),

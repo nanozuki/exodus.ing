@@ -1,6 +1,8 @@
 <!-- TODO: keep a separate page for each tab, so switching tabs and back returns to the page each list was on. -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import type { PageProps } from './$types';
   import AddIcon from '~icons/mdi/add';
   import MdiLogout from '~icons/mdi/logout';
   import ArticleList from '#lib/component/ArticleList.svelte';
@@ -10,7 +12,7 @@
   import { loadPageData, logout } from './page.remote';
   import Action from '#lib/component/Action.svelte';
 
-  const { params } = $props();
+  const { params }: PageProps = $props();
 
   const username = $derived(params.username);
   const currentPage = $derived(Math.max(1, parseInt(page.url.searchParams.get('page') || '1', 10) || 1));
@@ -25,8 +27,8 @@
   const routes = $derived(
     listData.tabs.map((tab) => {
       return tab === 'articles'
-        ? { route: `?tab=${tab}#list-top`, title: '文章列表', current: listData.tab === 'articles' }
-        : { route: `?tab=${tab}#list-top`, title: '评论列表', current: listData.tab === 'comments' };
+        ? { tab, title: '文章列表', current: listData.tab === 'articles' }
+        : { tab, title: '评论列表', current: listData.tab === 'comments' };
     }),
   );
 </script>
@@ -37,12 +39,12 @@
 </svelte:head>
 
 {#if isMyself}
-  <div class="gap-x-s border-accent-alt/60 text-accent-alt flex w-fit leading-relaxed">
-    <a class={badgeClass} href="/console">
+  <div class="flex w-fit gap-x-s border-accent-alt/60 leading-relaxed text-accent-alt">
+    <a class={badgeClass} href={resolve('/console')}>
       <SettingIcon /><span>控制台</span>
     </a>
     {#if isWriter}
-      <a class={badgeClass} href="/a/new/edit">
+      <a class={badgeClass} href={resolve('/a/[articleId]/edit', { articleId: 'new' })}>
         <AddIcon /><span>新文章</span>
       </a>
     {/if}
@@ -64,11 +66,14 @@
   {/if}
 </article>
 
-<div id="list-top" class="gap-y-m flex flex-col">
+<div id="list-top" class="flex flex-col gap-y-m">
   {#if routes.length > 1}
-    <nav class="gap-x-m flex">
-      {#each routes as { route, title, current }}
-        <a href={route} class={`hover:text-accent ${current && 'text-accent border-accent border-b-2'}`}>
+    <nav class="flex gap-x-m">
+      {#each routes as { tab, title, current } (tab)}
+        <a
+          href="{resolve('/u/[username]', { username })}?tab={tab}#list-top"
+          class={`hover:text-accent ${current && 'border-b-2 border-accent text-accent'}`}
+        >
           <h5 class="font-serif font-bold">{title}</h5>
         </a>
       {/each}

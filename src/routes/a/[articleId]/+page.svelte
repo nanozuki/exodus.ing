@@ -12,9 +12,10 @@
   import BookmarkBadge from './BookmarkBadge.svelte';
   import EditBadge from './EditBadge.svelte';
   import { getArticleBookmarkStatus } from './BookmarkBadge.remote';
+  import type { PageProps } from './$types';
   import Title from './Title.svelte';
 
-  let { params } = $props();
+  let { params }: PageProps = $props();
 
   const viewerQ = loadLayoutData();
   const { user } = $derived(await viewerQ);
@@ -43,7 +44,7 @@
 {#if article.contentType === 'markdown'}
   <article>
     <Title {article}>
-      <div class="text-accent-alt flex w-fit gap-x-2 leading-relaxed">
+      <div class="flex w-fit gap-x-2 leading-relaxed text-accent-alt">
         <ReplyBadge count={replies.length} />
         <CommentBadge count={comments.length} />
         <BookmarkBadge key="top" {articleId} status={bookmarkStatus} />
@@ -57,14 +58,14 @@
     <Title {article}></Title>
     <div class="mb-xl">
       <p>此文章发表于站外</p>
-      <a href={article.content} target="_blank" rel="noopener noreferrer" class="underline">
+      <a href={article.content} target="_blank" rel="external noopener noreferrer" class="underline">
         阅读原文<MdiArrowTopRight class="inline" />
       </a>
     </div>
   </article>
 {/if}
 
-<div class="text-accent-alt flex w-fit gap-x-2 leading-relaxed">
+<div class="flex w-fit gap-x-2 leading-relaxed text-accent-alt">
   <BookmarkBadge key="bottom" {articleId} status={bookmarkStatus} />
   <EditBadge {user} {article} />
 </div>

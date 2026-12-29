@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { config } from '#lib/server/config.js';
 import type { AppDatabase } from '#lib/server/db/schema.js';
 import { ensureDatabase, resetDatabase } from '../../../scripts/lib/database';
 
@@ -33,22 +34,22 @@ export async function createTestDatabase(suite: string): Promise<TestDatabase> {
   const suffix = `test-${slug}-${randomUUID().replaceAll('-', '')}`;
   await resetDatabase(suffix);
   await ensureDatabase(suffix);
-  const pool = new Pool({ database: `exodus-${suffix}` });
+  const client = postgres(config.getDatabaseUrl({ database: `exodus-${suffix}` }));
   try {
-    await pool.query('SELECT 1');
-    const db = drizzle({ client: pool });
+    await client`SELECT 1`;
+    const db = drizzle({ client });
     let cleanup: Promise<void> | undefined;
     return {
       db,
       close() {
         return (cleanup ??= (async () => {
-          await pool.end();
+          await client.end();
           await resetDatabase(suffix);
         })());
       },
     };
   } catch (error) {
-    await pool.end();
+    await client.end();
     throw error;
   }
 }

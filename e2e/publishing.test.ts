@@ -55,7 +55,7 @@ test('Author publishes and edits a Markdown article', async ({ actor }) => {
 
 test('Author corrects invalid Markdown before publishing', async ({ actor, db }) => {
   const page = await actor('alice');
-  const before = (await db.query('SELECT count(*) FROM article')).rows[0].count;
+  const before = (await db.query<{ count: string }>('SELECT count(*) FROM article')).rows[0].count;
 
   await test.step('Enter Markdown without a title and keep publishing disabled with validation guidance', async () => {
     await page.goto('/a/new/edit?contentType=markdown');
@@ -77,7 +77,7 @@ test('Author corrects invalid Markdown before publishing', async ({ actor, db })
 test('Author verifies a domain to publish and edit an external article', async ({ actor, db }) => {
   const page = await actor('alice');
   const url = 'https://crows.moe/e2e-original';
-  const before = (await db.query('SELECT count(*) FROM article')).rows[0].count;
+  const before = (await db.query<{ count: string }>('SELECT count(*) FROM article')).rows[0].count;
 
   await test.step('Submit an external article with a nonmatching verification code and fail without creating an article', async () => {
     await page.goto('/a/new/edit');
@@ -118,7 +118,7 @@ test('Author verifies a domain to publish and edit an external article', async (
     await expect(page.locator('input[name^="title/"]')).toHaveValue('Verified external journey');
     await page.locator('input[name^="url/"]').fill('https://crows.moe/e2e-revised');
     const duplicateTitle = (
-      await db.query('SELECT title FROM article WHERE user_id = $1 AND title != $2 LIMIT 1', [
+      await db.query<{ title: string }>('SELECT title FROM article WHERE user_id = $1 AND title != $2 LIMIT 1', [
         'user_author_1',
         'Verified external journey',
       ])

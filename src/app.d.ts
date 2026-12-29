@@ -27,18 +27,4 @@ declare global {
   }
 }
 
-/** unplugin-icons modules: each default export is an SVG component accepting `<svg>` attributes. */
-declare module 'virtual:icons/*' {
-  import { SvelteComponent } from 'svelte';
-  import type { SvelteHTMLElements } from 'svelte/elements';
-  export default class extends SvelteComponent<SvelteHTMLElements['svg']> {}
-}
-
-/** Alias of `virtual:icons/*`. */
-declare module '~icons/*' {
-  import { SvelteComponent } from 'svelte';
-  import type { SvelteHTMLElements } from 'svelte/elements';
-  export default class extends SvelteComponent<SvelteHTMLElements['svg']> {}
-}
-
 export {};

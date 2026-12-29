@@ -39,7 +39,9 @@ test('Visitor receives authentication guidance for protected actions', async ({ 
 test("Reader and author cannot edit another author's article", async ({ actor, db }) => {
   const reader = await actor('carol');
   const author = await actor('bob');
-  const original = (await db.query('SELECT title, content FROM article WHERE id = $1', ['A25'])).rows[0];
+  const original = (
+    await db.query<{ title: string; content: string }>('SELECT title, content FROM article WHERE id = $1', ['A25'])
+  ).rows[0];
 
   await test.step('As a reader, view the article without author controls and stay blocked from author pages', async () => {
     await reader.goto('/a/A25');

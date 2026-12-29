@@ -1,10 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
-  import { twMerge } from 'tailwind-merge';
+  import { cn } from './cn';
 
   type BaseActionProps = {
-    ['class']?: string;
     /** Visual styling only; does not disable interaction. */
     processing?: boolean;
     children: Snippet;
@@ -21,10 +20,7 @@
 
 <svelte:element
   this={element}
-  class={twMerge(
-    `text-accent-alt flex shrink-0 items-center gap-x-1 whitespace-nowrap ${colorClass} px-2 py-1`,
-    classProp,
-  )}
+  class={cn(`flex shrink-0 items-center gap-x-1 whitespace-nowrap text-accent-alt ${colorClass} px-2 py-1`, classProp)}
   {...rest}
 >
   {@render children()}

@@ -1,13 +1,19 @@
-// tsconfig.json extends the SvelteKit-generated configuration, which owns path aliases and module settings, and adds
-// strict checking, source maps, the SvelteKit and Svelte icon ambient types, and the root tool configurations. Run
-// `svelte-kit sync` on a fresh checkout before the extended configuration resolves.
+// Run `svelte-kit sync` on a fresh checkout before the extended configuration resolves.
 
 {
   "extends": "$app/tsconfig",
   "compilerOptions": {
-    "sourceMap": true,
     "strict": true,
-    "types": ["$app/types", "unplugin-icons/types/svelte"]
+    "types": ["$app/types", "node", "unplugin-icons/types/svelte"]
   },
-  "include": ["src", "vite.config.ts", "drizzle.config.ts", "playwright.config.ts", "tests"]
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "vite.migrate.config.ts",
+    "prettier.config.js",
+    "eslint.config.js",
+    "playwright.config.ts",
+    "drizzle.config.ts"
+  ]
 }

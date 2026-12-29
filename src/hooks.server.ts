@@ -2,14 +2,14 @@ import { redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building, dev } from '$app/env';
 import { attachLocals } from '#lib/server/transport/auth.js';
-import { getConfig } from '#lib/server/config.js';
+import { config } from '#lib/server/config.js';
 import { buildServices, db, signInProviders } from '#lib/server/registry.js';
 
 function redirectToCanonicalOrigin(request: Request) {
   if (dev || building) return;
 
   const url = new URL(request.url);
-  const canonicalUrl = new URL(getConfig().appUrl);
+  const canonicalUrl = new URL(config.appUrl);
   if (url.origin === canonicalUrl.origin) return;
 
   url.protocol = canonicalUrl.protocol;
@@ -36,8 +36,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-export const init: ServerInit = async () => {
+export const init: ServerInit = () => {
   if (!db || !signInProviders) {
-    await buildServices();
+    buildServices();
   }
 };

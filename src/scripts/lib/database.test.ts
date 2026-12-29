@@ -4,8 +4,10 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/pr
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Client } from 'pg';
+import postgres, { type Sql } from 'postgres';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { config } from '#lib/server/config.js';
 import { ensureDatabase, resetDatabase } from './database';
 
 describe('ensureDatabase', () => {
@@ -38,18 +40,17 @@ it('clones seeded data, keeps changes, rejects outdated versions, and resets onl
   const name = `check-${process.pid}`;
   const other = `${name}-other`;
   await ensureDatabase(name);
-  const client = new Client({ database: `exodus-${name}` });
-  await client.connect();
+  const client = postgres(config.getDatabaseUrl({ database: `exodus-${name}` }), { max: 1 });
   try {
-    expect((await client.query('SELECT * FROM "user"')).rowCount).toBeGreaterThan(0);
-    await client.query('CREATE TABLE ensure_sentinel (id integer)');
+    expect((await client`SELECT * FROM "user"`).length).toBeGreaterThan(0);
+    await client`CREATE TABLE ensure_sentinel (id integer)`;
     await ensureDatabase(name);
     await ensureDatabase(other);
     await resetDatabase(other);
-    expect((await client.query("SELECT to_regclass('ensure_sentinel') AS name")).rows[0].name).toBe('ensure_sentinel');
-    expect((await client.query("SELECT to_regclass('_exodus_database_version') AS name")).rows[0].name).toBeNull();
+    expect((await client`SELECT to_regclass('ensure_sentinel') AS name`)[0].name).toBe('ensure_sentinel');
+    expect((await client`SELECT to_regclass('_exodus_database_version') AS name`)[0].name).toBeNull();
     const versionFile = new URL('../../../.direnv/pg_database_version', import.meta.url);
-    const versions = JSON.parse(await readFile(versionFile, 'utf8'));
+    const versions = z.record(z.string(), z.string()).parse(JSON.parse(await readFile(versionFile, 'utf8')));
     expect(versions[`exodus-${name}`]).toBe(versions['exodus-template']);
     versions[`exodus-${name}`] = 'outdated';
     await writeFile(versionFile, JSON.stringify(versions));
@@ -80,9 +81,15 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
 
   // Keep the control socket below macOS's Unix socket path-length limit.
   const root = await mkdtemp('/tmp/exodus-pg-test-');
-  const oldPort = process.env.PGPORT;
+  const tempDevUrl = new URL(config.getDatabaseUrl({ database: 'exodus-dev' }));
+  tempDevUrl.port = String(port);
+  const tempAdminUrl = new URL(config.getDatabaseUrl({ database: 'postgres' }));
+  tempAdminUrl.port = String(port);
+  // Test-only: point the dynamically imported copy in `root` at the isolated temporary PostgreSQL port.
+  // eslint-disable-next-line no-restricted-properties
+  const oldDatabaseUrl = process.env.DATABASE_URL;
   let stop: (() => Promise<void>) | undefined;
-  let client: Client | undefined;
+  let client: Sql | undefined;
   try {
     await mkdir(join(root, 'src/scripts'), { recursive: true });
     await cp(new URL('./', import.meta.url), join(root, 'src/scripts/lib'), { recursive: true });
@@ -96,30 +103,31 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
     await symlink(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(root, 'node_modules'));
     await exec('git', ['init', '-q', root]);
     await exec('git', ['-C', root, 'add', 'flake.nix', 'flake.lock', 'flake.workaround.nix']);
-    process.env.PGPORT = String(port);
-    const { ensureDatabase, resetDatabase } = await import(
+    // eslint-disable-next-line no-restricted-properties
+    process.env.DATABASE_URL = tempDevUrl.href;
+    const { ensureDatabase, resetDatabase } = (await import(
       pathToFileURL(join(root, 'src/scripts/lib/database.ts')).href
-    );
-    const { stopPostgres, withControlLock } = await import(
+    )) as typeof import('./database');
+    const { stopPostgres, withControlLock } = (await import(
       pathToFileURL(join(root, 'src/scripts/lib/postgres.ts')).href
-    );
+    )) as typeof import('./postgres');
     stop = () => withControlLock(stopPostgres);
     await ensureDatabase('dev');
     await ensureDatabase('e2e');
     await ensureDatabase('case-1');
-    client = new Client({ database: 'postgres' });
-    await client.connect();
-    expect((await client.query('SELECT current_user')).rows[0].current_user).toBe('exodus');
+    client = postgres(tempAdminUrl.href, { max: 1 });
+    expect((await client`SELECT current_user`)[0].current_user).toBe('exodus');
     const push = await exec('pnpm', ['exec', 'drizzle-kit', 'push', '--force'], {
       cwd: root,
-      env: { ...process.env, PGDATABASE: 'exodus-dev' },
+      // eslint-disable-next-line no-restricted-properties
+      env: { ...process.env, DATABASE_URL: tempDevUrl.href },
       timeout: 120_000,
     });
     expect(push.stdout).toMatch(/No changes detected/);
     await ensureDatabase('dev');
-    const wrongPassword = new Client({ database: 'postgres', password: 'wrong-password' });
+    const wrongPassword = postgres(tempAdminUrl.href, { password: 'wrong-password', max: 1 });
     try {
-      await expect(wrongPassword.connect()).rejects.toMatchObject({ code: '28P01' });
+      await expect(wrongPassword`SELECT 1`).rejects.toMatchObject({ code: '28P01' });
     } finally {
       await wrongPassword.end();
     }
@@ -143,11 +151,11 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
         await writeFile(path, original);
       }
     }
-    await client.query('CREATE DATABASE "keep-me"');
-    await client.query('CREATE DATABASE "exodus-quote""name"');
+    await client`CREATE DATABASE "keep-me"`;
+    await client`CREATE DATABASE "exodus-quote""name"`;
     await resetDatabase('template');
     await expect(readFile(versionFile)).rejects.toMatchObject({ code: 'ENOENT' });
-    const databases = (await client.query('SELECT datname FROM pg_database')).rows.map((row) => row.datname);
+    const databases = (await client`SELECT datname FROM pg_database`).map((row) => row.datname as string);
     expect(databases).toContain('keep-me');
     expect(databases).toContain('postgres');
     expect(databases.filter((name: string) => name.startsWith('exodus-'))).toEqual([]);
@@ -162,7 +170,7 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
     await expect(ensureDatabase('broken')).rejects.toThrow(/no completed initialization record/);
     await resetDatabase('template');
     await ensureDatabase('dev');
-    expect((await client.query("SELECT 1 FROM pg_database WHERE datname = 'exodus-dev'")).rowCount).toBe(1);
+    expect((await client`SELECT 1 FROM pg_database WHERE datname = 'exodus-dev'`).length).toBe(1);
     await expect(resetDatabase('all')).rejects.toThrow();
   } finally {
     await client?.end();
@@ -170,8 +178,10 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
       await stop?.();
       await rm(root, { recursive: true, force: true });
     } finally {
-      if (oldPort === undefined) delete process.env.PGPORT;
-      else process.env.PGPORT = oldPort;
+      // eslint-disable-next-line no-restricted-properties
+      if (oldDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      // eslint-disable-next-line no-restricted-properties
+      else process.env.DATABASE_URL = oldDatabaseUrl;
     }
   }
 });

@@ -5,15 +5,14 @@ set -euo pipefail
 echo '==> Formatting'
 pnpm exec prettier --check .
 
+echo '==> SvelteKit sync'
+pnpm exec svelte-kit sync
+
 echo '==> ESLint'
 pnpm exec eslint .
 
-echo '==> Application types'
-pnpm exec svelte-kit sync
+echo '==> Types'
 pnpm exec svelte-check --tsconfig ./tsconfig.json
-
-echo '==> E2E types'
-pnpm exec tsc --project e2e/tsconfig.json
 
 echo '==> Docker Node version'
 node src/scripts/sync-node-version.ts --check

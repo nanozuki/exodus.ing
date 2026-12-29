@@ -129,7 +129,7 @@ export async function createPreAuthSession<P extends PreAuthPurpose>(
       secretHash: await hashSessionSecret(secret),
       payload: params.payload,
       expiresAt: new Date(+currentTime + preAuthDuration),
-    } as PreAuthSession<P>,
+    },
     currentTime,
   );
   return { session, token: `${id}.${secret}` };

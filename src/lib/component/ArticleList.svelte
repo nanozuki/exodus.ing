@@ -15,8 +15,8 @@
   let { pageNumber, pageSize, count, items } = $derived(articles);
 </script>
 
-<div class={twMerge('gap-y-m flex flex-col', outerClass)}>
-  <div class="gap-y-l flex flex-col">
+<div class={twMerge('flex flex-col gap-y-m', outerClass)}>
+  <div class="flex flex-col gap-y-l">
     {#each items as a (a.id)}
       <ArticleListItem article={a} />
     {/each}

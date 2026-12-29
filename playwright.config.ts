@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { config } from '#lib/server/config.js';
 import { acquireSuiteLock } from './e2e/lib/suite-lock';
 
 // playwright.config.ts acquires the E2E suite lock when evaluated, before Playwright clears test output.
@@ -27,7 +28,7 @@ export default defineConfig({
     trace: 'on',
     screenshot: 'only-on-failure',
     launchOptions: {
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+      executablePath: config.playwrightChromiumExecutablePath,
     },
   },
 });

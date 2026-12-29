@@ -41,8 +41,13 @@ export async function wrap<T>(operation: string, fn: () => Promise<T>): Promise<
     // Drizzle wraps the PostgreSQL error in cause; match structured constraints,
     // never SQL text, so unrelated failures retain their error-page behavior.
     for (let cause: unknown = e; cause instanceof Error; cause = cause.cause) {
-      if ('code' in cause && cause.code === '23505' && 'constraint' in cause && typeof cause.constraint === 'string') {
-        const fields = fieldConflicts[operation]?.[cause.constraint];
+      if (
+        'code' in cause &&
+        cause.code === '23505' &&
+        'constraint_name' in cause &&
+        typeof cause.constraint_name === 'string'
+      ) {
+        const fields = fieldConflicts[operation]?.[cause.constraint_name];
         if (fields) return throwError('PARAMETER_INVALID', fields);
       }
     }

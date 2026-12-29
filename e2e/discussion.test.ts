@@ -141,7 +141,7 @@ test.describe('bookmark pagination', () => {
 
 test('Invalid hidden discussion context reaches the error page', async ({ actor, db }) => {
   const page = await actor('carol');
-  const before = (await db.query('SELECT count(*) FROM comment')).rows[0].count;
+  const before = (await db.query<{ count: string }>('SELECT count(*) FROM comment')).rows[0].count;
 
   await test.step('Submit a comment with a nonexistent article ID and show a 404 without creating a comment', async () => {
     await page.goto('/a/A25');

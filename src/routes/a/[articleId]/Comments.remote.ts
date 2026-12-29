@@ -49,6 +49,6 @@ export const postComment = form(postCommentSchema, async ({ articleId, content, 
     { db },
     { actor: user, articleId, content, commentId, replyToId },
   );
-  listCommentsOfArticle(articleIdResult).refresh();
+  await listCommentsOfArticle(articleIdResult).refresh();
   redirect(303, `/a/${articleIdResult}#comment-${commentIdResult}`);
 });

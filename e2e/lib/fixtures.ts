@@ -3,16 +3,24 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Client } from 'pg';
+import postgres from 'postgres';
+import { config } from '#lib/server/config.js';
 import { ensureDatabase, resetDatabase } from '../../src/scripts/lib/database';
 import { testDataset } from '#lib/testing/data.js';
 import { databaseSuffix } from './names';
 
-type Scenario = { prepare: (db: Client) => Promise<void> };
+type TestDatabase = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: <T extends Record<string, any> = Record<string, any>>(
+    text: string,
+    values?: unknown[],
+  ) => Promise<{ rows: T[] }>;
+};
+type Scenario = { prepare: (db: TestDatabase) => Promise<void> };
 type PendingSignUp = { subject: string; displayName?: string; username?: string; name?: string; next?: string };
 type Fixtures = {
   scenario: Scenario;
-  db: Client;
+  db: TestDatabase;
   sessions: Map<string, string>;
   app: string;
   actor: (username: string) => Promise<Page>;
@@ -49,15 +57,20 @@ export const test = base.extend<Fixtures>({
     const suffix = databaseSuffix(info.title);
     const database = `exodus-${suffix}`;
     info.annotations.push({ type: 'database', description: database });
-    const db = new Client({ database, connectionTimeoutMillis: 5000 });
+    const sql = postgres(config.getDatabaseUrl({ database }), { max: 1, connect_timeout: 5 });
+    const db: TestDatabase = {
+      async query<T extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]) {
+        const rows = await sql.unsafe(text, values as postgres.ParameterOrJSON<never>[]);
+        return { rows: [...rows] as unknown as T[] };
+      },
+    };
     try {
       await resetDatabase(suffix);
       await ensureDatabase(suffix);
-      await db.connect();
       await scenario.prepare(db);
       await use(db);
     } finally {
-      await db.end();
+      await sql.end();
       if (info.status === 'passed') {
         await resetDatabase(suffix);
       } else {
@@ -96,7 +109,7 @@ export const test = base.extend<Fixtures>({
         SHUTDOWN_TIMEOUT: '1',
         PROTOCOL_HEADER: 'x-forwarded-proto',
         APP_URL: origin,
-        PGDATABASE: `exodus-${databaseSuffix(info.title)}`,
+        DATABASE_URL: config.getDatabaseUrl({ database: `exodus-${databaseSuffix(info.title)}` }),
         GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID ?? 'e2e-client',
         GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET ?? 'e2e-secret',
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? 'e2e-google-client',
@@ -111,10 +124,10 @@ export const test = base.extend<Fixtures>({
     app.on('error', (error) => {
       startupError = error;
     });
-    app.stdout.on('data', (data) => {
+    app.stdout.on('data', (data: Buffer) => {
       logs += data.toString();
     });
-    app.stderr.on('data', (data) => {
+    app.stderr.on('data', (data: Buffer) => {
       logs += data.toString();
     });
     const exited = new Promise<void>((resolve) => app.once('close', () => resolve()));

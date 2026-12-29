@@ -1,7 +1,7 @@
 import { form, getRequestEvent, query } from '$app/server';
 import { invalid, isHttpError, redirect } from '@sveltejs/kit';
 import z from 'zod';
-import { getConfig } from '#lib/server/config.js';
+import { config } from '#lib/server/config.js';
 import { db } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
@@ -74,8 +74,7 @@ export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name
   const [user, roles] = await Promise.all([findUserById(db, userId), getRolesOfUser(db, userId)]);
   loadLayoutData().set({ user: user && { ...user, roles } });
   // SvelteKit treats an absolute URL as external unless it matches the request origin, so allow the app's own origin.
-  const { appUrl } = getConfig();
-  redirect(303, sanitizeNext(result.next), { external: [appUrl] });
+  redirect(303, sanitizeNext(result.next), { external: [config.appUrl] });
 });
 
 export const cancelSignUp = form(z.object({ id: z.string() }), async ({ id }) => {

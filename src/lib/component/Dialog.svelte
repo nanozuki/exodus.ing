@@ -8,7 +8,8 @@
 <script lang="ts">
   import { mergeAttrs } from 'melt';
   import { Dialog as MeltDialog } from 'melt/builders';
-  import type { ComponentProps, Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
+  import type { ButtonVariant } from './button';
   import Button from './Button.svelte';
 
   interface DialogProps {
@@ -18,7 +19,7 @@
     /** ID of the heading rendered inside `content`, used for `aria-labelledby`. */
     labelledby: string;
     /** Variant passed to the trigger `Button`. @default 'normal' */
-    triggerVariant?: ComponentProps<typeof Button>['variant'];
+    triggerVariant?: ButtonVariant;
   }
 
   const { trigger, content, labelledby, triggerVariant }: DialogProps = $props();
@@ -39,11 +40,11 @@
   {@render trigger()}
 </Button>
 
-<div {...dialog.overlay} class="overlay bg-muted/20 fixed inset-0 h-full w-full"></div>
+<div {...dialog.overlay} class="overlay fixed inset-0 h-full w-full bg-muted/20"></div>
 <dialog
   {...mergeAttrs(dialog.content, { onclose: resetContent })}
   aria-labelledby={labelledby}
-  class="dialog bg-surface px-l py-m gap-y-m"
+  class="dialog gap-y-m bg-surface px-l py-m"
 >
   {#key contentVersion}
     {@render content(close)}

@@ -5,7 +5,7 @@ import type { IdentityProvider } from '#lib/models/user.js';
 import { identityProviderSchema, userHasPermission, type LoggedInUser } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import { authChecksSchema } from '#lib/server/adapters/sign_in_provider.js';
-import { getConfig } from '#lib/server/config.js';
+import { config } from '#lib/server/config.js';
 import { db } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { validateSession } from '#lib/server/use-cases/session.js';
@@ -72,7 +72,7 @@ export function deleteSessionCookie(cookies: Cookies, kind: SessionCookieKind): 
 export function sanitizeNext(next: string | undefined): string {
   // A leading `/` ends the authority, so nothing in `next` can change the host.
   const path = next?.startsWith('/') ? next : '/';
-  return `${new URL(getConfig().appUrl).origin}${path}`;
+  return `${new URL(config.appUrl).origin}${path}`;
 }
 
 /**

@@ -1,16 +1,10 @@
 import { defineConfig } from 'drizzle-kit';
-
-// A Neon pooled host is the direct host with `-pooler` added; every other connection setting is shared. Neon advises
-// against running migrations through the pooler, which is PgBouncer in transaction mode. Other hosts, such as local
-// PostgreSQL, pass through unchanged.
-const host = process.env.PGHOST?.replace('-pooler', '');
+import { config } from '#lib/server/config.js';
 
 /**
  * drizzle-kit configuration for the PostgreSQL schema in `src/lib/server/db/schema.ts`, writing migrations to
  * `migrations/` with verbose output. Only the `public` schema is compared, which keeps drizzle-kit's own `drizzle`
- * schema out of push and pull. It connects with the `PG*` environment variables, read when this file is evaluated;
- * `PGSSLMODE=disable` turns SSL off, otherwise the driver default applies. A Neon pooled `PGHOST` is replaced by its
- * direct host, so the production release command migrates over a direct connection.
+ * schema out of push and pull. Connects over a direct `DATABASE_URL` so Neon migrations bypass the pooler.
  */
 export default defineConfig({
   schema: './src/lib/server/db/schema.ts',
@@ -19,11 +13,6 @@ export default defineConfig({
   dialect: 'postgresql',
   schemaFilter: ['public'],
   dbCredentials: {
-    ssl: process.env.PGSSLMODE === 'disable' ? false : undefined,
-    host: host!,
-    port: Number(process.env.PGPORT),
-    user: process.env.PGUSER!,
-    password: process.env.PGPASSWORD!,
-    database: process.env.PGDATABASE!,
+    url: config.getDatabaseUrl({ direct: true }),
   },
 });

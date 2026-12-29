@@ -14,7 +14,7 @@
   <meta property="og:title" content="个人资料设置" />
 </svelte:head>
 
-<form id="profile" {...updateProfile} class="gap-y-m flex flex-col">
+<form id="profile" {...updateProfile} class="flex flex-col gap-y-m">
   <Input
     {...updateProfile.fields.name.as('text', user.name)}
     label="名称"

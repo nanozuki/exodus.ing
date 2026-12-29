@@ -50,7 +50,7 @@
   };
 </script>
 
-<div class="switch border-border flex border">
+<div class="switch flex border border-border">
   <button
     class={mode === 'editor' ? buttonClass.activated : buttonClass.deactivated}
     onclick={() => {
@@ -70,17 +70,17 @@
 </div>
 
 {#if mode === 'editor'}
-  <textarea class="editor border-border w-full resize-none overflow-y-scroll border p-1" bind:value={content}
+  <textarea class="editor w-full resize-none overflow-y-scroll border border-border p-1" bind:value={content}
   ></textarea>
 {:else}
-  <div class="editor border-border overflow-y-scroll border p-1">
+  <div class="editor overflow-y-scroll border border-border p-1">
     {#if title}<h1 class="mb-2xl font-serif font-bold">{title}</h1>{/if}
     <Markdown {markup} />
   </div>
 {/if}
 
-{#each issueMessages as issue}
-  <div class="bg-error/30 text-error p-2">
+{#each issueMessages as issue (issue.title)}
+  <div class="bg-error/30 p-2 text-error">
     <p class="font-bold">{issue.title}</p>
     <small>{issue.description}</small>
   </div>

@@ -11,6 +11,7 @@
   interface Props extends HTMLInputAttributes {
     label: string;
     description?: string;
+    value?: string | number | null;
     error?: string;
     issues?: RemoteFormIssue[];
   }
@@ -18,18 +19,18 @@
   let { name, label, description, value = $bindable(), error, issues, ...rest }: Props = $props();
 </script>
 
-<div class="gap-y-xs flex w-full flex-col">
+<div class="flex w-full flex-col gap-y-xs">
   <label class="font-semibold" for={name}>{label}</label>
-  <div class="gap-y-2xs flex w-full flex-col">
+  <div class="flex w-full flex-col gap-y-2xs">
     <input
-      class="bg-surface border-accent-alt focus-visible:border-accent border-2 p-1 leading-6 focus-visible:outline-hidden"
+      class="border-2 border-accent-alt bg-surface p-1 leading-6 focus-visible:border-accent focus-visible:outline-hidden"
       bind:value
       {name}
       {...rest}
     />
     {#if description}<small class="text-subtle">{description}</small>{/if}
     {#if error}<small class="text-error">{error}</small>{/if}
-    {#each issues as issue}
+    {#each issues as issue, i (i)}
       <small class="text-error">{issue.message}</small>
     {/each}
   </div>

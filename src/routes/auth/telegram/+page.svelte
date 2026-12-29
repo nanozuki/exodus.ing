@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import Button from '#lib/component/Button.svelte';
   import { connectInAppLogin, type InAppLogin } from './in_app_login';
@@ -12,7 +13,10 @@
       nonce: page.url.searchParams.get('nonce') ?? '',
     }),
   );
-  const cancelUrl = $derived(`/auth/telegram/callback?${new URLSearchParams({ state: handoff.state })}`);
+  const cancelQuery = $derived(new URLSearchParams({ state: handoff.state }).toString());
+  const cancelUrl = $derived(
+    `${resolve('/auth/[provider=identity_provider]/callback', { provider: 'telegram' })}?${cancelQuery}`,
+  );
   // Runs while the server-rendered page is parsed, so an ordinary browser leaves without waiting for the app. `<` is
   // escaped so the URL cannot close the script element.
   const bounce = $derived(
@@ -74,19 +78,24 @@
 </svelte:head>
 
 <p class="text-center font-serif text-2xl font-bold">Telegram 授权</p>
-<div class="gap-y-m flex w-full flex-col self-center text-center sm:max-w-[60%]">
+<div class="flex w-full flex-col gap-y-m self-center text-center sm:max-w-[60%]">
   <p role="status">{statuses[stage]}</p>
   {#if stage === 'leaving'}
     <noscript>
-      <a class="text-link underline" href={handoff.authorizationUrl}>前往 Telegram 授权页面</a>
+      <a class="text-link underline" href={handoff.authorizationUrl} rel="external">前往 Telegram 授权页面</a>
     </noscript>
   {:else if stage === 'link'}
-    <a class="text-link underline" href={handoff.authorizationUrl}>未自动跳转？前往 Telegram 授权页面</a>
+    <a class="text-link underline" href={handoff.authorizationUrl} rel="external">未自动跳转？前往 Telegram 授权页面</a>
   {:else if stage === 'connecting' || stage === 'confirming'}
     {#if stage === 'confirming'}
       <Button variant="primary" onclick={attempt}>重新发起确认</Button>
     {/if}
-    <a class="text-link underline" href={cancelUrl}>取消</a>
+    <a
+      class="text-link underline"
+      href="{resolve('/auth/[provider=identity_provider]/callback', { provider: 'telegram' })}?{cancelQuery}"
+    >
+      取消
+    </a>
   {/if}
 </div>
 <!-- Posted natively: the callback answers with a redirect, and the state cookie's path is the callback's. -->

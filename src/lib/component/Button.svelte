@@ -1,13 +1,12 @@
 <script lang="ts">
   import { type Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import { twMerge } from 'tailwind-merge';
-
-  type Variant = 'normal' | 'primary' | 'danger' | 'accent';
+  import type { ButtonVariant } from './button';
+  import { cn } from './cn';
 
   interface ButtonProps extends HTMLButtonAttributes {
     /** @default 'normal' */
-    variant?: Variant;
+    variant?: ButtonVariant;
     /** Disables the button and sets `aria-busy` while greater than `0`. @default 0 */
     pending?: number;
     children: Snippet;
@@ -39,7 +38,7 @@
 
 <button
   {...rest}
-  class={twMerge(colorClass, 'w-full border-2 px-4 py-1 font-semibold ' + classProp)}
+  class={cn(colorClass, 'w-full border-2 px-4 py-1 font-semibold', classProp)}
   {disabled}
   aria-busy={pending > 0}
 >

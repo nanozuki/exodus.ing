@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { Client } from 'pg';
+import postgres, { type Sql } from 'postgres';
+import { config } from '#lib/server/config.js';
 import { seedE2EData } from './seed';
 import { ensurePostgres, withControlLock } from './postgres';
 
@@ -17,30 +18,29 @@ function databaseName(name: string): string {
   return `exodus-${name}`;
 }
 
-async function withDatabase<T>(name: string, fn: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ database: name, connectionTimeoutMillis: 5000 });
+async function withDatabase<T>(name: string, fn: (client: Sql) => Promise<T>): Promise<T> {
+  const client = postgres(config.getDatabaseUrl({ database: name }), { max: 1, connect_timeout: 5 });
   try {
-    await client.connect();
     return await fn(client);
   } finally {
     await client.end();
   }
 }
 
-async function withAdmin<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+async function withAdmin<T>(fn: (client: Sql) => Promise<T>): Promise<T> {
   return withDatabase('postgres', async (client) => {
     // A session lock permits CREATE/DROP DATABASE, which cannot run in a transaction.
-    await client.query('SELECT pg_advisory_lock(62545, 1)');
+    await client`SELECT pg_advisory_lock(62545, 1)`;
     try {
       return await fn(client);
     } finally {
-      await client.query('SELECT pg_advisory_unlock(62545, 1)');
+      await client`SELECT pg_advisory_unlock(62545, 1)`;
     }
   });
 }
 
-async function databaseExists(client: Client, name: string): Promise<boolean> {
-  return (await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name])).rows.length > 0;
+async function databaseExists(client: Sql, name: string): Promise<boolean> {
+  return (await client`SELECT 1 FROM pg_database WHERE datname = ${name}`).length > 0;
 }
 
 async function readVersions(): Promise<Record<string, string>> {
@@ -98,9 +98,9 @@ export async function ensureDatabase(name: string): Promise<void> {
       if (!(await databaseExists(client, template))) {
         delete versions[template];
         await writeVersions(versions);
-        await client.query(`CREATE DATABASE "${template}" TEMPLATE template0`);
+        await client.unsafe(`CREATE DATABASE "${template}" TEMPLATE template0`);
         await withDatabase(template, async (templateClient) => {
-          await templateClient.query(schemaSql);
+          await templateClient.unsafe(schemaSql).simple();
           await seedE2EData(templateClient);
         });
         // Publish a version only after both schema and seed initialization have completed.
@@ -111,7 +111,7 @@ export async function ensureDatabase(name: string): Promise<void> {
       if (!(await databaseExists(client, target))) {
         delete versions[target];
         await writeVersions(versions);
-        await client.query(`CREATE DATABASE "${target}" TEMPLATE "${template}"`);
+        await client.unsafe(`CREATE DATABASE "${target}" TEMPLATE "${template}"`);
         versions[target] = fingerprint;
         await writeVersions(versions);
       }
@@ -132,17 +132,15 @@ export async function resetDatabase(name: string): Promise<void> {
     await withAdmin(async (client) => {
       const names: string[] =
         name === 'template'
-          ? (
-              await client.query(
-                "SELECT datname FROM pg_database WHERE starts_with(datname, 'exodus-') ORDER BY datname",
-              )
-            ).rows.map((row) => row.datname)
+          ? (await client`SELECT datname FROM pg_database WHERE starts_with(datname, 'exodus-') ORDER BY datname`).map(
+              (row) => row.datname as string,
+            )
           : [target];
       const versions = name === 'template' ? {} : await readVersions();
       for (const database of names) {
         // Catalog names may contain quotes even though CLI-created names cannot.
         const identifier = database.replaceAll('"', '""');
-        await client.query(`DROP DATABASE IF EXISTS "${identifier}" WITH (FORCE)`);
+        await client.unsafe(`DROP DATABASE IF EXISTS "${identifier}" WITH (FORCE)`);
         delete versions[database];
       }
       if (name === 'template') {

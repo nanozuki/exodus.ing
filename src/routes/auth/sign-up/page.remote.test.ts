@@ -9,7 +9,11 @@ import { getRolesOfUser } from '#lib/server/repositories/role.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, cookies: undefined as unknown, setLayout: vi.fn() }));
+const state = vi.hoisted(() => ({
+  db: undefined as TestDatabase['db'] | undefined,
+  cookies: undefined as Cookies | undefined,
+  setLayout: vi.fn(),
+}));
 
 vi.mock('$app/server', () => ({
   form: (...args: unknown[]) => Object.assign(args.at(-1) as object, { __: { type: 'form' } }),
@@ -22,7 +26,13 @@ vi.mock('#lib/server/registry.js', () => ({
   },
 }));
 vi.mock('../../layout.remote', () => ({ loadLayoutData: () => ({ set: state.setLayout }) }));
-vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
+vi.mock('#lib/server/config.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#lib/server/config.js')>();
+  return {
+    ...actual,
+    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+  };
+});
 
 import { cancelSignUp, loadPageData, submitSignUp } from './page.remote';
 
@@ -51,7 +61,7 @@ beforeEach(() => {
     get: (name: string) => values.get(name),
     set: (name: string, value: string) => void values.set(name, value),
     delete: (name: string) => void values.delete(name),
-  } as unknown as Cookies;
+  } as Cookies;
 });
 
 async function pendingSignUp(subject: string, next?: string) {

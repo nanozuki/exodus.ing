@@ -6,11 +6,11 @@ import z from 'zod';
 import { identityProviderSchema } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import { getIdentitiesOfUser } from '#lib/server/repositories/user.js';
-import { getConfig } from '#lib/server/config.js';
+import { config } from '#lib/server/config.js';
 
 // Telegram's round trip starts at the app's own handoff page. SvelteKit treats an absolute URL as external unless it
 // matches the request origin, so allow the app's origin as well.
-const redirectOrigins = () => ['https://github.com', 'https://accounts.google.com', new URL(getConfig().appUrl).origin];
+const redirectOrigins = () => ['https://github.com', 'https://accounts.google.com', new URL(config.appUrl).origin];
 
 const startSignInSchema = z.object({
   provider: identityProviderSchema,
