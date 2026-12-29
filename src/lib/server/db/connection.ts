@@ -12,8 +12,9 @@ import type { Config } from '#lib/server/config.js';
  */
 export function getDatabase(config: Config): AppDatabase {
   const start = Date.now();
-  // Pooled PgBouncer transaction-mode hosts do not preserve session-scoped prepared statements.
-  const client = postgres(config.getDatabaseUrl(), { prepare: false });
+  // Pooled PgBouncer transaction-mode hosts do not preserve session-scoped prepared statements; closing idle sockets
+  // after 10s matches pg-pool's default and avoids holding stale connections across Fly machine suspension.
+  const client = postgres(config.getDatabaseUrl(), { prepare: false, idle_timeout: 10 });
   const db = drizzle({ client, logger: true });
   console.log(`[CONNECT-DATABASE] connected database in ${Date.now() - start}ms`);
   return db;

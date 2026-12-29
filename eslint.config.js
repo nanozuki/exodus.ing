@@ -10,6 +10,11 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 const restrictedEnvImports = {
   paths: [
+    ...['process', 'node:process'].map((name) => ({
+      name,
+      importNames: ['env'],
+      message: 'Read environment variables through #lib/server/config.js instead.',
+    })),
     {
       name: '$app/env/private',
       message: 'Read environment variables through #lib/server/config.js instead.',

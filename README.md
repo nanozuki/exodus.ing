@@ -61,7 +61,7 @@ export DATABASE_URL="postgresql://exodus:exodus@127.0.0.1:62545/exodus-dev?sslmo
 
 The internal CLI accepts suffixes: `tsx src/scripts/pg.ts start dev` ensures `exodus-dev` exists. Drizzle's `db:*` commands and application code read `DATABASE_URL` through `src/lib/server/config.ts`, deriving per-database or direct Neon URLs via `config.getDatabaseUrl(...)`.
 
-For production databases that support channel binding, include `sslmode=require&channel_binding=require` (or `prefer`) in `DATABASE_URL`. Migrations and Drizzle Kit strip `-pooler` from Neon hostnames automatically via `config.getDatabaseUrl({ direct: true })`.
+For production databases that support channel binding, include `sslmode=verify-full&channel_binding=require` in `DATABASE_URL`. Migrations and Drizzle Kit strip `-pooler` from Neon hostnames automatically via `config.getDatabaseUrl({ direct: true })`.
 
 Databases clone `exodus-template`, which contains the exported SQL schema and shared seed data. The file `.direnv/pg_database_version` records a fingerprint for the template and each clone, computed only from `database.sql` and `src/lib/testing/data.ts`. No version metadata is inserted into the databases. Outdated or incomplete databases produce an error; reset the named database and rerun the original command. After changing the schema or seed, reset `template` to delete the template and all `exodus-` databases, including development and test databases. The cluster stays running and unrelated databases are preserved. Resetting a single database removes its version entry; resetting the template removes the version file. Reset only deletes state; the next ensure call recreates it.
 

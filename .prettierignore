@@ -11,5 +11,4 @@ bun.lockb
 # Miscellaneous
 /static/
 /migrations/
-/docs/sveltekit-latest-compare/
 
