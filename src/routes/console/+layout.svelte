@@ -11,11 +11,11 @@
 
 <h4 class="font-serif font-bold">控制台</h4>
 
-<nav class="gap-x-m flex">
+<nav class="flex gap-x-m">
   {#each routes as { route, title } (route)}
     <a
       href={resolve(route)}
-      class={`hover:text-accent ${route === page.url.pathname && 'text-accent border-accent border-b-2'}`}
+      class={`hover:text-accent ${route === page.url.pathname && 'border-b-2 border-accent text-accent'}`}
     >
       <h5 class="font-serif font-bold">{title}</h5>
     </a>

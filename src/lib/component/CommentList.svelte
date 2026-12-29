@@ -16,10 +16,10 @@
   let { pageNumber, pageSize, count, items } = $derived(comments);
 </script>
 
-<div class={twMerge('gap-y-m flex flex-col', outerClass)}>
-  <ul class="gap-y-m flex flex-col">
+<div class={twMerge('flex flex-col gap-y-m', outerClass)}>
+  <ul class="flex flex-col gap-y-m">
     {#each items as item (item.article.id)}
-      <li class="gap-y-xs flex flex-col">
+      <li class="flex flex-col gap-y-xs">
         <ArticleCard article={item.article} />
         {#each item.comments as comment (comment.id)}
           <div class="bg-quote-even px-2">

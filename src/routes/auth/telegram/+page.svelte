@@ -78,7 +78,7 @@
 </svelte:head>
 
 <p class="text-center font-serif text-2xl font-bold">Telegram 授权</p>
-<div class="gap-y-m flex w-full flex-col self-center text-center sm:max-w-[60%]">
+<div class="flex w-full flex-col gap-y-m self-center text-center sm:max-w-[60%]">
   <p role="status">{statuses[stage]}</p>
   {#if stage === 'leaving'}
     <noscript>

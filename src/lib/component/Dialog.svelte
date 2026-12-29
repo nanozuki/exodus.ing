@@ -40,11 +40,11 @@
   {@render trigger()}
 </Button>
 
-<div {...dialog.overlay} class="overlay bg-muted/20 fixed inset-0 h-full w-full"></div>
+<div {...dialog.overlay} class="overlay fixed inset-0 h-full w-full bg-muted/20"></div>
 <dialog
   {...mergeAttrs(dialog.content, { onclose: resetContent })}
   aria-labelledby={labelledby}
-  class="dialog bg-surface px-l py-m gap-y-m"
+  class="dialog gap-y-m bg-surface px-l py-m"
 >
   {#key contentVersion}
     {@render content(close)}

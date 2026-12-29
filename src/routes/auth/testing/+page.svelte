@@ -15,8 +15,8 @@
 </svelte:head>
 
 <p class="font-serif text-2xl font-bold">模拟登录</p>
-<p class="text-muted mt-2">仅供开发与测试环境使用</p>
-<form {...simulateTestingLogin} class="gap-y-2xs mt-m flex flex-col sm:max-w-[60%]">
+<p class="mt-2 text-muted">仅供开发与测试环境使用</p>
+<form {...simulateTestingLogin} class="mt-m flex flex-col gap-y-2xs sm:max-w-[60%]">
   <input {...simulateTestingLogin.fields.next.as('hidden', safeNext)} />
   {#each users as user (user.id)}
     <Button variant="normal" {...simulateTestingLogin.fields.userId.as('submit', user.id)}>

@@ -28,9 +28,9 @@
 </svelte:head>
 
 <p class="text-center font-serif text-2xl font-bold">注册</p>
-<form {...submitSignUp} class="gap-y-l flex w-full flex-col self-center sm:max-w-[60%]">
+<form {...submitSignUp} class="flex w-full flex-col gap-y-l self-center sm:max-w-[60%]">
   <input {...submitSignUp.fields.id.as('hidden', prefill.id)} />
-  <div class="gap-y-xs flex flex-col">
+  <div class="flex flex-col gap-y-xs">
     <Input
       {...submitSignUp.fields.username.as('text', prefill.username)}
       label="用户名"
@@ -45,7 +45,7 @@
       required
     />
   </div>
-  <div class="gap-y-s flex flex-col">
+  <div class="flex flex-col gap-y-s">
     <Button variant="primary" pending={submitSignUp.pending} type="submit">注册</Button>
     <!-- Remote form fields are bound to their own form, so cancelling must not post the sign-up fields. -->
     <Button variant="normal" pending={cancelSignUp.pending} type="submit" form="cancel-sign-up">取消</Button>
@@ -54,7 +54,7 @@
 <form {...cancel} id="cancel-sign-up" hidden>
   <input {...cancelSignUp.fields.id.as('hidden', prefill.id)} />
 </form>
-<hr class="border-muted w-full self-center sm:max-w-[60%]" />
-<p class="text-muted text-center">
+<hr class="w-full self-center border-muted sm:max-w-[60%]" />
+<p class="text-center text-muted">
   已经有账户了？<a class="text-link underline" href="{resolve('/auth')}?{otherSignInParams}">使用其他方式登录</a>
 </p>

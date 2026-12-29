@@ -52,7 +52,7 @@
   });
 </script>
 
-<div id="comment-section" class="border-accent gap-y-m flex flex-col border-t-4">
+<div id="comment-section" class="flex flex-col gap-y-m border-t-4 border-accent">
   <h2 class="pt-1 font-serif font-bold">评论</h2>
 
   {#if user}
@@ -63,7 +63,7 @@
           reset();
         }
       })}
-      class="gap-y-xs flex flex-col"
+      class="flex flex-col gap-y-xs"
     >
       {#if editCommentId}
         <input {...postComment.fields.commentId.as('hidden', editCommentId)} />
@@ -99,7 +99,7 @@
       </div>
     </form>
   {:else}
-    <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
+    <div class="flex flex-row items-center justify-between gap-x-s bg-overlay p-m">
       <p>登录后方可评论</p>
       <Action element="a" href={`/auth?next=${authNext}`}>登录或注册</Action>
     </div>
@@ -110,13 +110,13 @@
       评论 {comments.length}
     </h6>
   {/if}
-  <div class="gap-y-m flex flex-col">
+  <div class="flex flex-col gap-y-m">
     {#each comments as comment (comment.id)}
-      <div class="border-border border-t"></div>
+      <div class="border-t border-border"></div>
       <div id={`comment-${comment.id}`}>
-        <div class="gap-x-xs flex flex-row items-center">
+        <div class="flex flex-row items-center gap-x-xs">
           <UserBadge user={comment.author} />
-          <div class="gap-x-2xs flex flex-row items-center">
+          <div class="flex flex-row items-center gap-x-2xs">
             <MdiCalendar />{format(comment.createdAt, 'yyyy-MM-dd HH:mm')}
           </div>
           <div class="flex-1"></div>
@@ -142,6 +142,6 @@
         {/if}
       </div>
     {/each}
-    <div class="border-border border-t"></div>
+    <div class="border-t border-border"></div>
   </div>
 </div>

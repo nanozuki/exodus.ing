@@ -15,22 +15,22 @@
   const { article, children }: Props = $props();
 </script>
 
-<header class="mb-2xl gap-y-xs flex flex-col align-bottom">
+<header class="mb-2xl flex flex-col gap-y-xs align-bottom">
   <h1 class="font-serif font-bold">{article.title}</h1>
-  <div class="gap-x-2xs flex flex-wrap items-center">
+  <div class="flex flex-wrap items-center gap-x-2xs">
     <UserBadge user={article.author} />
     <div class="flex items-center gap-x-0.5">
       <MdiCalendar />发表于 {format(article.createdAt, 'yyyy-MM-dd')}
     </div>
   </div>
   {#if article.replyTo}
-    <p class="text-subtle bg-accent-alt/10 px-xs w-fit py-0.5">
+    <p class="w-fit bg-accent-alt/10 px-xs py-0.5 text-subtle">
       <MdiReply style="display: inline; vertical-align: text-top;" />
       此文回应了
       <UserBadge user={article.replyTo.author} />
       的
       <a
-        class="text-text inline font-serif font-bold underline"
+        class="inline font-serif font-bold text-text underline"
         href={resolve('/a/[articleId]', { articleId: article.replyTo.id })}
       >
         {article.replyTo.title}

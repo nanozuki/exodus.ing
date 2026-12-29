@@ -44,7 +44,7 @@
 {#if article.contentType === 'markdown'}
   <article>
     <Title {article}>
-      <div class="text-accent-alt flex w-fit gap-x-2 leading-relaxed">
+      <div class="flex w-fit gap-x-2 leading-relaxed text-accent-alt">
         <ReplyBadge count={replies.length} />
         <CommentBadge count={comments.length} />
         <BookmarkBadge key="top" {articleId} status={bookmarkStatus} />
@@ -65,7 +65,7 @@
   </article>
 {/if}
 
-<div class="text-accent-alt flex w-fit gap-x-2 leading-relaxed">
+<div class="flex w-fit gap-x-2 leading-relaxed text-accent-alt">
   <BookmarkBadge key="bottom" {articleId} status={bookmarkStatus} />
   <EditBadge {user} {article} />
 </div>

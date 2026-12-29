@@ -36,7 +36,7 @@
   });
 </script>
 
-<form {...createOrUpdateExternalArticle} class="gap-y-m flex flex-col">
+<form {...createOrUpdateExternalArticle} class="flex flex-col gap-y-m">
   {#if articleId}
     <input {...fields.articleId.as('hidden', articleId)} />
   {/if}

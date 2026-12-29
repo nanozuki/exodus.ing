@@ -20,22 +20,22 @@
   let authNext = $derived(encodeURIComponent(`/a/new/edit?replyTo=${articleId}`));
 </script>
 
-<div id="reply-section" class="border-accent gap-y-m flex flex-col border-t-4">
+<div id="reply-section" class="flex flex-col gap-y-m border-t-4 border-accent">
   <h2 class="pt-1 font-serif font-bold">回应</h2>
   {#if user}
     {#if canReply}
-      <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
+      <div class="flex flex-row items-center justify-between gap-x-s bg-overlay p-m">
         <p>撰文回应此文章</p>
         <Action element="a" href={replyUrl}><MdiReplyOutline />回应</Action>
       </div>
     {:else}
-      <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
+      <div class="flex flex-row items-center justify-between gap-x-s bg-overlay p-m">
         <p>成为作者后，可撰写文章回应</p>
         <Action element="a" href={consoleRoutes.beWriter.route}>成为作者</Action>
       </div>
     {/if}
   {:else}
-    <div class="bg-overlay p-m gap-x-s flex flex-row items-center justify-between">
+    <div class="flex flex-row items-center justify-between gap-x-s bg-overlay p-m">
       <p>登录并成为作者后，可撰写文章回应</p>
       <Action element="a" href={`/auth?next=${authNext}`}>登录或注册</Action>
     </div>
@@ -45,17 +45,17 @@
       回应文章 {replies.length}
     </h6>
   {/if}
-  <div class="gap-y-m flex flex-col">
+  <div class="flex flex-col gap-y-m">
     {#each replies as reply (reply.id)}
-      <p class="bg-overlay py-xs px-s">
+      <p class="bg-overlay px-s py-xs">
         <a
-          class="hover:text-primary mr-2 font-serif text-2xl font-bold"
+          class="mr-2 font-serif text-2xl font-bold hover:text-primary"
           href={resolve('/a/[articleId]', { articleId: reply.id })}
         >
           {reply.title}
         </a>
         <a
-          class="text-accent hover:text-accent-alt font-semibold"
+          class="font-semibold text-accent hover:text-accent-alt"
           href={resolve('/u/[username]', { username: `@${reply.author.username}` })}
         >
           {reply.author.name}

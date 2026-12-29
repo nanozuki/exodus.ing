@@ -39,7 +39,7 @@
 </svelte:head>
 
 {#if isMyself}
-  <div class="gap-x-s border-accent-alt/60 text-accent-alt flex w-fit leading-relaxed">
+  <div class="flex w-fit gap-x-s border-accent-alt/60 leading-relaxed text-accent-alt">
     <a class={badgeClass} href={resolve('/console')}>
       <SettingIcon /><span>控制台</span>
     </a>
@@ -66,13 +66,13 @@
   {/if}
 </article>
 
-<div id="list-top" class="gap-y-m flex flex-col">
+<div id="list-top" class="flex flex-col gap-y-m">
   {#if routes.length > 1}
-    <nav class="gap-x-m flex">
+    <nav class="flex gap-x-m">
       {#each routes as { tab, title, current } (tab)}
         <a
           href="{resolve('/u/[username]', { username })}?tab={tab}#list-top"
-          class={`hover:text-accent ${current && 'text-accent border-accent border-b-2'}`}
+          class={`hover:text-accent ${current && 'border-b-2 border-accent text-accent'}`}
         >
           <h5 class="font-serif font-bold">{title}</h5>
         </a>

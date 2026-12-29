@@ -61,10 +61,10 @@
   <p role="alert" class="text-error">{errorNotice}</p>
 {/if}
 {#snippet named(method: (typeof methods)[number])}
-  {labels[method.provider]}<span class="text-subtle wrap-anywhere">（{methodName(method)}）</span>
+  {labels[method.provider]}<span class="wrap-anywhere text-subtle">（{methodName(method)}）</span>
 {/snippet}
 
-<div id="account-setting" class="gap-x-m gap-y-xs items-center">
+<div id="account-setting" class="items-center gap-x-m gap-y-xs">
   <p class="font-serif font-bold">用户名:</p>
   <p>{user.username}</p>
   <Dialog labelledby="username-dialog-title">
@@ -76,14 +76,14 @@
         <h2 id="username-dialog-title" class="font-serif font-bold">修改用户名</h2>
         <p class="text-warn">用户名更改后，个人主页地址也变更，请谨慎修改。</p>
       </div>
-      <form class="gap-y-m flex flex-col" {...updateUsername} {@attach resetUsernameOnRemount}>
+      <form class="flex flex-col gap-y-m" {...updateUsername} {@attach resetUsernameOnRemount}>
         <Input
           {...updateUsername.fields.username.as('text', user.username)}
           label="用户名"
           issues={updateUsername.fields.username.issues()}
           required
         />
-        <div class="gap-x-m flex flex-row">
+        <div class="flex flex-row gap-x-m">
           <div class="flex-1">
             <Button type="button" onclick={close}>取消</Button>
           </div>
@@ -98,12 +98,12 @@
 
 <h5 class="font-bold">登录方式</h5>
 
-<div id="sign-in-methods" class="gap-x-m gap-y-xs items-center">
+<div id="sign-in-methods" class="items-center gap-x-m gap-y-xs">
   {#each methods as method (method.provider)}
     {@const { provider, subject } = method}
     <div>
       <p class="font-serif font-bold">{labels[provider]}</p>
-      <p class="text-subtle wrap-anywhere">{subject === null ? '未绑定' : `绑定用户名：${methodName(method)}`}</p>
+      <p class="wrap-anywhere text-subtle">{subject === null ? '未绑定' : `绑定用户名：${methodName(method)}`}</p>
     </div>
     <div class="flex w-20">
       {#if subject !== null}
@@ -120,7 +120,7 @@
             {#snippet content(close)}
               <div>
                 <h2 id="unlink-{provider}-title" class="font-serif font-bold">解绑 {labels[provider]}</h2>
-                <p class="text-subtle wrap-anywhere">绑定用户名：{methodName(method)}</p>
+                <p class="wrap-anywhere text-subtle">绑定用户名：{methodName(method)}</p>
                 <p class="text-warn">
                   {#if remaining.length === 1}
                     解绑 {labels[provider]} 后，你将只能用 {remaining[0]} 登录，请确认你仍能登录此账户。
@@ -129,10 +129,10 @@
                   {/if}
                 </p>
               </div>
-              <form class="gap-y-m flex flex-col" {...unlinkForm}>
+              <form class="flex flex-col gap-y-m" {...unlinkForm}>
                 <input {...unlinkForm.fields.provider.as('hidden', provider)} />
                 <input {...unlinkForm.fields.subject.as('hidden', subject)} />
-                <div class="gap-x-m flex flex-row">
+                <div class="flex flex-row gap-x-m">
                   <div class="flex-1">
                     <Button type="button" onclick={close}>取消</Button>
                   </div>
@@ -162,7 +162,7 @@
               </div>
               <!-- Redirects to a provider, so it submits natively: see Request Boundaries and Remote Functions in
                 docs/architecture.md. -->
-              <form class="gap-x-m flex flex-row" method={linkForm.method} action={linkForm.action}>
+              <form class="flex flex-row gap-x-m" method={linkForm.method} action={linkForm.action}>
                 <input {...linkForm.fields.link.as('hidden', provider)} />
                 <div class="flex-1">
                   <Button type="button" onclick={close}>取消</Button>

@@ -10,7 +10,7 @@
 </script>
 
 <a
-  class="text-accent hover:text-accent-alt font-medium"
+  class="font-medium text-accent hover:text-accent-alt"
   href={resolve('/u/[username]', { username: `@${user.username}` })}
 >
   {user.name}

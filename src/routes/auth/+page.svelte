@@ -39,7 +39,7 @@
 {#snippet providerButtons(action: typeof startSignIn | typeof startReauth)}
   {#each shown as { provider, label, logo, logoClass } (provider)}
     <Button
-      class="border-muted bg-overlay text-text hover:bg-surface active:bg-surface relative py-1.5"
+      class="relative border-muted bg-overlay py-1.5 text-text hover:bg-surface active:bg-surface"
       variant="primary"
       {...action.fields.provider.as('submit', provider)}
     >
@@ -57,7 +57,7 @@
 
 <p class="text-center font-serif text-2xl font-bold">{title}</p>
 {#if notice}
-  <p role="alert" class="text-error text-center">{notice}</p>
+  <p role="alert" class="text-center text-error">{notice}</p>
 {/if}
 <!-- Both forms redirect to a provider, so they submit natively: see Request Boundaries and Remote Functions in
   docs/architecture.md. -->
@@ -65,7 +65,7 @@
   <form
     method={startReauth.method}
     action={startReauth.action}
-    class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]"
+    class="flex w-full flex-col gap-y-m self-center sm:max-w-[60%]"
   >
     <p class="text-muted">
       为确保账户安全，需要先用已绑定的账户验证身份，验证通过后会继续跳转完成绑定。如果你已登录并授权过这些网站，相应页面可能会一闪而过或不显示。
@@ -77,7 +77,7 @@
   <form
     method={startSignIn.method}
     action={startSignIn.action}
-    class="gap-y-m flex w-full flex-col self-center sm:max-w-[60%]"
+    class="flex w-full flex-col gap-y-m self-center sm:max-w-[60%]"
   >
     <input {...startSignIn.fields.next.as('hidden', next || '')} />
     {@render providerButtons(startSignIn)}

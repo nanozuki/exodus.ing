@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '../app.css';
+  import './layout.css';
   import { resolve } from '$app/paths';
   import { navigating, page } from '$app/state';
   import type { LayoutProps } from './$types';
@@ -28,9 +28,9 @@
   />
 </svelte:head>
 
-<div class="max-w-article mx-page-horizontal gap-y-l page:mx-auto flex min-h-svh flex-col">
-  <header class="py-xs flex flex-row items-center {isAuthPage ? 'justify-center' : 'justify-between'}">
-    <a href={resolve('/')} class="gap-x-xs flex flex-row items-center">
+<div class="mx-page-horizontal flex min-h-svh max-w-article flex-col gap-y-l page:mx-auto">
+  <header class="flex flex-row items-center py-xs {isAuthPage ? 'justify-center' : 'justify-between'}">
+    <a href={resolve('/')} class="flex flex-row items-center gap-x-xs">
       <Logo --size="var(--spacing-xl)" />
       <p id="site-name" class="font-title text-4xl font-bold">EXODUS</p>
       {#if navigating.type}
@@ -46,7 +46,7 @@
     {/if}
   </header>
 
-  <main class="gap-y-l pb-l flex flex-1 flex-col">
+  <main class="flex flex-1 flex-col gap-y-l pb-l">
     {@render children()}
   </main>
 </div>

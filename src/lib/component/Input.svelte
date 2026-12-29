@@ -19,11 +19,11 @@
   let { name, label, description, value = $bindable(), error, issues, ...rest }: Props = $props();
 </script>
 
-<div class="gap-y-xs flex w-full flex-col">
+<div class="flex w-full flex-col gap-y-xs">
   <label class="font-semibold" for={name}>{label}</label>
-  <div class="gap-y-2xs flex w-full flex-col">
+  <div class="flex w-full flex-col gap-y-2xs">
     <input
-      class="bg-surface border-accent-alt focus-visible:border-accent border-2 p-1 leading-6 focus-visible:outline-hidden"
+      class="border-2 border-accent-alt bg-surface p-1 leading-6 focus-visible:border-accent focus-visible:outline-hidden"
       bind:value
       {name}
       {...rest}

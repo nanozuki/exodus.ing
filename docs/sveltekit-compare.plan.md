@@ -3,8 +3,7 @@
 - **参考项目路径**：`docs/sveltekit-latest-compare`（原始创建于
   `/tmp/sveltekit-latest-compare`）
 - **创建方式**（参照
-  [Creating a project](https://svelte.dev/docs/kit/creating-a-project)，`sv` CLI
-  `v1.12.1`）：
+  [Creating a project](https://svelte.dev/docs/kit/creating-a-project)，`sv` CLI `v1.12.1`）：
 
 ```bash
 pnpm dlx sv create /tmp/sveltekit-latest-compare \
@@ -46,8 +45,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
     为标准默认命令；当前项目针对本地 PostgreSQL、`APP_URL`、多 Vitest project 和
     `drizzle-kit export` 做了定制。
 - **依赖**：
-  - 当前项目统一精确锁版本（`saveExact: true`），核心依赖（`@sveltejs/kit`
-    3.5.3、`svelte` 5.61.1、`vite` 8.4.4 等）以及
+  - 当前项目统一精确锁版本（`saveExact: true`），核心依赖（`@sveltejs/kit` 3.5.3、`svelte` 5.61.1、`vite` 8.4.4 等）以及
     `drizzle-orm`/`drizzle-kit`（`1.0.0-rc.6`）都比新模板默认拉取的更新；新模板把所有依赖（包括
     `drizzle-orm`、`postgres`）都放进了 `devDependencies`。
   - 当前项目额外有 `jsdom`、`@testing-library/*` 以及未被引用的历史残留文件
@@ -67,8 +65,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   当前项目未开启该项。
 - **其他**：当前项目额外配置了
   `unplugin-icons`、`build.sourcemap: true`，并将 Vitest projects 命名为
-  `browser` / `app` / `tooling`（新项目为 `client` /
-  `server`）且加了自定义超时与串行策略。
+  `browser` / `app` / `tooling`（新项目为 `client` / `server`）且加了自定义超时与串行策略。
 
 ### 3. `tsconfig.json` （已完成）
 
@@ -86,8 +83,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 - **配置写法**：新项目使用 `defineConfig(...)`（来自 `eslint/config`）和
   `import.meta.dirname`；当前项目导出裸数组并使用
   `fileURLToPath(new URL(...))`。
-- **类型感知规则**：新项目启用了 `ts.configs.recommendedTypeChecked` +
-  `parserOptions: { projectService: true }`；当前项目只启用了
+- **类型感知规则**：新项目启用了 `ts.configs.recommendedTypeChecked` + `parserOptions: { projectService: true }`；当前项目只启用了
   `ts.configs.recommended`（无类型感知 lint）。
 - **Svelte 规则**：新项目同时启用了 `svelte.configs.recommended` 和
   `svelte.configs.prettier`；当前项目**缺少
@@ -99,18 +95,16 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 - **`no-undef`**：新项目按 typescript-eslint 建议关闭了
   `'no-undef': 'off'`；当前项目未关闭，且额外忽略了 `dist/`。
 
-### 5. `prettier.config.js` vs `.prettierrc`
+### 5. `prettier.config.js` vs `.prettierrc` （已完成）
 
 - **文件格式**：新项目改用 ESM 的 `prettier.config.js`；当前项目使用 JSON 格式的
   `.prettierrc`。
 - **`tailwindStylesheet`**：新项目为 Tailwind v4 配置了
   `tailwindStylesheet: './src/routes/layout.css'`（让
-  `prettier-plugin-tailwindcss` 能识别自定义 `@theme`
-  token 进行排序）；当前项目未配置 `tailwindStylesheet`（对应路径应为
+  `prettier-plugin-tailwindcss` 能识别自定义 `@theme` token 进行排序）；当前项目未配置 `tailwindStylesheet`（对应路径应为
   `./src/app.css`）。
 - **代码风格**：新项目为
-  `useTabs: true`、`trailingComma: 'none'`、`printWidth: 100`；当前项目使用空格缩进、默认尾逗号、`printWidth: 120`，并增加了 Markdown
-  `printWidth: 80` + `proseWrap: "always"` 覆盖。
+  `useTabs: true`、`trailingComma: 'none'`、`printWidth: 100`；当前项目使用空格缩进、默认尾逗号、`printWidth: 120`，并增加了 Markdown `printWidth: 80` + `proseWrap: "always"` 覆盖。
 
 ### 6. `.prettierignore`
 
@@ -203,16 +197,14 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 ## 值得重点关注的差异点
 
 1. **ESLint 配置缺口**：当前 `eslint.config.js` 缺少
-   `svelte.configs.recommended`，也未启用 `ts.configs.recommendedTypeChecked` /
-   `projectService: true`。
+   `svelte.configs.recommended`，也未启用 `ts.configs.recommendedTypeChecked` / `projectService: true`。
 2. **`vite.config.ts` 可精简与加固**：新模板已移除
    `vitePreprocess()`，并默认强制开启项目级 Runes 模式。
 3. **Tailwind v4 Prettier 排序**：当前 `.prettierrc` 未配置
    `tailwindStylesheet: './src/app.css'`，可能影响自定义主题类的排序。
 4. **`tsconfig.json` 小问题**：`include` 中有不存在的 `"tests"`、缺少
    `eslint.config.js`，且 `types` 未包含 `"node"`。
-5. **SvelteKit 3 新约定**：`src/env.ts`（`defineEnvVars` +
-   `$app/env/private`）、`src/app.html` 中的
+5. **SvelteKit 3 新约定**：`src/env.ts`（`defineEnvVars` + `$app/env/private`）、`src/app.html` 中的
    `<meta name="text-scale" content="scale" />`、`package.json` 的 `prepare`
    脚本。
 6. **历史残留**：根目录的 `vitest-setup-client.ts`（以及 `jsdom`
