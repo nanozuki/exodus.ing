@@ -9,6 +9,7 @@
     "dev": "tsx src/scripts/pg.ts start dev && vite dev",
     "build": "vite build && vite build -c vite.migrate.config.ts",
     "preview": "APP_URL=http://localhost:4173 vite preview",
+    "prepare": "svelte-kit sync || echo ''",
     "format": "prettier --write .",
     "check": "bash src/scripts/check.sh",
     "verify": "pnpm check && pnpm test",

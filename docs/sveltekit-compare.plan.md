@@ -179,7 +179,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   入口；当前项目 `package.json` 虽然保留了这条映射，但实际没有
   `src/lib/index.ts`。
 
-### 16. `src/routes/+layout.svelte` 与 `src/routes/layout.css`
+### 16. `src/routes/+layout.svelte` 与 `src/routes/layout.css` （已完成）
 
 - **CSS 位置**：新项目将 Tailwind 入口放在 `src/routes/layout.css`；当前项目放在
   `src/app.css`（并在其中定义了 Rosé Pine 主题和自定义 `@theme` tokens）。
@@ -187,7 +187,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   `import type { LayoutProps } from './$types'; let { children }: LayoutProps = $props();`；当前项目未标注
   `LayoutProps`。
 
-### 17. `static/robots.txt`
+### 17. `static/robots.txt` （已完成）
 
 - 新项目默认允许全部抓取（`Disallow:` 为空）；当前项目屏蔽了 `/auth/` 和
   `/console/`。
