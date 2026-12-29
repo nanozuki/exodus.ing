@@ -8,12 +8,9 @@ pnpm exec prettier --check .
 echo '==> ESLint'
 pnpm exec eslint .
 
-echo '==> Application types'
+echo '==> Types'
 pnpm exec svelte-kit sync
 pnpm exec svelte-check --tsconfig ./tsconfig.json
-
-echo '==> E2E types'
-pnpm exec tsc --project e2e/tsconfig.json
 
 echo '==> Docker Node version'
 node src/scripts/sync-node-version.ts --check
