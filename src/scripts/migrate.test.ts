@@ -53,7 +53,10 @@ it('runs bundled build/migrate.js without node_modules, skips on rerun, and roll
 
     const brokenDir = join(workDir, 'migrations/99991231235959_broken');
     await mkdir(brokenDir);
-    await writeFile(join(brokenDir, 'migration.sql'), 'CREATE TABLE rollback_sentinel (id integer);\nINVALID SQL;\n');
+    await writeFile(
+      join(brokenDir, 'migration.sql'),
+      'CREATE TABLE rollback_sentinel (id integer);\n--> statement-breakpoint\nINVALID SQL;\n',
+    );
 
     await expect(runMigrate()).rejects.toMatchObject({ code: 1 });
     expect(
