@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
+import { expectAny } from '#lib/testing/matchers.js';
 import { tUserIdentity } from '#lib/server/db/schema.js';
 import {
   createUser,
@@ -107,7 +108,7 @@ describe('createUserIdentity', () => {
       createUserIdentity(database.db, { ...githubIdentity('gh-identity-holder'), userId: other.id, displayName: null }),
     ).rejects.toMatchObject({
       status: 400,
-      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expectAny(String) } } },
     });
     expect(await findUserIdentity(database.db, githubIdentity('gh-identity-holder'))).toMatchObject({
       userId: owner.id,
@@ -119,7 +120,7 @@ describe('createUserIdentity', () => {
     await expect(
       createUserIdentity(database.db, { ...githubIdentity('gh-readds-own'), userId: user.id, displayName: null }),
     ).rejects.toMatchObject({
-      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expect.any(String) } } },
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { identity: expectAny(String) } } },
     });
   });
 
@@ -129,7 +130,7 @@ describe('createUserIdentity', () => {
       createUserIdentity(database.db, { ...githubIdentity('gh-second-github-2'), userId: user.id, displayName: null }),
     ).rejects.toMatchObject({
       status: 400,
-      body: { detail: { tag: 'PARAMETER_INVALID', value: { provider: expect.any(String) } } },
+      body: { detail: { tag: 'PARAMETER_INVALID', value: { provider: expectAny(String) } } },
     });
     expect(await getIdentitiesOfUser(database.db, user.id)).toHaveLength(1);
   });

@@ -36,6 +36,7 @@
     "@types/mdast": "4.0.4",
     "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
+    "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",

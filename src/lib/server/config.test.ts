@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectObjectContaining } from '#lib/testing/matchers.js';
 import { getConfig } from './config';
 
 const env = {
@@ -42,7 +43,7 @@ describe('getConfig', () => {
     (item) => {
       expect(() => getConfig({ ...env, [item]: undefined })).toThrow(
         expect.objectContaining({
-          body: expect.objectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item } } }),
+          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item } } }),
         }),
       );
     },
@@ -53,7 +54,7 @@ describe('getConfig', () => {
     (PGPORT) => {
       expect(() => getConfig({ ...env, PGPORT })).toThrow(
         expect.objectContaining({
-          body: expect.objectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'PGPORT' } } }),
+          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'PGPORT' } } }),
         }),
       );
     },

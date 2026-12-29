@@ -79,7 +79,7 @@
   </div>
 {/if}
 
-{#each issueMessages as issue}
+{#each issueMessages as issue (issue.title)}
   <div class="bg-error/30 text-error p-2">
     <p class="font-bold">{issue.title}</p>
     <small>{issue.description}</small>

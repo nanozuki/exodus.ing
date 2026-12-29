@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
+import { expectStringContaining } from '#lib/testing/matchers.js';
 
 const exec = promisify(execFile);
 const projectRoot = new URL('../../', import.meta.url);
@@ -34,7 +35,7 @@ it.each(['dev', 'pg:status', 'pg:stop', 'pg:reset'])(
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
           timeout: 30_000,
         }),
-      ).rejects.toMatchObject({ stderr: expect.stringContaining(marker) });
+      ).rejects.toMatchObject({ stderr: expectStringContaining(marker) });
       await expect(access(join(root, '.svelte-kit'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await rm(root, { recursive: true, force: true });

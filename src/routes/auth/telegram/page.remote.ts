@@ -17,7 +17,7 @@ const handoffSchema = z.object({
  * `authorizationUrl` and `clientId` come from server configuration rather than
  * the URL, so a crafted link cannot redirect sign-in through another bot.
  */
-export const loadPageData = query(handoffSchema, async ({ state, codeChallenge, nonce }) => {
+export const loadPageData = query(handoffSchema, ({ state, codeChallenge, nonce }) => {
   const { authorizationUrl, clientId } = signInProviders.telegram.handoff({ state, codeChallenge });
   return { authorizationUrl: authorizationUrl.href, clientId, state, nonce };
 });

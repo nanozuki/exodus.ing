@@ -35,18 +35,22 @@ function idToken(overrides: Record<string, unknown> = {}, key = telegramKey.priv
 
 function stubTelegram(token: string | null = idToken()) {
   const requests: Request[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     requests.push(request);
     switch (request.url) {
       case tokenUrl:
-        return Response.json({ access_token: 'access-token', token_type: 'Bearer', id_token: token ?? undefined });
+        return Promise.resolve(
+          Response.json({ access_token: 'access-token', token_type: 'Bearer', id_token: token ?? undefined }),
+        );
       case jwksUrl:
-        return Response.json({
-          keys: [{ ...telegramKey.publicKey.export({ format: 'jwk' }), kid: 'telegram-key', use: 'sig' }],
-        });
+        return Promise.resolve(
+          Response.json({
+            keys: [{ ...telegramKey.publicKey.export({ format: 'jwk' }), kid: 'telegram-key', use: 'sig' }],
+          }),
+        );
     }
-    throw new Error(`Unexpected request: ${request.url}`);
+    return Promise.reject(new Error(`Unexpected request: ${request.url}`));
   });
   return requests;
 }

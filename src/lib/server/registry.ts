@@ -8,12 +8,12 @@ import type { AppDatabase } from '#lib/server/db/schema.js';
 import { getConfig } from './config';
 
 /**
- * Reads configuration and initializes `db` and `signInProviders`. Await it before using either binding. Calling it
+ * Reads configuration and initializes `db` and `signInProviders`. Call it before using either binding. Calling it
  * again replaces both without closing the previous database pool.
  */
-export async function buildServices(): Promise<void> {
+export function buildServices(): void {
   const config = getConfig();
-  db = await getDatabase(config);
+  db = getDatabase(config);
   signInProviders = {
     github: new GitHubSignIn(config),
     google: new GoogleSignIn(config),

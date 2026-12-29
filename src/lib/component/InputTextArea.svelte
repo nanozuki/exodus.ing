@@ -18,7 +18,7 @@
   <label class="font-semibold" for={name}>{label}</label>
   {#if description}<small class="text-subtle">{description}</small>{/if}
   {#if error}<small class="text-error">{error}</small>{/if}
-  {#each issues as issue}
+  {#each issues as issue, i (i)}
     <small class="text-error">{issue.message}</small>
   {/each}
   {#if addition}{@render addition()}{/if}

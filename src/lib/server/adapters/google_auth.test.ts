@@ -2,6 +2,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GoogleSignIn } from './google_auth';
 import type { Config } from '#lib/server/config.js';
+import { expectStringContaining } from '#lib/testing/matchers.js';
 
 const config = {
   googleClientId: 'google-id',
@@ -106,7 +107,12 @@ const badRequest = { status: 400, body: { detail: { tag: 'BAD_REQUEST' } } };
 function externalError(operation: string, cause: string) {
   return {
     status: 502,
-    body: { detail: { tag: 'EXTERNAL_API_ERROR', value: { operation, message: expect.stringContaining(cause) } } },
+    body: {
+      detail: {
+        tag: 'EXTERNAL_API_ERROR',
+        value: { operation, message: expectStringContaining(cause) },
+      },
+    },
   };
 }
 

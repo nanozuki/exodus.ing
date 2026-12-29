@@ -9,7 +9,11 @@ import { getRolesOfUser } from '#lib/server/repositories/role.js';
 import { findPreAuthSessionById } from '#lib/server/repositories/pre_auth_session.js';
 import { PreAuthPurpose } from '#lib/models/session.js';
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, cookies: undefined as unknown, setLayout: vi.fn() }));
+const state = vi.hoisted(() => ({
+  db: undefined as TestDatabase['db'] | undefined,
+  cookies: undefined as Cookies | undefined,
+  setLayout: vi.fn(),
+}));
 
 vi.mock('$app/server', () => ({
   form: (...args: unknown[]) => Object.assign(args.at(-1) as object, { __: { type: 'form' } }),
@@ -51,7 +55,7 @@ beforeEach(() => {
     get: (name: string) => values.get(name),
     set: (name: string, value: string) => void values.set(name, value),
     delete: (name: string) => void values.delete(name),
-  } as unknown as Cookies;
+  } as Cookies;
 });
 
 async function pendingSignUp(subject: string, next?: string) {

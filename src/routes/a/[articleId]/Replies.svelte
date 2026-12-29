@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import Action from '#lib/component/Action.svelte';
   import MdiReplyOutline from '~icons/mdi/reply-outline';
   import { consoleRoutes } from '../../console/routes';
@@ -47,10 +48,16 @@
   <div class="gap-y-m flex flex-col">
     {#each replies as reply (reply.id)}
       <p class="bg-overlay py-xs px-s">
-        <a class="hover:text-primary mr-2 font-serif text-2xl font-bold" href={`/a/${reply.id}`}>
+        <a
+          class="hover:text-primary mr-2 font-serif text-2xl font-bold"
+          href={resolve('/a/[articleId]', { articleId: reply.id })}
+        >
           {reply.title}
         </a>
-        <a class="text-accent hover:text-accent-alt font-semibold" href={`/u/@${reply.author.username}`}>
+        <a
+          class="text-accent hover:text-accent-alt font-semibold"
+          href={resolve('/u/[username]', { username: `@${reply.author.username}` })}
+        >
           {reply.author.name}
         </a>
       </p>

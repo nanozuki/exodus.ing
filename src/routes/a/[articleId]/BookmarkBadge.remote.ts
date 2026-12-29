@@ -31,7 +31,7 @@ export const operateArticleBookmark = form(
     } else if (action === 'remove') {
       await deleteBookmark(db, { articleId, userId: user.id });
     }
-    getArticleBookmarkStatus(articleId).refresh();
+    await getArticleBookmarkStatus(articleId).refresh();
     return { success: true };
   },
 );

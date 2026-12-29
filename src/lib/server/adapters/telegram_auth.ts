@@ -165,6 +165,6 @@ function identityOf(claims: unknown): VerifiedIdentity {
 function signInFailed(error: unknown): never {
   return throwError('EXTERNAL_API_ERROR', {
     operation: 'Telegram 登录',
-    message: error instanceof Error && 'code' in error ? `${error.code}: ${error.message}` : String(error),
+    message: error instanceof Error && 'code' in error ? `${String(error.code)}: ${error.message}` : String(error),
   });
 }

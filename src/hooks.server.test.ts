@@ -1,13 +1,16 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  environment: { dev: false, building: false },
-  attachLocals: vi.fn(),
-  getConfig: vi.fn(() => ({ appUrl: 'https://exodus.ing' })),
-  buildServices: vi.fn(),
-  services: { db: {} as object | undefined, signInProviders: {} as object | undefined },
-}));
+const mocks = vi.hoisted(() => {
+  const services: { db?: object; signInProviders?: object } = { db: {}, signInProviders: {} };
+  return {
+    environment: { dev: false, building: false },
+    attachLocals: vi.fn(),
+    getConfig: vi.fn(() => ({ appUrl: 'https://exodus.ing' })),
+    buildServices: vi.fn(),
+    services,
+  };
+});
 
 vi.mock('$app/env', () => mocks.environment);
 vi.mock('#lib/server/transport/auth.js', () => ({ attachLocals: mocks.attachLocals }));

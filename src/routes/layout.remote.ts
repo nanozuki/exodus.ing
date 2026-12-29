@@ -10,4 +10,4 @@ import { getRequestEvent, query } from '$app/server';
  *   request. Custom form enhancement that bypasses default invalidation must
  *   refresh active queries from the client.
  */
-export const loadLayoutData = query(async () => ({ user: getRequestEvent().locals.loggedInUser }));
+export const loadLayoutData = query(() => ({ user: getRequestEvent().locals.loggedInUser }));

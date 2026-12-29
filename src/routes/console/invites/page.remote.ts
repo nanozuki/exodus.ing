@@ -36,7 +36,7 @@ export const createInviteCode = form(async () => {
   const { locals } = getRequestEvent();
   const loggedInUser = locals.requirePermission(Permission.CreateArticle, 'create invite code');
   await createInviteCodeUseCase({ db }, { actor: loggedInUser });
-  loadPageData({}).refresh();
+  await loadPageData({}).refresh();
 });
 
 const deleteInviteCodeSchema = z.object({
@@ -48,5 +48,5 @@ export const deleteInviteCode = form(deleteInviteCodeSchema, async ({ code }) =>
   const { locals } = getRequestEvent();
   const loggedInUser = locals.requirePermission(Permission.CreateArticle, 'delete invite code');
   await deleteInviteCodeRepository(db, { inviterId: loggedInUser.id, code });
-  loadPageData({}).refresh();
+  await loadPageData({}).refresh();
 });

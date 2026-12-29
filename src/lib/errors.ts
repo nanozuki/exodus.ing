@@ -86,7 +86,9 @@ export function throwError(...[tag, value]: ErrorArgs): never {
       return error(500, `缺少配置项: ${value.item}`, { detail: { tag, value } });
     case 'EXTERNAL_API_ERROR':
       return error(502, `${value.operation} 失败: ${value.message}`, { detail: { tag, value } });
-    default:
-      throw new Error(`Unknown error tag: ${tag satisfies never}`);
+    default: {
+      const neverTag: never = tag;
+      throw new Error(`Unknown error tag: ${String(neverTag)}`);
+    }
   }
 }

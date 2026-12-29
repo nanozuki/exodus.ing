@@ -1,16 +1,18 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
   import Button from '#lib/component/Button.svelte';
   import Input from '#lib/component/Input.svelte';
   import { identityProviderSchema } from '#lib/models/user.js';
   import { cancelSignUp, loadPageData, submitSignUp } from './page.remote';
 
   const prefill = $derived(await loadPageData());
-  const otherSignIn = $derived.by(() => {
-    const params = new URLSearchParams();
+  const otherSignInParams = $derived.by(() => {
+    const params = new SvelteURLSearchParams();
     const others = identityProviderSchema.options.filter((provider) => provider !== prefill.provider);
     params.set('providers', others.join(','));
     if (prefill.next) params.set('next', prefill.next);
-    return `/auth?${params}`;
+    return params.toString();
   });
 
   // Cancelling ends the pending sign-up, after which `loadPageData` redirects; the default post-submit refresh would
@@ -54,5 +56,5 @@
 </form>
 <hr class="border-muted w-full self-center sm:max-w-[60%]" />
 <p class="text-muted text-center">
-  已经有账户了？<a class="text-link underline" href={otherSignIn}>使用其他方式登录</a>
+  已经有账户了？<a class="text-link underline" href="{resolve('/auth')}?{otherSignInParams}">使用其他方式登录</a>
 </p>

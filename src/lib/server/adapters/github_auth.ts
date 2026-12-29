@@ -79,7 +79,7 @@ export class GitHubSignIn implements SignInProvider {
     } catch (e) {
       return throwError('EXTERNAL_API_ERROR', {
         operation: 'GitHub 登录',
-        message: e instanceof Error && 'code' in e ? `${e.code}: ${e.message}` : String(e),
+        message: e instanceof Error && 'code' in e ? `${String(e.code)}: ${e.message}` : String(e),
       });
     }
   }

@@ -124,12 +124,12 @@
         {#if comment.replyTo}
           <div class="bg-overlay p-1">
             <p>回复 <UserBadge user={comment.replyTo.author} /></p>
-            {#each comment.replyTo.content.split('\n') as line}
+            {#each comment.replyTo.content.split('\n') as line, i (i)}
               <p class="text-subtle">{line}</p>
             {/each}
           </div>
         {/if}
-        {#each comment.content.split('\n') as line}
+        {#each comment.content.split('\n') as line, i (i)}
           <p class="py-2 pt-1">{line}</p>
         {/each}
         {#if user}

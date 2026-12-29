@@ -25,7 +25,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
 
 ## 逐文件对比
 
-### 1. `package.json`
+### 1. `package.json` （已完成）
 
 - **元数据**：新项目有
   `"version": "0.0.1"`、`"private": true`；当前项目没有，改为 `"license"` 和
@@ -53,7 +53,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   - 当前项目额外有 `jsdom`、`@testing-library/*` 以及未被引用的历史残留文件
     `vitest-setup-client.ts`（新模板已不生成该文件）。
 
-### 2. `vite.config.ts`
+### 2. `vite.config.ts` （已完成）
 
 - **`vitePreprocess()`**：新项目不再配置
   `preprocess: vitePreprocess()`（也不再直接导入
@@ -70,7 +70,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   `browser` / `app` / `tooling`（新项目为 `client` /
   `server`）且加了自定义超时与串行策略。
 
-### 3. `tsconfig.json`
+### 3. `tsconfig.json` （已完成）
 
 - **`compilerOptions.types`**：新项目是 `["$app/types", "node"]`；当前项目是
   `["$app/types", "unplugin-icons/types/svelte"]`（缺少 `"node"`），且额外开了
@@ -81,7 +81,7 @@ pnpm dlx sv create /tmp/sveltekit-latest-compare \
   `eslint.config.js`，且 `"tests"` 目录实际已不存在，E2E 类型检查改由
   `e2e/tsconfig.json` 单独处理）。
 
-### 4. `eslint.config.js`
+### 4. `eslint.config.js` （已完成）
 
 - **配置写法**：新项目使用 `defineConfig(...)`（来自 `eslint/config`）和
   `import.meta.dirname`；当前项目导出裸数组并使用

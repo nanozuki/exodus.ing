@@ -5,9 +5,10 @@
   import MarkdownEditor from './MarkdownEditor.svelte';
   import { createOrUpdateMarkdownArticle, loadPageData } from './page.remote';
   import { page } from '$app/state';
+  import type { PageProps } from './$types';
   import ExternalArticleForm from './ExternalArticleForm.svelte';
 
-  const { params } = $props();
+  const { params }: PageProps = $props();
 
   const { articleId, replyToId, user, article, replyTo, contentType } = $derived(
     await loadPageData({

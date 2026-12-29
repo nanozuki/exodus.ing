@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import postgres, { type Sql } from 'postgres';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { ensureDatabase, resetDatabase } from './database';
 
 describe('ensureDatabase', () => {
@@ -48,7 +49,7 @@ it('clones seeded data, keeps changes, rejects outdated versions, and resets onl
     expect((await client`SELECT to_regclass('ensure_sentinel') AS name`)[0].name).toBe('ensure_sentinel');
     expect((await client`SELECT to_regclass('_exodus_database_version') AS name`)[0].name).toBeNull();
     const versionFile = new URL('../../../.direnv/pg_database_version', import.meta.url);
-    const versions = JSON.parse(await readFile(versionFile, 'utf8'));
+    const versions = z.record(z.string(), z.string()).parse(JSON.parse(await readFile(versionFile, 'utf8')));
     expect(versions[`exodus-${name}`]).toBe(versions['exodus-template']);
     versions[`exodus-${name}`] = 'outdated';
     await writeFile(versionFile, JSON.stringify(versions));
@@ -96,12 +97,12 @@ it('resets template by deleting every exodus database, keeping unrelated ones, a
     await exec('git', ['init', '-q', root]);
     await exec('git', ['-C', root, 'add', 'flake.nix', 'flake.lock', 'flake.workaround.nix']);
     process.env.PGPORT = String(port);
-    const { ensureDatabase, resetDatabase } = await import(
+    const { ensureDatabase, resetDatabase } = (await import(
       pathToFileURL(join(root, 'src/scripts/lib/database.ts')).href
-    );
-    const { stopPostgres, withControlLock } = await import(
+    )) as typeof import('./database');
+    const { stopPostgres, withControlLock } = (await import(
       pathToFileURL(join(root, 'src/scripts/lib/postgres.ts')).href
-    );
+    )) as typeof import('./postgres');
     stop = () => withControlLock(stopPostgres);
     await ensureDatabase('dev');
     await ensureDatabase('e2e');

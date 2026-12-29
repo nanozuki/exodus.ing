@@ -8,7 +8,8 @@
 <script lang="ts">
   import { mergeAttrs } from 'melt';
   import { Dialog as MeltDialog } from 'melt/builders';
-  import type { ComponentProps, Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
+  import type { ButtonVariant } from './button';
   import Button from './Button.svelte';
 
   interface DialogProps {
@@ -18,7 +19,7 @@
     /** ID of the heading rendered inside `content`, used for `aria-labelledby`. */
     labelledby: string;
     /** Variant passed to the trigger `Button`. @default 'normal' */
-    triggerVariant?: ComponentProps<typeof Button>['variant'];
+    triggerVariant?: ButtonVariant;
   }
 
   const { trigger, content, labelledby, triggerVariant }: DialogProps = $props();

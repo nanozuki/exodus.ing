@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import type { ArticleDetail } from './page.remote';
   import MdiCalendar from '~icons/mdi/calendar';
   import MdiReply from '~icons/mdi/reply';
@@ -28,7 +29,10 @@
       此文回应了
       <UserBadge user={article.replyTo.author} />
       的
-      <a class="text-text inline font-serif font-bold underline" href={`/a/${article.replyTo.id}`}>
+      <a
+        class="text-text inline font-serif font-bold underline"
+        href={resolve('/a/[articleId]', { articleId: article.replyTo.id })}
+      >
         {article.replyTo.title}
       </a>
     </p>

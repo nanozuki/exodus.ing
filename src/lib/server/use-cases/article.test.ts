@@ -75,7 +75,7 @@ describe('getEditableArticle', () => {
 
 describe('verifyDomainOwnership', () => {
   it("accepts a TXT record of the URL's hostname that contains the verification token among other text", async () => {
-    const resolveTxt = vi.fn(async () => ['prefix exodus-site-verification=correct suffix']);
+    const resolveTxt = vi.fn(() => Promise.resolve(['prefix exodus-site-verification=correct suffix']));
     expect(
       await verifyDomainOwnership({ nameResolver: { resolveTxt } }, { url: site, verificationCode: 'correct' }),
     ).toBe(true);
@@ -83,9 +83,7 @@ describe('verifyDomainOwnership', () => {
   });
 
   it('propagates resolver failures', async () => {
-    const resolveTxt = vi.fn(async (): Promise<string[]> => {
-      throw new Error('DNS unavailable');
-    });
+    const resolveTxt = vi.fn((): Promise<string[]> => Promise.reject(new Error('DNS unavailable')));
     await expect(
       verifyDomainOwnership({ nameResolver: { resolveTxt } }, { url: site, verificationCode: '' }),
     ).rejects.toThrow('DNS unavailable');
@@ -94,7 +92,7 @@ describe('verifyDomainOwnership', () => {
 
 describe('saveExternalArticle', () => {
   it('returns unverified-domain before loading a missing edit target', async () => {
-    const resolveTxt = vi.fn(async () => []);
+    const resolveTxt = vi.fn(() => Promise.resolve([]));
     expect(
       await saveExternalArticle(
         { db: database.db, nameResolver: { resolveTxt } },
@@ -104,7 +102,7 @@ describe('saveExternalArticle', () => {
   });
 
   it('stores the submitted URL string verbatim as content', async () => {
-    const resolveTxt = vi.fn(async () => [`exodus-site-verification=${author.verifyCode}`]);
+    const resolveTxt = vi.fn(() => Promise.resolve([`exodus-site-verification=${author.verifyCode}`]));
     const content = 'https://example.test';
     const result = await saveExternalArticle(
       { db: database.db, nameResolver: { resolveTxt } },

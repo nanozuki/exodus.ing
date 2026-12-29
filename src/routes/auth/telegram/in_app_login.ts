@@ -57,7 +57,7 @@ export async function connectInAppLogin(win: Window = window): Promise<InAppLogi
   // seen `oauth_supported` whenever a listener here sees it.
   const listeners = new Set<(eventType: string) => void>();
   for (const receiver of receivers) {
-    const libraryReceive = receiver.receiveEvent;
+    const libraryReceive = receiver.receiveEvent.bind(receiver);
     receiver.receiveEvent = (eventType, eventData) => {
       const result = libraryReceive(eventType, eventData);
       for (const listener of listeners) listener(eventType);

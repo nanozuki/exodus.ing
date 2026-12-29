@@ -69,7 +69,7 @@
   >
     <MdiChevronLeft class="size-6" />
   </ButtonLink>
-  {#each pageItems as item}
+  {#each pageItems as item, i (item === 'ellipsis' ? `ellipsis-${i}` : item)}
     {#if item === 'ellipsis'}
       <div class="text-text grid h-8 items-center justify-center">
         <span>/</span>

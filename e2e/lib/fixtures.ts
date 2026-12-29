@@ -123,10 +123,10 @@ export const test = base.extend<Fixtures>({
     app.on('error', (error) => {
       startupError = error;
     });
-    app.stdout.on('data', (data) => {
+    app.stdout.on('data', (data: Buffer) => {
       logs += data.toString();
     });
-    app.stderr.on('data', (data) => {
+    app.stderr.on('data', (data: Buffer) => {
       logs += data.toString();
     });
     const exited = new Promise<void>((resolve) => app.once('close', () => resolve()));

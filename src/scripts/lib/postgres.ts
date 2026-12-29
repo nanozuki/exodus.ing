@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import postgres from 'postgres';
+import { z } from 'zod';
 
 const exec = promisify(execFile);
+const processStatusSchema = z.array(z.object({ name: z.string(), is_running: z.boolean(), exit_code: z.number() }));
 
 const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const stateDir = new URL('../../../.direnv/', import.meta.url);
@@ -59,7 +61,7 @@ async function processCompose(...args: string[]): Promise<string> {
  */
 export async function postgresStatus(): Promise<{ name: string; is_running: boolean; exit_code: number }[] | null> {
   try {
-    return JSON.parse(await processCompose('process', 'list', '-o', 'json'));
+    return processStatusSchema.parse(JSON.parse(await processCompose('process', 'list', '-o', 'json')));
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? '';
     if (/dial unix.*(?:no such file|connection refused)/is.test(stderr)) return null;
@@ -87,7 +89,7 @@ export async function ensurePostgres(): Promise<void> {
   for (;;) {
     const client = postgres({ database: 'postgres', max: 1, connect_timeout: 1 });
     try {
-      const [row] = await client`SHOW data_directory`;
+      const [row] = await client<{ data_directory: string }[]>`SHOW data_directory`;
       if ((await realpath(row.data_directory)) !== (await realpath(new URL('pg/', stateDir)))) {
         throw new Error('The configured connection belongs to another PostgreSQL cluster.');
       }

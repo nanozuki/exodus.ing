@@ -48,7 +48,7 @@ jobs:
       - name: Validate dependency configuration
         run: |
           nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate-config-validator --strict --no-global renovate.json
-          nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate-config-validator --strict .github/renovate-config.cjs
+          nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate-config-validator --strict .github/renovate-config.json5
 
       # Use a GitHub App token rather than GITHUB_TOKEN so update PRs trigger CI
       # without manual approval and merges trigger deployment.
@@ -65,5 +65,5 @@ jobs:
         env:
           RENOVATE_TOKEN: ${{ steps.app-token.outputs.token }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_CONFIG_FILE: ${{ github.workspace }}/.github/renovate-config.cjs
+          RENOVATE_CONFIG_FILE: ${{ github.workspace }}/.github/renovate-config.json5
         run: nix develop --command pnpm --allow-build=re2 --package="renovate@${RENOVATE_VERSION}" dlx renovate

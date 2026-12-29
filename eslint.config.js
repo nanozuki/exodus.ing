@@ -1,39 +1,41 @@
-import { fileURLToPath } from 'node:url';
-import { includeIgnoreFile } from 'eslint/config';
+import path from 'node:path';
+import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import svelte from 'eslint-plugin-svelte';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
-/**
- * Flat config combining the recommended JavaScript and TypeScript rules with the Prettier-compatible Svelte rules,
- * browser and Node globals, and the TypeScript parser for Svelte files. Everything `.gitignore` excludes is ignored,
- * as Prettier does, plus `dist/`.
- */
-export default [
-  includeIgnoreFile(fileURLToPath(new URL('./.gitignore', import.meta.url))),
+const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+
+export default defineConfig(
+  includeIgnoreFile(gitignorePath),
   js.configs.recommended,
-  ...ts.configs.recommended,
+  ts.configs.recommendedTypeChecked,
+  svelte.configs.recommended,
   prettier,
-  ...svelte.configs.prettier,
+  svelte.configs.prettier,
   {
     languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
+      parserOptions: { projectService: true },
+      globals: { ...globals.browser, ...globals.node },
+    },
+    rules: {
+      // typescript-eslint recommends disabling no-undef on TypeScript projects.
+      'no-undef': 'off',
     },
   },
   {
-    files: ['**/*.svelte', '**/*.svelte.ts'],
+    files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
     languageOptions: {
       parserOptions: {
+        projectService: true,
+        extraFileExtensions: ['.svelte'],
         parser: ts.parser,
       },
     },
   },
   {
-    ignores: ['dist/', 'docs/sveltekit-latest-compare/'],
+    ignores: ['docs/sveltekit-latest-compare/'],
   },
-];
+);

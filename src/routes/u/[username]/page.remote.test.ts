@@ -23,7 +23,10 @@ const submitLogout = logout as unknown as () => Promise<never>;
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.calls.length = 0;
-  mocks.invalidateSession.mockImplementation(async () => void mocks.calls.push('invalidate'));
+  mocks.invalidateSession.mockImplementation(() => {
+    mocks.calls.push('invalidate');
+    return Promise.resolve();
+  });
   mocks.cookies.delete.mockImplementation(() => void mocks.calls.push('delete-cookie'));
 });
 

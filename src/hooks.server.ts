@@ -36,8 +36,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-export const init: ServerInit = async () => {
+export const init: ServerInit = () => {
   if (!db || !signInProviders) {
-    await buildServices();
+    buildServices();
   }
 };

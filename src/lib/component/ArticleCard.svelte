@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import UserBadge from './UserBadge.svelte';
   import type { ArticleSummary } from '#lib/models/article.js';
 
@@ -8,7 +9,7 @@
 <div class="text-subtle gap-x-2xs bg-quote-odd px-2">
   <UserBadge user={article.author} />
   的
-  <a class="inline font-serif font-bold" href={`/a/${article.id}`}>
+  <a class="inline font-serif font-bold" href={resolve('/a/[articleId]', { articleId: article.id })}>
     {article.title}
   </a>
 </div>

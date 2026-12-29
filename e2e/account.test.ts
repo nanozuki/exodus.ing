@@ -124,10 +124,10 @@ test('Author manages invitations and invites a new author', async ({ actor, db }
     await expect(author.getByRole('button', { name: '创建邀请码(10)', exact: true })).toBeVisible();
     // The delete controls have no text; scope the button through its submitted invitation code.
     const created = (
-      await db.query('SELECT code FROM invite_code WHERE inviter_id = $1 AND code != $2 AND used_at IS NULL', [
-        'user_author_1',
-        'INVITE_AUTHOR1_UNUSED',
-      ])
+      await db.query<{ code: string }>(
+        'SELECT code FROM invite_code WHERE inviter_id = $1 AND code != $2 AND used_at IS NULL',
+        ['user_author_1', 'INVITE_AUTHOR1_UNUSED'],
+      )
     ).rows;
     expect(created).toHaveLength(1);
     code = created[0].code;
@@ -148,10 +148,10 @@ test('Author manages invitations and invites a new author', async ({ actor, db }
     await author.getByRole('button', { name: '创建邀请码(11)', exact: true }).click();
     await expect(author.getByRole('button', { name: '创建邀请码(10)', exact: true })).toBeVisible();
     code = (
-      await db.query('SELECT code FROM invite_code WHERE inviter_id = $1 AND code != $2 AND used_at IS NULL', [
-        'user_author_1',
-        'INVITE_AUTHOR1_UNUSED',
-      ])
+      await db.query<{ code: string }>(
+        'SELECT code FROM invite_code WHERE inviter_id = $1 AND code != $2 AND used_at IS NULL',
+        ['user_author_1', 'INVITE_AUTHOR1_UNUSED'],
+      )
     ).rows[0].code;
     await expect(author.getByText(code, { exact: true })).toBeVisible();
     await reader.goto('/console/be-writer');
@@ -206,7 +206,7 @@ test('Reader corrects an invalid invitation before becoming an author', async ({
 
 test('Identity conflicts stay on their fields and preserve unsaved input', async ({ actor, db }) => {
   const page = await actor('carol');
-  const alice = (await db.query('SELECT name FROM "user" WHERE username = $1', ['alice'])).rows[0];
+  const alice = (await db.query<{ name: string }>('SELECT name FROM "user" WHERE username = $1', ['alice'])).rows[0];
 
   await test.step('Reject a taken display name on its field while preserving the biography, then save a unique name', async () => {
     await page.goto('/console/profile');

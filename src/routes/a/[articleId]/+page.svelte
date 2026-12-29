@@ -12,9 +12,10 @@
   import BookmarkBadge from './BookmarkBadge.svelte';
   import EditBadge from './EditBadge.svelte';
   import { getArticleBookmarkStatus } from './BookmarkBadge.remote';
+  import type { PageProps } from './$types';
   import Title from './Title.svelte';
 
-  let { params } = $props();
+  let { params }: PageProps = $props();
 
   const viewerQ = loadLayoutData();
   const { user } = $derived(await viewerQ);
@@ -57,7 +58,7 @@
     <Title {article}></Title>
     <div class="mb-xl">
       <p>此文章发表于站外</p>
-      <a href={article.content} target="_blank" rel="noopener noreferrer" class="underline">
+      <a href={article.content} target="_blank" rel="external noopener noreferrer" class="underline">
         阅读原文<MdiArrowTopRight class="inline" />
       </a>
     </div>

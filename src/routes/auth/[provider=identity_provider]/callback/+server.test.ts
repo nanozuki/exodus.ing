@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import { z } from 'zod';
+import { expectAny } from '#lib/testing/matchers.js';
 import { createTestDatabase, type TestDatabase } from '#lib/server/testing/database.js';
 import { createUser, createUserIdentity, findUserIdentity } from '#lib/server/repositories/user.js';
 import { validateSession } from '#lib/server/use-cases/session.js';
@@ -9,7 +11,7 @@ import { PreAuthPurpose } from '#lib/models/session.js';
 import type { IdentityProvider } from '#lib/models/user.js';
 
 const state = vi.hoisted(() => ({
-  db: undefined as unknown,
+  db: undefined as TestDatabase['db'] | undefined,
   verifyCallback: vi.fn(),
   verifyGoogle: vi.fn(),
   googleAuthUrl: vi.fn(),
@@ -340,8 +342,10 @@ describe('GET', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('https://accounts.google.com/o/auth?x=1');
     expect(values.has('state.state')).toBe(false);
-    const stored = JSON.parse(values.get('state.google-state')!);
-    expect(stored).toEqual({ checks: targetChecks, intent: { kind: 'link', token: expect.any(String) } });
+    const stored = z
+      .object({ checks: z.unknown(), intent: z.object({ kind: z.string(), token: z.string() }) })
+      .parse(JSON.parse(values.get('state.google-state')!));
+    expect(stored).toEqual({ checks: targetChecks, intent: { kind: 'link', token: expectAny(String) } });
     const [id] = stored.intent.token.split('.');
     expect(await findPreAuthSessionById(database.db, id, PreAuthPurpose.AccountLink)).toMatchObject({
       payload: { ...actor, provider: 'google' },

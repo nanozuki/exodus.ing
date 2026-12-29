@@ -10,7 +10,7 @@ import type { Config } from '#lib/server/config.js';
  * - Issues no readiness query, so reachability is not verified here.
  * - Exposes no pool cleanup handle.
  */
-export async function getDatabase(config: Config): Promise<AppDatabase> {
+export function getDatabase(config: Config): AppDatabase {
   const start = Date.now();
   const { channelBinding, ...connection } = config.database;
   // Pooled PgBouncer transaction-mode hosts do not preserve session-scoped prepared statements.

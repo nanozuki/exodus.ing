@@ -1,12 +1,14 @@
 <script lang="ts">
   import '../app.css';
-  import { loadLayoutData } from './layout.remote';
+  import { resolve } from '$app/paths';
   import { navigating, page } from '$app/state';
+  import type { LayoutProps } from './$types';
+  import { loadLayoutData } from './layout.remote';
   import Logo from '#lib/component/Logo.svelte';
   import Loading from '#lib/component/Loading.svelte';
   import UserBadge from '#lib/component/UserBadge.svelte';
 
-  let { children } = $props();
+  let { children }: LayoutProps = $props();
 
   const { user } = $derived(await loadLayoutData());
   const isAuthPage = $derived(page.url.pathname === '/auth' || page.url.pathname === '/auth/sign-up');
@@ -28,7 +30,7 @@
 
 <div class="max-w-article mx-page-horizontal gap-y-l page:mx-auto flex min-h-svh flex-col">
   <header class="py-xs flex flex-row items-center {isAuthPage ? 'justify-center' : 'justify-between'}">
-    <a href="/" class="gap-x-xs flex flex-row items-center">
+    <a href={resolve('/')} class="gap-x-xs flex flex-row items-center">
       <Logo --size="var(--spacing-xl)" />
       <p id="site-name" class="font-title text-4xl font-bold">EXODUS</p>
       {#if navigating.type}
@@ -40,7 +42,7 @@
     {:else if user}
       <UserBadge {user} />
     {:else}
-      <a class="text-accent" href={`/auth?next=${current}`}>登录或注册</a>
+      <a class="text-accent" href="{resolve('/auth')}?next={current}">登录或注册</a>
     {/if}
   </header>
 

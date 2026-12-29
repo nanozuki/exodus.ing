@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ handoff: vi.fn() }));
 
 vi.mock('$app/server', () => ({
   query: (schema: { parse(input: unknown): unknown }, handler: (input: unknown) => unknown) =>
-    Object.assign(async (input: unknown) => handler(schema.parse(input)), { __: { type: 'query' } }),
+    Object.assign(async (input: unknown) => await handler(schema.parse(input)), { __: { type: 'query' } }),
 }));
 
 vi.mock('#lib/server/registry.js', () => ({ signInProviders: { telegram: { handoff: mocks.handoff } } }));

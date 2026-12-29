@@ -9,7 +9,7 @@ vi.mock('$app/server', () => ({
   ) =>
     Object.assign(
       handler
-        ? async (input: unknown) => handler((schemaOrHandler as { parse(input: unknown): unknown }).parse(input))
+        ? async (input: unknown) => await handler((schemaOrHandler as { parse(input: unknown): unknown }).parse(input))
         : schemaOrHandler,
       { __: { type: 'query' } },
     ),
@@ -24,7 +24,9 @@ import { loadPageData } from './page.remote';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.listArticles.mockImplementation(async (_db, page) => ({ ...page, count: 0, items: [] }));
+  state.listArticles.mockImplementation((_db, page: { pageNumber: number; pageSize: number }) =>
+    Promise.resolve({ ...page, count: 0, items: [] }),
+  );
 });
 
 describe('loadPageData', () => {
