@@ -1,25 +1,19 @@
 import adapter from '@sveltejs/adapter-node';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
 
-/**
- * Builds with Tailwind, SvelteKit (Vite preprocessing, the Node adapter, experimental remote functions, and async
- * components), and auto-installed Svelte icons, emitting sourcemaps. Every test must make an assertion. The `browser`
- * project runs `*.svelte.{test,spec}` files in headless Chromium, excluding `src/lib/server`; the `app` project runs
- * the other `src` test and spec files, excluding `src/scripts`, in Node, including repository integration and use-case
- * unit tests, with timeouts that cover local database provisioning. The `tooling` project runs tests in `src/scripts`
- * and `e2e/lib` serially in Node, with timeouts that cover real processes and cold Nix starts.
- */
 export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
-      preprocess: vitePreprocess(),
-      compilerOptions: { experimental: { async: true } },
+      compilerOptions: {
+        // Force runes, expect dependencies. Can be removed in Svelte 6.
+        runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true),
+        experimental: { async: true },
+      },
       adapter: adapter(),
       experimental: { remoteFunctions: true },
     }),
@@ -50,6 +44,7 @@ export default defineConfig({
       {
         extends: './vite.config.ts',
 
+        // Timeouts cover local PostgreSQL database provisioning for repository tests.
         test: {
           name: 'app',
           testTimeout: 30_000,

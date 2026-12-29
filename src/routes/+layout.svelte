@@ -49,7 +49,7 @@
   </main>
 </div>
 
-<style lang="postcss">
+<style>
   :global(html) {
     color: var(--color-text);
     background-color: var(--color-base);
