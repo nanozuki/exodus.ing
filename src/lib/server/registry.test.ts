@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     telegramClientSecret: 'telegram-secret',
   },
 }));
-vi.mock('#lib/server/db/index.js', () => ({ getDatabase: mocks.getDatabase }));
+vi.mock('#lib/server/db/connection.js', () => ({ getDatabase: mocks.getDatabase }));
 vi.mock('./config', () => ({ config: mocks.config }));
 
 beforeEach(() => mocks.getDatabase.mockReset().mockReturnValue(mocks.database));

@@ -3,7 +3,7 @@ import { GitHubSignIn } from '#lib/server/adapters/github_auth.js';
 import { GoogleSignIn } from '#lib/server/adapters/google_auth.js';
 import type { SignInProvider } from '#lib/server/adapters/sign_in_provider.js';
 import { TelegramSignIn } from '#lib/server/adapters/telegram_auth.js';
-import { getDatabase } from '#lib/server/db/index.js';
+import { getDatabase } from '#lib/server/db/connection.js';
 import type { AppDatabase } from '#lib/server/db/schema.js';
 import { config } from './config';
 

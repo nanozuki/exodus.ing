@@ -106,6 +106,18 @@ export default defineConfig(
     },
   },
   {
+    files: ['**/index.{ts,js,mts,mjs,cts,cjs}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message: 'Do not create index.ts/index.js files; name modules after their responsibility.',
+        },
+      ],
+    },
+  },
+  {
     ignores: ['docs/sveltekit-latest-compare/'],
   },
 );
