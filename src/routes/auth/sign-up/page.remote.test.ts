@@ -26,7 +26,13 @@ vi.mock('#lib/server/registry.js', () => ({
   },
 }));
 vi.mock('../../layout.remote', () => ({ loadLayoutData: () => ({ set: state.setLayout }) }));
-vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
+vi.mock('#lib/server/config.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#lib/server/config.js')>();
+  return {
+    ...actual,
+    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+  };
+});
 
 import { cancelSignUp, loadPageData, submitSignUp } from './page.remote';
 

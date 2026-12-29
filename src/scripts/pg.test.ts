@@ -32,6 +32,8 @@ it.each(['dev', 'pg:status', 'pg:stop', 'pg:reset'])(
       await expect(
         exec('pnpm', args, {
           cwd: root,
+          // Test-only: prepend the stub `nix` binary to the child process PATH.
+          // eslint-disable-next-line no-restricted-properties
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
           timeout: 30_000,
         }),

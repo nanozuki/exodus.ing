@@ -12,7 +12,7 @@ vi.mock('$app/server', () => ({
   getRequestEvent: () => ({ cookies: mocks.cookies, url: new URL('https://app.test/auth/testing') }),
 }));
 
-vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
+vi.mock('#lib/server/config.js', () => ({ config: { appUrl: 'https://exodus.test' } }));
 vi.mock('#lib/server/registry.js', () => ({ db: {} }));
 
 vi.mock('#lib/server/repositories/user.js', () => ({ findUserById: mocks.findUserById, getUsers: vi.fn() }));

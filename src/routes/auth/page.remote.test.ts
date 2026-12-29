@@ -20,7 +20,7 @@ vi.mock('#lib/server/registry.js', () => ({
 }));
 
 vi.mock('#lib/server/repositories/user.js', () => ({ getIdentitiesOfUser: mocks.getIdentitiesOfUser }));
-vi.mock('#lib/server/config.js', () => ({ getConfig: () => ({ appUrl: 'https://exodus.test' }) }));
+vi.mock('#lib/server/config.js', () => ({ config: { appUrl: 'https://exodus.test' } }));
 
 import { startReauth, startSignIn } from './page.remote';
 

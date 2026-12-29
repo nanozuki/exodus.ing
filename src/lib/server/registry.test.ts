@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('#lib/server/db/index.js', () => ({ getDatabase: mocks.getDatabase }));
-vi.mock('./config', () => ({ getConfig: () => mocks.config }));
+vi.mock('./config', () => ({ config: mocks.config }));
 
 beforeEach(() => mocks.getDatabase.mockReset().mockReturnValue(mocks.database));
 afterEach(() => vi.unstubAllGlobals());

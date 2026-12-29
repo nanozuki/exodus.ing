@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import postgres, { type Sql } from 'postgres';
+import { config } from '#lib/server/config.js';
 import { seedE2EData } from './seed';
 import { ensurePostgres, withControlLock } from './postgres';
 
@@ -18,7 +19,7 @@ function databaseName(name: string): string {
 }
 
 async function withDatabase<T>(name: string, fn: (client: Sql) => Promise<T>): Promise<T> {
-  const client = postgres({ database: name, max: 1, connect_timeout: 5 });
+  const client = postgres(config.getDatabaseUrl({ database: name }), { max: 1, connect_timeout: 5 });
   try {
     return await fn(client);
   } finally {

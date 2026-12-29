@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => {
   return {
     environment: { dev: false, building: false },
     attachLocals: vi.fn(),
-    getConfig: vi.fn(() => ({ appUrl: 'https://exodus.ing' })),
+    appUrl: vi.fn(() => 'https://exodus.ing'),
     buildServices: vi.fn(),
     services,
   };
@@ -14,7 +14,13 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('$app/env', () => mocks.environment);
 vi.mock('#lib/server/transport/auth.js', () => ({ attachLocals: mocks.attachLocals }));
-vi.mock('#lib/server/config.js', () => ({ getConfig: mocks.getConfig }));
+vi.mock('#lib/server/config.js', () => ({
+  config: {
+    get appUrl() {
+      return mocks.appUrl();
+    },
+  },
+}));
 vi.mock('#lib/server/registry.js', () => ({
   get db() {
     return mocks.services.db;
@@ -32,7 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.environment.dev = false;
   mocks.environment.building = false;
-  mocks.getConfig.mockReturnValue({ appUrl: 'https://exodus.ing' });
+  mocks.appUrl.mockReturnValue('https://exodus.ing');
 });
 
 describe('init', () => {
@@ -68,7 +74,7 @@ it.each(['http://127.0.0.1:3000/healthcheck', 'https://exodus.ing/healthcheck'])
     const response = await handle({ event, resolve } as unknown as Parameters<Handle>[0]);
     expect(response.status).toBe(200);
     expect(response.headers.get('location')).toBeNull();
-    expect(mocks.getConfig).not.toHaveBeenCalled();
+    expect(mocks.appUrl).not.toHaveBeenCalled();
     expect(mocks.attachLocals).not.toHaveBeenCalled();
     expect(resolve).toHaveBeenCalledWith(event);
   },
@@ -112,7 +118,7 @@ it('preserves a double-slash pathname without changing the redirect origin', asy
 });
 
 it('uses the configured canonical origin', async () => {
-  mocks.getConfig.mockReturnValue({ appUrl: 'https://canonical.example:8443/' });
+  mocks.appUrl.mockReturnValue('https://canonical.example:8443/');
   await expect(request('https://exodus-ing.fly.dev/a').result).rejects.toMatchObject({
     status: 308,
     location: 'https://canonical.example:8443/a',
@@ -130,12 +136,12 @@ it.each(['dev', 'building'] as const)('skips canonicalization while %s', async (
   mocks.environment[phase] = true;
   const { result, response, resolve } = request('http://localhost:4173/a');
   await expect(result).resolves.toBe(response);
-  expect(mocks.getConfig).not.toHaveBeenCalled();
+  expect(mocks.appUrl).not.toHaveBeenCalled();
   expect(resolve).toHaveBeenCalledOnce();
 });
 
 it('uses the local APP_URL during preview', async () => {
-  mocks.getConfig.mockReturnValue({ appUrl: 'http://localhost:4173' });
+  mocks.appUrl.mockReturnValue('http://localhost:4173');
   const { result, response } = request('http://localhost:4173/a');
   await expect(result).resolves.toBe(response);
 });

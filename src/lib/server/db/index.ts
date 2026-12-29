@@ -4,7 +4,7 @@ import type { AppDatabase } from './schema';
 import type { Config } from '#lib/server/config.js';
 
 /**
- * Creates the database client from `config.database`.
+ * Creates the database client from `config.getDatabaseUrl()`.
  *
  * - Enables SQL query logging and logs construction time.
  * - Issues no readiness query, so reachability is not verified here.
@@ -12,9 +12,8 @@ import type { Config } from '#lib/server/config.js';
  */
 export function getDatabase(config: Config): AppDatabase {
   const start = Date.now();
-  const { channelBinding, ...connection } = config.database;
   // Pooled PgBouncer transaction-mode hosts do not preserve session-scoped prepared statements.
-  const client = postgres({ ...connection, channel_binding: channelBinding, prepare: false });
+  const client = postgres(config.getDatabaseUrl(), { prepare: false });
   const db = drizzle({ client, logger: true });
   console.log(`[CONNECT-DATABASE] connected database in ${Date.now() - start}ms`);
   return db;

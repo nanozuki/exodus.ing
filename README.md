@@ -53,24 +53,19 @@ pnpm test:tooling         # Run the checkout tooling's tests (PostgreSQL scripts
 
 The service runs in the background at `127.0.0.1:62545`, uses username `exodus` and password `exodus`, and stores data in `.direnv/pg`. The control socket is `.direnv/pg.sock`. Run `nix run .#pg -- attach` to open its TUI.
 
-The Nix devShell exports `APP_URL=http://localhost:5173` and the local PostgreSQL connection variables below. Application code has no local defaults; set these variables explicitly when running outside the devShell:
+The Nix devShell exports `APP_URL=http://localhost:5173` and the local PostgreSQL connection URL below. Application code has no local defaults; set these variables explicitly when running outside the devShell:
 
 ```shell
-export PGHOST=127.0.0.1
-export PGPORT=62545
-export PGUSER=exodus
-export PGPASSWORD=exodus
-export PGSSLMODE=disable
-export PGDATABASE=exodus-dev
+export DATABASE_URL="postgresql://exodus:exodus@127.0.0.1:62545/exodus-dev?sslmode=disable"
 ```
 
-`PGDATABASE` is the actual database name. Development and E2E commands set only this variable to `exodus-dev` and `exodus-e2e`, respectively. The internal CLI accepts suffixes: `tsx src/scripts/pg.ts start dev` ensures `exodus-dev` exists. Drizzle's `db:*` commands use the same configuration; for example, `PGDATABASE=exodus-dev pnpm db:studio`.
+The internal CLI accepts suffixes: `tsx src/scripts/pg.ts start dev` ensures `exodus-dev` exists. Drizzle's `db:*` commands and application code read `DATABASE_URL` through `src/lib/server/config.ts`, deriving per-database or direct Neon URLs via `config.getDatabaseUrl(...)`.
 
-For production databases that support channel binding, set `PGSSLMODE=require` and `PGCHANNELBINDING=prefer` (or `require`) in the application environment. The application passes `prefer` or `require` through to `postgres.js`; an unset value or `disable` leaves channel binding disabled. This setting applies to application and migration connections; Drizzle Kit commands do not read it.
+For production databases that support channel binding, include `sslmode=require&channel_binding=require` (or `prefer`) in `DATABASE_URL`. Migrations and Drizzle Kit strip `-pooler` from Neon hostnames automatically via `config.getDatabaseUrl({ direct: true })`.
 
 Databases clone `exodus-template`, which contains the exported SQL schema and shared seed data. The file `.direnv/pg_database_version` records a fingerprint for the template and each clone, computed only from `database.sql` and `src/lib/testing/data.ts`. No version metadata is inserted into the databases. Outdated or incomplete databases produce an error; reset the named database and rerun the original command. After changing the schema or seed, reset `template` to delete the template and all `exodus-` databases, including development and test databases. The cluster stays running and unrelated databases are preserved. Resetting a single database removes its version entry; resetting the template removes the version file. Reset only deletes state; the next ensure call recreates it.
 
-Tests can import `ensureDatabase(name)` from `src/scripts/lib/database.ts` to prepare an isolated database and call `resetDatabase(name)` for cleanup. Connect with `new Client({ database: "exodus-" + name })`; node-postgres reads the remaining connection settings directly from `PG*`. Use unique suffixes per concurrent worker or test case. `template` is reserved for resetting all project databases; the old `all` argument is unsupported; other names allow 1–56 lowercase ASCII letters, digits, underscores and hyphens, starting with a letter or digit. Resetting one database disconnects its clients.
+Tests can import `ensureDatabase(name)` from `src/scripts/lib/database.ts` to prepare an isolated database and call `resetDatabase(name)` for cleanup. Connect with `postgres(config.getDatabaseUrl({ database: "exodus-" + name }))`. Use unique suffixes per concurrent worker or test case. `template` is reserved for resetting all project databases; the old `all` argument is unsupported; other names allow 1–56 lowercase ASCII letters, digits, underscores and hyphens, starting with a letter or digit. Resetting one database disconnects its clients.
 
 Failures propagate without automatic repair. Inspect `.direnv/pg-process-compose.log` and the process logs `.direnv/pg.log` and `.direnv/pg-init.log` for startup failures. Management operations serialize through `.direnv/pg-control.lock`; after a forcibly terminated script, check that no management command is running before manually removing a stale lock directory.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { expectObjectContaining } from '#lib/testing/matchers.js';
-import { getConfig } from './config';
+import { createConfig } from './config';
 
-const env = {
+const fullEnv = {
   GITHUB_CLIENT_ID: 'client',
   GITHUB_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: 'google-client',
@@ -10,62 +10,121 @@ const env = {
   TELEGRAM_CLIENT_ID: '123456789',
   TELEGRAM_CLIENT_SECRET: 'telegram-secret',
   APP_URL: 'https://exodus.test',
-  PGHOST: 'localhost',
-  PGPORT: '5432',
-  PGUSER: 'exodus',
-  PGPASSWORD: 'secret',
-  PGDATABASE: 'exodus',
+  DATABASE_URL: 'postgresql://exodus:secret@localhost:5432/exodus?sslmode=disable',
+  PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: '/usr/bin/chromium',
 };
 
-describe('getConfig', () => {
-  it('reads every variable, accepting an empty string and converting the port', () => {
-    expect(getConfig(env)).toEqual({
-      githubClientId: 'client',
-      githubClientSecret: '',
-      googleClientId: 'google-client',
-      googleClientSecret: 'google-secret',
-      telegramClientId: '123456789',
-      telegramClientSecret: 'telegram-secret',
-      appUrl: 'https://exodus.test',
-      database: {
-        host: 'localhost',
-        port: 5432,
-        user: 'exodus',
-        password: 'secret',
-        database: 'exodus',
-        channelBinding: 'disable',
-      },
-    });
+describe('createConfig', () => {
+  it('reads every configured value, accepting empty strings for required secrets', () => {
+    const cfg = createConfig(fullEnv);
+    expect(cfg.githubClientId).toBe('client');
+    expect(cfg.githubClientSecret).toBe('');
+    expect(cfg.googleClientId).toBe('google-client');
+    expect(cfg.googleClientSecret).toBe('google-secret');
+    expect(cfg.telegramClientId).toBe('123456789');
+    expect(cfg.telegramClientSecret).toBe('telegram-secret');
+    expect(cfg.appUrl).toBe('https://exodus.test');
+    expect(cfg.playwrightChromiumExecutablePath).toBe('/usr/bin/chromium');
+    expect(cfg.getDatabaseUrl()).toBe('postgresql://exodus:secret@localhost:5432/exodus?sslmode=disable');
   });
 
-  it.each(['PGHOST', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'TELEGRAM_CLIENT_ID', 'TELEGRAM_CLIENT_SECRET'])(
-    'throws MISSING_CONFIG naming a missing %s',
-    (item) => {
-      expect(() => getConfig({ ...env, [item]: undefined })).toThrow(
-        expect.objectContaining({
-          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item } } }),
-        }),
-      );
-    },
-  );
+  it('validates each key lazily so missing unrelated variables do not fail', () => {
+    const cfg = createConfig({ APP_URL: 'https://exodus.test' });
+    expect(cfg.appUrl).toBe('https://exodus.test');
+    expect(cfg.playwrightChromiumExecutablePath).toBeUndefined();
+  });
 
-  it.each(['', 'abc', '5432.5', '0', '65536', '0x1538', '5e3', ' 5432 '])(
-    'throws MISSING_CONFIG on PGPORT for port %j',
-    (PGPORT) => {
-      expect(() => getConfig({ ...env, PGPORT })).toThrow(
-        expect.objectContaining({
-          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'PGPORT' } } }),
-        }),
-      );
-    },
-  );
+  it('caches parsed values for the lifetime of the config instance', () => {
+    const mutableEnv: Record<string, string | undefined> = {
+      APP_URL: 'https://first.test',
+      DATABASE_URL: 'postgresql://exodus:secret@localhost:5432/first',
+      PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: undefined,
+    };
+    const cfg = createConfig(mutableEnv);
+    expect(cfg.appUrl).toBe('https://first.test');
+    expect(cfg.getDatabaseUrl()).toBe('postgresql://exodus:secret@localhost:5432/first');
+    expect(cfg.playwrightChromiumExecutablePath).toBeUndefined();
+
+    mutableEnv.APP_URL = 'https://second.test';
+    mutableEnv.DATABASE_URL = 'postgresql://exodus:secret@localhost:5432/second';
+    mutableEnv.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = '/usr/bin/chromium';
+
+    expect(cfg.appUrl).toBe('https://first.test');
+    expect(cfg.getDatabaseUrl()).toBe('postgresql://exodus:secret@localhost:5432/first');
+    expect(cfg.playwrightChromiumExecutablePath).toBeUndefined();
+  });
 
   it.each([
-    ['prefer', 'prefer'],
-    ['require', 'require'],
-    ['disable', 'disable'],
-    [undefined, 'disable'],
-  ])('maps PGCHANNELBINDING %j to channel binding %j', (PGCHANNELBINDING, channelBinding) => {
-    expect(getConfig({ ...env, PGCHANNELBINDING }).database.channelBinding).toBe(channelBinding);
+    ['githubClientId', 'GITHUB_CLIENT_ID'],
+    ['githubClientSecret', 'GITHUB_CLIENT_SECRET'],
+    ['googleClientId', 'GOOGLE_CLIENT_ID'],
+    ['googleClientSecret', 'GOOGLE_CLIENT_SECRET'],
+    ['telegramClientId', 'TELEGRAM_CLIENT_ID'],
+    ['telegramClientSecret', 'TELEGRAM_CLIENT_SECRET'],
+    ['appUrl', 'APP_URL'],
+  ] as const)('throws MISSING_CONFIG naming %s when %s is missing', (property, item) => {
+    const cfg = createConfig({});
+    expect(() => cfg[property]).toThrow(
+      expect.objectContaining({
+        body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item } } }),
+      }),
+    );
   });
+
+  it.each(['', 'not-a-url', '/relative'])('throws MISSING_CONFIG on APP_URL for invalid URL %j', (APP_URL) => {
+    const cfg = createConfig({ APP_URL });
+    expect(() => cfg.appUrl).toThrow(
+      expect.objectContaining({
+        body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'APP_URL' } } }),
+      }),
+    );
+  });
+});
+
+describe('getDatabaseUrl', () => {
+  it('returns DATABASE_URL unchanged by default and does not mutate cached URL across calls', () => {
+    const cfg = createConfig({
+      DATABASE_URL:
+        'postgresql://exodus:secret@ep-demo-pooler.eu-central-1.aws.neon.tech:5432/exodus?sslmode=require&channel_binding=require',
+    });
+
+    expect(cfg.getDatabaseUrl({ database: 'postgres', direct: true })).toBe(
+      'postgresql://exodus:secret@ep-demo.eu-central-1.aws.neon.tech:5432/postgres?sslmode=require&channel_binding=require',
+    );
+    expect(cfg.getDatabaseUrl()).toBe(
+      'postgresql://exodus:secret@ep-demo-pooler.eu-central-1.aws.neon.tech:5432/exodus?sslmode=require&channel_binding=require',
+    );
+  });
+
+  it('strips -pooler only from the hostname when direct is true', () => {
+    const cfg = createConfig({
+      DATABASE_URL: 'postgres://user-pooler:pass-pooler@ep-demo-pooler.neon.tech/db-pooler?sslmode=require',
+    });
+
+    expect(cfg.getDatabaseUrl({ direct: true })).toBe(
+      'postgres://user-pooler:pass-pooler@ep-demo.neon.tech/db-pooler?sslmode=require',
+    );
+  });
+
+  it('replaces the database path while preserving credentials, host, port, and query parameters', () => {
+    const cfg = createConfig({
+      DATABASE_URL: 'postgresql://exodus:exodus@127.0.0.1:62545/exodus-dev?sslmode=disable',
+    });
+
+    expect(cfg.getDatabaseUrl({ database: 'exodus-test-1' })).toBe(
+      'postgresql://exodus:exodus@127.0.0.1:62545/exodus-test-1?sslmode=disable',
+    );
+  });
+
+  it.each([undefined, '', 'not-a-url', 'https://localhost:5432/exodus', 'postgresql:///exodus'])(
+    'throws MISSING_CONFIG on DATABASE_URL for %j',
+    (DATABASE_URL) => {
+      const cfg = createConfig({ DATABASE_URL });
+      expect(() => cfg.getDatabaseUrl()).toThrow(
+        expect.objectContaining({
+          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'DATABASE_URL' } } }),
+        }),
+      );
+    },
+  );
 });

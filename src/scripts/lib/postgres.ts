@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import postgres from 'postgres';
 import { z } from 'zod';
+import { config } from '#lib/server/config.js';
 
 const exec = promisify(execFile);
 const processStatusSchema = z.array(z.object({ name: z.string(), is_running: z.boolean(), exit_code: z.number() }));
@@ -87,7 +88,7 @@ export async function ensurePostgres(): Promise<void> {
   }
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const client = postgres({ database: 'postgres', max: 1, connect_timeout: 1 });
+    const client = postgres(config.getDatabaseUrl({ database: 'postgres' }), { max: 1, connect_timeout: 1 });
     try {
       const [row] = await client<{ data_directory: string }[]>`SHOW data_directory`;
       if ((await realpath(row.data_directory)) !== (await realpath(new URL('pg/', stateDir)))) {

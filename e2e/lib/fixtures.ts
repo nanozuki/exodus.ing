@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import postgres from 'postgres';
+import { config } from '#lib/server/config.js';
 import { ensureDatabase, resetDatabase } from '../../src/scripts/lib/database';
 import { testDataset } from '#lib/testing/data.js';
 import { databaseSuffix } from './names';
@@ -56,7 +57,7 @@ export const test = base.extend<Fixtures>({
     const suffix = databaseSuffix(info.title);
     const database = `exodus-${suffix}`;
     info.annotations.push({ type: 'database', description: database });
-    const sql = postgres({ database, max: 1, connect_timeout: 5 });
+    const sql = postgres(config.getDatabaseUrl({ database }), { max: 1, connect_timeout: 5 });
     const db: TestDatabase = {
       async query<T extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]) {
         const rows = await sql.unsafe(text, values as postgres.ParameterOrJSON<never>[]);
@@ -108,7 +109,7 @@ export const test = base.extend<Fixtures>({
         SHUTDOWN_TIMEOUT: '1',
         PROTOCOL_HEADER: 'x-forwarded-proto',
         APP_URL: origin,
-        PGDATABASE: `exodus-${databaseSuffix(info.title)}`,
+        DATABASE_URL: config.getDatabaseUrl({ database: `exodus-${databaseSuffix(info.title)}` }),
         GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID ?? 'e2e-client',
         GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET ?? 'e2e-secret',
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? 'e2e-google-client',

@@ -3,7 +3,7 @@ import type { IdentityProvider } from '#lib/models/user.js';
 import { throwError } from '#lib/errors.js';
 import type { AuthChecks, VerifiedIdentity } from '#lib/server/adapters/sign_in_provider.js';
 import { sanitizeNext, setSessionCookie, setSignInState, takeSignInState } from '#lib/server/transport/auth.js';
-import { getConfig } from '#lib/server/config.js';
+import { config } from '#lib/server/config.js';
 import { db, signInProviders } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
@@ -64,8 +64,7 @@ async function finishRoundTrip(
   verify: ((checks: AuthChecks) => Promise<VerifiedIdentity>) | null,
 ): Promise<Response> {
   const { provider } = request.params;
-  const { appUrl } = getConfig();
-  const origin = new URL(appUrl).origin;
+  const origin = new URL(config.appUrl).origin;
   const account = (query: string) => found(`${origin}/console/account?${query}`);
 
   const stored = takeSignInState(request.cookies, provider, state);

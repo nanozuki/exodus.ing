@@ -64,29 +64,28 @@
             };
           };
 
-          devShells.default = pkgs.mkShell {
-            APP_URL = "http://localhost:5173";
-            PGHOST = config.process-compose.pg.services.postgres.pg.listen_addresses;
-            PGPORT = toString config.process-compose.pg.services.postgres.pg.port;
-            PGDATABASE = "exodus-dev";
-            PGUSER = "exodus";
-            PGPASSWORD = "exodus";
-            PGSSLMODE = "disable";
-            packages = with pkgs; [
-              flyctl
-              git
-              jq
-              nodejs
-              pgcli
-              pnpm
-              svelte-language-server
-              tailwindcss-language-server
-              vtsls
-            ];
-            shellHook = ''
-              export ESLINT_USE_FLAT_CONFIG="true"
-            '';
-          };
+          devShells.default =
+            let
+              pg = config.process-compose.pg.services.postgres.pg;
+            in
+            pkgs.mkShell {
+              APP_URL = "http://localhost:5173";
+              DATABASE_URL = "postgresql://exodus:exodus@${pg.listen_addresses}:${toString pg.port}/exodus-dev?sslmode=disable";
+              packages = with pkgs; [
+                flyctl
+                git
+                jq
+                nodejs
+                pgcli
+                pnpm
+                svelte-language-server
+                tailwindcss-language-server
+                vtsls
+              ];
+              shellHook = ''
+                export ESLINT_USE_FLAT_CONFIG="true"
+              '';
+            };
         };
     };
 }

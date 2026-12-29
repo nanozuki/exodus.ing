@@ -4,6 +4,8 @@ import { createTestDatabase } from './database';
 import { tUser } from '#lib/server/db/schema.js';
 
 it('isolates concurrent clones, preserves connection environment, and closes only its owned clone', async () => {
+  // Test-only: verify createTestDatabase does not mutate the parent process environment.
+  // eslint-disable-next-line no-restricted-properties
   const environment = { ...process.env };
   const first = await createTestDatabase('Same suite: spaces / unicode 测试');
   let second: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
@@ -14,6 +16,7 @@ it('isolates concurrent clones, preserves connection environment, and closes onl
     expect(firstName).not.toBe(secondName);
     await first.db.delete(tUser);
     expect(await second.db.$count(tUser)).toBe(6);
+    // eslint-disable-next-line no-restricted-properties
     expect(process.env).toEqual(environment);
     await first.close();
     await first.close();
