@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RENOVATE_VERSION: '45.43.4'
+  RENOVATE_VERSION: '45.54.3'
 
 jobs:
   update:
