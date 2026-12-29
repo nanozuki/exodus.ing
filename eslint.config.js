@@ -117,7 +117,4 @@ export default defineConfig(
       ],
     },
   },
-  {
-    ignores: ['docs/sveltekit-latest-compare/'],
-  },
 );
