@@ -59,11 +59,18 @@ afterAll(async () => {
 
 beforeEach(() => {
   values = new Map();
+  // As in a browser, deleting the host-only cookie of a name leaves its `Domain` cookie in place.
+  const domains = new Map<string, string | undefined>();
   state.setLayout.mockClear();
   state.cookies = {
     get: (name: string) => values.get(name),
-    set: (name: string, value: string) => void values.set(name, value),
-    delete: (name: string) => void values.delete(name),
+    set: (name: string, value: string, options?: { domain?: string }) => {
+      values.set(name, value);
+      domains.set(name, options?.domain);
+    },
+    delete: (name: string, options?: { domain?: string }) => {
+      if (domains.get(name) === options?.domain) values.delete(name);
+    },
   } as Cookies;
 });
 

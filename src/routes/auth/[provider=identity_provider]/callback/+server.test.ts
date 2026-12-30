@@ -72,10 +72,17 @@ function callback(
   ],
 ) {
   const values = new Map<string, string>(stored.map((value) => [`state.${value.checks.state}`, JSON.stringify(value)]));
+  // As in a browser, deleting the host-only cookie of a name leaves its `Domain` cookie in place.
+  const domains = new Map<string, string | undefined>();
   const cookies = {
     get: (name: string) => values.get(name),
-    set: (name: string, value: string) => void values.set(name, value),
-    delete: (name: string) => void values.delete(name),
+    set: (name: string, value: string, options?: { domain?: string }) => {
+      values.set(name, value);
+      domains.set(name, options?.domain);
+    },
+    delete: (name: string, options?: { domain?: string }) => {
+      if (domains.get(name) === options?.domain) values.delete(name);
+    },
   } as unknown as Cookies;
   const url = new URL(`https://exodus.test/auth/${provider}/callback?${query}`);
   const locals = { loggedInUser: null, authSessionId: null };

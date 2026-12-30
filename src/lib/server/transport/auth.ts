@@ -70,7 +70,7 @@ function sessionCookieDomain(kind: SessionCookieKind): string | undefined {
  *
  * The auth cookie carries the `APP_URL` host as its `Domain` so sibling apps on its subdomains receive it, and the
  * host-only auth cookie written before that is deleted so it cannot shadow the new one. On `localhost` or an IP
- * address the auth cookie stays host-only.
+ * address the auth cookie stays host-only. `readSessionCookie` returns the new token for the rest of the request.
  */
 export function setSessionCookie(
   cookies: Cookies,
@@ -78,8 +78,6 @@ export function setSessionCookie(
   session: { token: string; expiresAt: Date },
 ): void {
   const domain = sessionCookieDomain(kind);
-  // Browsers keep a host-only cookie and a `Domain` cookie of one name apart and send both.
-  if (domain) cookies.delete(`${kind}_session`, { path: '/' });
   cookies.set(`${kind}_session`, session.token, {
     path: '/',
     secure: import.meta.env.PROD,
@@ -88,6 +86,9 @@ export function setSessionCookie(
     expires: session.expiresAt,
     ...(domain ? { domain } : {}),
   });
+  // Browsers keep a host-only cookie and a `Domain` cookie of one name apart and send both. The deletion comes
+  // second because `cookies.get` returns the earlier of two writes to one name and path.
+  if (domain) cookies.delete(`${kind}_session`, { path: '/' });
 }
 
 export function readSessionCookie(cookies: Cookies, kind: SessionCookieKind): string | undefined {

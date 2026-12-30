@@ -83,7 +83,9 @@
     {@render providerButtons(startSignIn)}
     {#if !import.meta.env.PROD}
       <hr class="border-muted" />
-      <ButtonLink class="text-center" variant="normal" href={`/auth/testing?next=${next || ''}`}>模拟登录</ButtonLink>
+      <ButtonLink class="text-center" variant="normal" href={`/auth/testing?next=${encodeURIComponent(next || '')}`}>
+        模拟登录
+      </ButtonLink>
     {/if}
   </form>
 {/if}

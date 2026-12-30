@@ -161,12 +161,17 @@ describe('attachLocals', () => {
   });
 });
 
+// Reads the way SvelteKit's `cookies` does: it keeps one write per name and domain, in insertion order, and `get`
+// returns the earliest write for the name, `undefined` when that write is a deletion.
 function jar() {
-  const values = new Map<string, string>();
+  type Options = { domain?: string };
+  const written = new Map<string, { name: string; value: string | undefined }>();
+  const write = (name: string, value: string | undefined, options?: Options) =>
+    void written.set(`${options?.domain ?? ''}?${name}`, { name, value });
   return {
-    get: vi.fn((name: string) => values.get(name)),
-    set: vi.fn((name: string, value: string) => void values.set(name, value)),
-    delete: vi.fn((name: string) => void values.delete(name)),
+    get: vi.fn((name: string) => [...written.values()].find((cookie) => cookie.name === name)?.value),
+    set: vi.fn((name: string, value: string, options?: Options) => write(name, value, options)),
+    delete: vi.fn((name: string, options?: Options) => write(name, undefined, options)),
   } as unknown as Cookies & { set: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 }
 
@@ -189,7 +194,7 @@ describe('setSessionCookie', () => {
 describe('on a domain shared with sibling apps', () => {
   const expiresAt = new Date('2026-05-01T00:10:00Z');
 
-  it('writes the auth token with that domain after deleting the host-only cookie', () => {
+  it('writes the auth token with that domain, deletes the host-only cookie, and still reads the token back', () => {
     const cookieJar = jar();
     setSessionCookie(cookieJar, 'auth', { token: 'id.secret', expiresAt });
     expect(cookieJar.delete).toHaveBeenCalledWith('auth_session', { path: '/' });
@@ -198,7 +203,6 @@ describe('on a domain shared with sibling apps', () => {
       'id.secret',
       expect.objectContaining({ path: '/', domain: 'app.test', httpOnly: true, sameSite: 'lax', expires: expiresAt }),
     );
-    expect(cookieJar.delete.mock.invocationCallOrder[0]).toBeLessThan(cookieJar.set.mock.invocationCallOrder[0]);
     expect(readSessionCookie(cookieJar, 'auth')).toBe('id.secret');
   });
 
