@@ -12,7 +12,9 @@ vi.mock('$app/server', () => ({
   getRequestEvent: () => ({ cookies: mocks.cookies, url: new URL('https://app.test/auth/testing') }),
 }));
 
-vi.mock('#lib/server/config.js', () => ({ config: { appUrl: 'https://exodus.test' } }));
+vi.mock('#lib/server/config.js', () => ({
+  config: { appUrl: 'https://exodus.test', cookieDomain: undefined, trustedNextOrigins: ['https://ema.exodus.test'] },
+}));
 vi.mock('#lib/server/registry.js', () => ({ db: {} }));
 
 vi.mock('#lib/server/repositories/user.js', () => ({ findUserById: mocks.findUserById, getUsers: vi.fn() }));
@@ -39,6 +41,13 @@ describe('simulateTestingLogin', () => {
       location: 'https://exodus.test/console',
     });
     expect(mocks.cookies.set).toHaveBeenCalledWith('auth_session', 'session.secret', expect.anything());
+  });
+
+  it('redirects to a next on a trusted sibling origin', async () => {
+    await expect(submit({ userId: 'user', next: 'https://ema.exodus.test/2026' })).rejects.toMatchObject({
+      status: 303,
+      location: 'https://ema.exodus.test/2026',
+    });
   });
 
   it('redirects a non-path next to the app home page', async () => {

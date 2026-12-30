@@ -14,6 +14,16 @@ export interface Config {
   readonly telegramClientId: string;
   readonly telegramClientSecret: string;
   readonly appUrl: string;
+  /**
+   * The `Domain` attribute of the auth session cookie, from `COOKIE_DOMAIN`. Set it to the parent domain shared with
+   * sibling apps, such as `exodus.ing`, so they receive the cookie; unset, the cookie stays host-only.
+   */
+  readonly cookieDomain: string | undefined;
+  /**
+   * Origins of sibling apps a sign-in may return to, from the comma-separated URLs in `TRUSTED_NEXT_ORIGINS`. Empty
+   * when unset. Throws `MISSING_CONFIG` (`TRUSTED_NEXT_ORIGINS`) when an entry is not an `http:` or `https:` URL.
+   */
+  readonly trustedNextOrigins: readonly string[];
   readonly playwrightChromiumExecutablePath: string | undefined;
   /**
    * Builds a PostgreSQL connection URL from `DATABASE_URL`.
@@ -40,6 +50,24 @@ const databaseUrlSchema = z.string().transform((value, ctx) => {
   return url;
 });
 
+const originListSchema = z
+  .string()
+  .optional()
+  .transform((value, ctx) => {
+    const origins: string[] = [];
+    for (const entry of (value ?? '').split(',')) {
+      const text = entry.trim();
+      if (!text) continue;
+      const url = URL.parse(text);
+      if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+        ctx.addIssue({ code: 'custom', message: 'Expected comma-separated http:// or https:// URLs' });
+        return z.NEVER;
+      }
+      origins.push(url.origin);
+    }
+    return origins;
+  });
+
 function lazy<T>(item: string, schema: z.ZodType<T>, env: Record<string, string | undefined>): () => T {
   let cached: { value: T } | undefined;
   return () => {
@@ -60,6 +88,7 @@ function lazy<T>(item: string, schema: z.ZodType<T>, env: Record<string, string 
  *   are not cached and throw `MISSING_CONFIG` naming the variable.
  * - Required string variables accept an empty string; `APP_URL` must be a valid URL and `DATABASE_URL` must be a
  *   `postgres://` or `postgresql://` URL.
+ * - `COOKIE_DOMAIN` and `TRUSTED_NEXT_ORIGINS` are optional; an empty value counts as unset.
  */
 export function createConfig(env: Record<string, string | undefined>): Config {
   const githubClientId = lazy('GITHUB_CLIENT_ID', z.string(), env);
@@ -69,6 +98,15 @@ export function createConfig(env: Record<string, string | undefined>): Config {
   const telegramClientId = lazy('TELEGRAM_CLIENT_ID', z.string(), env);
   const telegramClientSecret = lazy('TELEGRAM_CLIENT_SECRET', z.string(), env);
   const appUrl = lazy('APP_URL', z.url(), env);
+  const cookieDomain = lazy(
+    'COOKIE_DOMAIN',
+    z
+      .string()
+      .optional()
+      .transform((value) => value || undefined),
+    env,
+  );
+  const trustedNextOrigins = lazy('TRUSTED_NEXT_ORIGINS', originListSchema, env);
   const playwrightChromiumExecutablePath = lazy('PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH', z.string().optional(), env);
   const databaseUrl = lazy('DATABASE_URL', databaseUrlSchema, env);
 
@@ -93,6 +131,12 @@ export function createConfig(env: Record<string, string | undefined>): Config {
     },
     get appUrl() {
       return appUrl();
+    },
+    get cookieDomain() {
+      return cookieDomain();
+    },
+    get trustedNextOrigins() {
+      return trustedNextOrigins();
     },
     get playwrightChromiumExecutablePath() {
       return playwrightChromiumExecutablePath();

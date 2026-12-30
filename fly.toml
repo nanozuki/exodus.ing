@@ -25,6 +25,8 @@ primary_region = 'fra'
 
 [env]
   APP_URL = "https://exodus.ing"
+  COOKIE_DOMAIN = "exodus.ing"
+  TRUSTED_NEXT_ORIGINS = "https://ema.exodus.ing"
 
 [[vm]]
   memory = '256mb'

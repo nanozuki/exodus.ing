@@ -30,7 +30,12 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/server/config.js')>();
   return {
     ...actual,
-    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+    config: {
+      appUrl: 'https://exodus.test',
+      cookieDomain: undefined,
+      trustedNextOrigins: ['https://ema.exodus.test'],
+      getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
+    },
   };
 });
 
@@ -136,6 +141,14 @@ describe('submitSignUp', () => {
     const id = await pendingSignUp('601', 'https://evil.example');
     await expect(submit({ id, username: 'page-safe', name: 'Page Safe' }, issue())).rejects.toMatchObject({
       location: 'https://exodus.test/',
+    });
+  });
+
+  it('returns to a next on a trusted sibling origin', async () => {
+    const id = await pendingSignUp('620', 'https://ema.exodus.test/invite?key=k');
+    await expect(submit({ id, username: 'page-sibling', name: 'Page Sibling' }, issue())).rejects.toMatchObject({
+      status: 303,
+      location: 'https://ema.exodus.test/invite?key=k',
     });
   });
 

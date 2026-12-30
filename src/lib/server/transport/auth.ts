@@ -1,4 +1,4 @@
-import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import { redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Permission } from '#lib/models/role.js';
 import type { IdentityProvider } from '#lib/models/user.js';
@@ -40,17 +40,32 @@ function signInStateCookie(provider: IdentityProvider, state: string): { name: s
 
 export type SessionCookieKind = 'auth' | 'pre_auth';
 
+// Only the auth session is shared with sibling apps; a pending sign-up stays on this host.
+function sessionCookieDomain(kind: SessionCookieKind): string | undefined {
+  return kind === 'auth' ? config.cookieDomain : undefined;
+}
+
+/**
+ * Writes a session token to its cookie, `auth_session` or `pre_auth_session`.
+ *
+ * With `COOKIE_DOMAIN` set, the auth cookie carries that `Domain` so sibling apps receive it, and the host-only auth
+ * cookie written before the setting is deleted so it cannot shadow the new one.
+ */
 export function setSessionCookie(
   cookies: Cookies,
   kind: SessionCookieKind,
   session: { token: string; expiresAt: Date },
 ): void {
+  const domain = sessionCookieDomain(kind);
+  // Browsers keep a host-only cookie and a `Domain` cookie of one name apart and send both.
+  if (domain) cookies.delete(`${kind}_session`, { path: '/' });
   cookies.set(`${kind}_session`, session.token, {
     path: '/',
     secure: import.meta.env.PROD,
     httpOnly: true,
     sameSite: 'lax',
     expires: session.expiresAt,
+    ...(domain ? { domain } : {}),
   });
 }
 
@@ -58,21 +73,38 @@ export function readSessionCookie(cookies: Cookies, kind: SessionCookieKind): st
   return cookies.get(`${kind}_session`);
 }
 
+/** Deletes a session cookie, in both its host-only and its `COOKIE_DOMAIN` form. */
 export function deleteSessionCookie(cookies: Cookies, kind: SessionCookieKind): void {
+  const domain = sessionCookieDomain(kind);
   cookies.delete(`${kind}_session`, { path: '/' });
+  if (domain) cookies.delete(`${kind}_session`, { path: '/', domain });
 }
 
 /**
- * Builds an absolute redirect URL on the configured `APP_URL` origin from a user-supplied post-sign-in `next` path.
+ * Builds an absolute redirect URL from a user-supplied post-sign-in `next`.
  *
  * Use for every redirect to a user-supplied `next`:
- * - Falls back to `/` when `next` is absent, empty, or does not start with `/`.
- * - Does not otherwise normalize or validate `next`; strings like `//evil.example` remain paths on the `APP_URL` origin.
+ * - A path starting with `/` stays on the configured `APP_URL` origin. It is not otherwise normalized or validated;
+ *   strings like `//evil.example` remain paths on that origin.
+ * - An absolute URL is kept only when its origin is one of `TRUSTED_NEXT_ORIGINS`, the sibling apps that sign in here.
+ * - Anything else, including an absent or empty `next`, falls back to `/` on the `APP_URL` origin.
  */
 export function sanitizeNext(next: string | undefined): string {
-  // A leading `/` ends the authority, so nothing in `next` can change the host.
-  const path = next?.startsWith('/') ? next : '/';
-  return `${new URL(config.appUrl).origin}${path}`;
+  const origin = new URL(config.appUrl).origin;
+  // A leading `/` ends the authority, so nothing in such a `next` can change the host.
+  if (next?.startsWith('/')) return `${origin}${next}`;
+  const url = next ? URL.parse(next) : null;
+  return url && config.trustedNextOrigins.includes(url.origin) ? url.href : `${origin}/`;
+}
+
+/**
+ * Redirects 303 to `sanitizeNext(next)` from a remote function. Route handlers build their own response from
+ * `sanitizeNext`.
+ */
+export function redirectToNext(next: string | undefined): never {
+  // SvelteKit treats an absolute URL as external unless it matches the request origin, so allow each origin
+  // `sanitizeNext` can return.
+  redirect(303, sanitizeNext(next), { external: [new URL(config.appUrl).origin, ...config.trustedNextOrigins] });
 }
 
 /**

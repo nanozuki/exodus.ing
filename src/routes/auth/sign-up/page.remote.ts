@@ -1,11 +1,15 @@
 import { form, getRequestEvent, query } from '$app/server';
 import { invalid, isHttpError, redirect } from '@sveltejs/kit';
 import z from 'zod';
-import { config } from '#lib/server/config.js';
 import { db } from '#lib/server/registry.js';
 import { clock } from '#lib/server/adapters/clock.js';
 import { random } from '#lib/server/adapters/random.js';
-import { deleteSessionCookie, readSessionCookie, sanitizeNext, setSessionCookie } from '#lib/server/transport/auth.js';
+import {
+  deleteSessionCookie,
+  readSessionCookie,
+  redirectToNext,
+  setSessionCookie,
+} from '#lib/server/transport/auth.js';
 import {
   cancelSignUp as cancelSignUpUseCase,
   completeSignUp,
@@ -73,8 +77,7 @@ export const submitSignUp = form(submitSignUpSchema, async ({ id, username, name
   const userId = result.session.userId;
   const [user, roles] = await Promise.all([findUserById(db, userId), getRolesOfUser(db, userId)]);
   loadLayoutData().set({ user: user && { ...user, roles } });
-  // SvelteKit treats an absolute URL as external unless it matches the request origin, so allow the app's own origin.
-  redirect(303, sanitizeNext(result.next), { external: [config.appUrl] });
+  redirectToNext(result.next);
 });
 
 export const cancelSignUp = form(z.object({ id: z.string() }), async ({ id }) => {

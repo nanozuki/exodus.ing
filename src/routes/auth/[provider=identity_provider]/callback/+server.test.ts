@@ -32,7 +32,12 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/server/config.js')>();
   return {
     ...actual,
-    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+    config: {
+      appUrl: 'https://exodus.test',
+      cookieDomain: undefined,
+      trustedNextOrigins: ['https://ema.exodus.test'],
+      getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
+    },
   };
 });
 
@@ -153,6 +158,21 @@ describe('GET', () => {
     });
     const response = await GET(callback('https://evil.example').event);
     expect(response.headers.get('location')).toBe('https://exodus.test/');
+  });
+
+  it('redirects a signed-in identity to a next on a trusted sibling origin', async () => {
+    await createUser(database.db, {
+      username: 'returning-sibling',
+      name: 'Returning Sibling',
+      aboutMe: '',
+      identity: { provider: 'github', subject: '9101', displayName: null },
+    });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9101' },
+      hints: { username: 'x' },
+    });
+    const response = await GET(callback('https://ema.exodus.test/2026/votes/anime').event);
+    expect(response.headers.get('location')).toBe('https://ema.exodus.test/2026/votes/anime');
   });
 
   it('propagates a provider failure without setting session cookies', async () => {

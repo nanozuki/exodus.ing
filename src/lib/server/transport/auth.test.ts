@@ -3,6 +3,8 @@ import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 const mocks = vi.hoisted(() => ({
   appUrl: vi.fn<() => string>(),
+  cookieDomain: vi.fn<() => string | undefined>(),
+  trustedNextOrigins: vi.fn<() => string[]>(),
   validateSession: vi.fn(),
   findUser: vi.fn(),
   roles: vi.fn(),
@@ -12,6 +14,12 @@ vi.mock('#lib/server/config.js', () => ({
   config: {
     get appUrl() {
       return mocks.appUrl();
+    },
+    get cookieDomain() {
+      return mocks.cookieDomain();
+    },
+    get trustedNextOrigins() {
+      return mocks.trustedNextOrigins();
     },
   },
 }));
@@ -28,6 +36,7 @@ import {
   attachLocals,
   deleteSessionCookie,
   readSessionCookie,
+  redirectToNext,
   sanitizeNext,
   setSignInState,
   setSessionCookie,
@@ -39,6 +48,7 @@ const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.appUrl.mockReturnValue('https://app.test/');
+  mocks.trustedNextOrigins.mockReturnValue([]);
 });
 
 it.each([
@@ -64,6 +74,35 @@ it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.exam
     expect(new URL(sanitizeNext(next)).host).toBe('app.test');
   },
 );
+
+describe('with a trusted sibling origin', () => {
+  beforeEach(() => {
+    mocks.trustedNextOrigins.mockReturnValue(['https://ema.app.test']);
+  });
+
+  it.each([
+    ['https://ema.app.test', 'https://ema.app.test/'],
+    ['https://ema.app.test/2026/votes?tab=anime#top', 'https://ema.app.test/2026/votes?tab=anime#top'],
+    ['/console', 'https://app.test/console'],
+    ['http://ema.app.test/2026', 'https://app.test/'],
+    ['https://ema.app.test:8443/2026', 'https://app.test/'],
+    ['https://ema.app.test.evil.example/', 'https://app.test/'],
+    ['https://evil.example/?https://ema.app.test', 'https://app.test/'],
+    ['https://ema.app.test@evil.example/', 'https://app.test/'],
+    ['//ema.app.test/2026', 'https://app.test//ema.app.test/2026'],
+    ['ema.app.test/2026', 'https://app.test/'],
+  ])('turns next %j into %j', (next, expected) => {
+    expect(sanitizeNext(next)).toBe(expected);
+  });
+
+  it.each([
+    ['/console', 'https://app.test/console'],
+    ['https://ema.app.test/2026', 'https://ema.app.test/2026'],
+    ['https://evil.example', 'https://app.test/'],
+  ])('redirectToNext sends next %j to %j with 303', (next, location) => {
+    expect(() => redirectToNext(next)).toThrow(expect.objectContaining({ status: 303, location }));
+  });
+});
 
 it('attaches anonymous locals and enforces authentication for missing sessions', async () => {
   const locals = {};
@@ -131,6 +170,44 @@ describe('setSessionCookie', () => {
       'id.secret',
       expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', expires: expiresAt }),
     );
+  });
+});
+
+describe('with COOKIE_DOMAIN set', () => {
+  const expiresAt = new Date('2026-05-01T00:10:00Z');
+
+  beforeEach(() => {
+    mocks.cookieDomain.mockReturnValue('app.test');
+  });
+
+  it('writes the auth token with that domain after deleting the host-only cookie', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'auth', { token: 'id.secret', expiresAt });
+    expect(cookieJar.delete).toHaveBeenCalledWith('auth_session', { path: '/' });
+    expect(cookieJar.set).toHaveBeenCalledWith(
+      'auth_session',
+      'id.secret',
+      expect.objectContaining({ path: '/', domain: 'app.test', httpOnly: true, sameSite: 'lax', expires: expiresAt }),
+    );
+    expect(cookieJar.delete.mock.invocationCallOrder[0]).toBeLessThan(cookieJar.set.mock.invocationCallOrder[0]);
+    expect(readSessionCookie(cookieJar, 'auth')).toBe('id.secret');
+  });
+
+  it('deletes the auth cookie in both its host-only and its domain form', () => {
+    const cookieJar = jar();
+    deleteSessionCookie(cookieJar, 'auth');
+    expect(cookieJar.delete.mock.calls).toEqual([
+      ['auth_session', { path: '/' }],
+      ['auth_session', { path: '/', domain: 'app.test' }],
+    ]);
+  });
+
+  it('keeps the pre-auth cookie host-only', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'pre_auth', { token: 'id.secret', expiresAt });
+    deleteSessionCookie(cookieJar, 'pre_auth');
+    expect(cookieJar.set.mock.calls[0][2]).not.toHaveProperty('domain');
+    expect(cookieJar.delete.mock.calls).toEqual([['pre_auth_session', { path: '/' }]]);
   });
 });
 
