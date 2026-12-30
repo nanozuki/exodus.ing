@@ -81,40 +81,6 @@ describe('createConfig', () => {
   });
 });
 
-describe('cookieDomain', () => {
-  it.each([
-    [undefined, undefined],
-    ['', undefined],
-    ['exodus.test', 'exodus.test'],
-  ])('reads COOKIE_DOMAIN %j as %j', (COOKIE_DOMAIN, expected) => {
-    expect(createConfig({ COOKIE_DOMAIN }).cookieDomain).toBe(expected);
-  });
-});
-
-describe('trustedNextOrigins', () => {
-  it.each([
-    [undefined, []],
-    ['', []],
-    ['https://ema.exodus.test', ['https://ema.exodus.test']],
-    ['https://ema.exodus.test/path?query', ['https://ema.exodus.test']],
-    [' https://a.test , http://localhost:5174,', ['https://a.test', 'http://localhost:5174']],
-  ])('reads TRUSTED_NEXT_ORIGINS %j as origins %j', (TRUSTED_NEXT_ORIGINS, expected) => {
-    expect(createConfig({ TRUSTED_NEXT_ORIGINS }).trustedNextOrigins).toEqual(expected);
-  });
-
-  it.each(['ema.exodus.test', 'https://a.test,not-a-url', 'javascript:alert(1)', 'ftp://a.test'])(
-    'throws MISSING_CONFIG on TRUSTED_NEXT_ORIGINS for %j',
-    (TRUSTED_NEXT_ORIGINS) => {
-      const cfg = createConfig({ TRUSTED_NEXT_ORIGINS });
-      expect(() => cfg.trustedNextOrigins).toThrow(
-        expect.objectContaining({
-          body: expectObjectContaining({ detail: { tag: 'MISSING_CONFIG', value: { item: 'TRUSTED_NEXT_ORIGINS' } } }),
-        }),
-      );
-    },
-  );
-});
-
 describe('getDatabaseUrl', () => {
   it('returns DATABASE_URL unchanged by default and does not mutate cached URL across calls', () => {
     const cfg = createConfig({

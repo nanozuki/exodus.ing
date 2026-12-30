@@ -34,8 +34,6 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
     ...actual,
     config: {
       appUrl: 'https://exodus.test',
-      cookieDomain: undefined,
-      trustedNextOrigins: ['https://ema.exodus.test'],
       getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
     },
   };
@@ -160,7 +158,7 @@ describe('GET', () => {
     expect(response.headers.get('location')).toBe('https://exodus.test/');
   });
 
-  it('redirects a signed-in identity to a next on a trusted sibling origin', async () => {
+  it('redirects a signed-in identity to a next on a sibling app subdomain', async () => {
     await createUser(database.db, {
       username: 'returning-sibling',
       name: 'Returning Sibling',

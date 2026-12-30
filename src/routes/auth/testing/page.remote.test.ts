@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  cookies: { set: vi.fn() },
+  cookies: { set: vi.fn(), delete: vi.fn() },
   findUserById: vi.fn(),
   createSession: vi.fn(),
 }));
@@ -13,7 +13,7 @@ vi.mock('$app/server', () => ({
 }));
 
 vi.mock('#lib/server/config.js', () => ({
-  config: { appUrl: 'https://exodus.test', cookieDomain: undefined, trustedNextOrigins: ['https://ema.exodus.test'] },
+  config: { appUrl: 'https://exodus.test' },
 }));
 vi.mock('#lib/server/registry.js', () => ({ db: {} }));
 
@@ -43,7 +43,7 @@ describe('simulateTestingLogin', () => {
     expect(mocks.cookies.set).toHaveBeenCalledWith('auth_session', 'session.secret', expect.anything());
   });
 
-  it('redirects to a next on a trusted sibling origin', async () => {
+  it('redirects to a next on a sibling app subdomain', async () => {
     await expect(submit({ userId: 'user', next: 'https://ema.exodus.test/2026' })).rejects.toMatchObject({
       status: 303,
       location: 'https://ema.exodus.test/2026',

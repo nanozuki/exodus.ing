@@ -42,18 +42,13 @@ Read this section when changing `APP_URL`'s origin or diagnosing a provider that
 
 Each provider only accepts URLs registered for its OAuth client. Register the callback `/auth/<provider>/callback` on `APP_URL`'s origin with GitHub, Google, and Telegram. Telegram's in-app login is keyed by the page's origin rather than a callback, so BotFather's Login Widget must also list the origin itself, such as `https://exodus.ing`, among its Allowed URLs. [Telegram Handoff](auth.md#telegram-handoff) shows where each is used.
 
-## Sibling app configuration
+## Sibling apps
 
-Read this section when adding or removing a sibling app, or diagnosing one that cannot see a signed-in user or a sign-in that returns to this app instead of the sibling. [Sibling Apps](auth.md#sibling-apps) shows the flow these settings serve.
+Read this section when adding or removing a sibling app, or diagnosing one that cannot see a signed-in user or a sign-in that returns to this app instead of the sibling. [Sibling Apps](auth.md#sibling-apps) shows the flow.
 
-Both settings live in [fly.toml](../fly.toml) and stay unset in development and tests, where the cookie stays host-only and `next` stays on `APP_URL`.
+A sibling app needs no setting here: serve it on a subdomain of the `APP_URL` host, over `APP_URL`'s scheme. In development, run it on another port of `localhost`.
 
-| Variable | Value | Effect |
-| --- | --- | --- |
-| `COOKIE_DOMAIN` | The parent domain shared with the sibling apps, such as `exodus.ing`. | The auth session cookie carries this `Domain`. |
-| `TRUSTED_NEXT_ORIGINS` | Comma-separated URLs of the sibling apps, such as `https://ema.exodus.ing`. | A sign-in may return to these origins. |
-
-Before pointing a new subdomain of `COOKIE_DOMAIN` at anything, confirm this project controls what it serves: the host receives every user's session token.
+Before pointing a new subdomain of the `APP_URL` host at anything, confirm this project controls what it serves: the host receives every user's session token.
 
 ## Database migrations
 

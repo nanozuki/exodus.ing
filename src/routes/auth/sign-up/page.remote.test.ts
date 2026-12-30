@@ -32,8 +32,6 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
     ...actual,
     config: {
       appUrl: 'https://exodus.test',
-      cookieDomain: undefined,
-      trustedNextOrigins: ['https://ema.exodus.test'],
       getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
     },
   };
@@ -144,7 +142,7 @@ describe('submitSignUp', () => {
     });
   });
 
-  it('returns to a next on a trusted sibling origin', async () => {
+  it('returns to a next on a sibling app subdomain', async () => {
     const id = await pendingSignUp('620', 'https://ema.exodus.test/invite?key=k');
     await expect(submit({ id, username: 'page-sibling', name: 'Page Sibling' }, issue())).rejects.toMatchObject({
       status: 303,

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Permission } from '#lib/models/role.js';
@@ -40,16 +41,36 @@ function signInStateCookie(provider: IdentityProvider, state: string): { name: s
 
 export type SessionCookieKind = 'auth' | 'pre_auth';
 
+/**
+ * The domain this app shares with its sibling apps: the `APP_URL` host, which covers its subdomains. `undefined` when
+ * that host is an IP address or a single label such as `localhost`, where browsers disagree about a `Domain` attribute
+ * and cookies already reach every port.
+ */
+function siteDomain(): string | undefined {
+  const { hostname } = new URL(config.appUrl);
+  return hostname.includes('.') && isIP(hostname) === 0 ? hostname : undefined;
+}
+
+/** Whether `url` is this app or a sibling app: same scheme, on the `APP_URL` host or one of its subdomains. */
+function isSiteUrl(url: URL): boolean {
+  const app = new URL(config.appUrl);
+  if (url.protocol !== app.protocol) return false;
+  if (url.hostname === app.hostname) return true;
+  const domain = siteDomain();
+  return domain !== undefined && url.hostname.endsWith(`.${domain}`);
+}
+
 // Only the auth session is shared with sibling apps; a pending sign-up stays on this host.
 function sessionCookieDomain(kind: SessionCookieKind): string | undefined {
-  return kind === 'auth' ? config.cookieDomain : undefined;
+  return kind === 'auth' ? siteDomain() : undefined;
 }
 
 /**
  * Writes a session token to its cookie, `auth_session` or `pre_auth_session`.
  *
- * With `COOKIE_DOMAIN` set, the auth cookie carries that `Domain` so sibling apps receive it, and the host-only auth
- * cookie written before the setting is deleted so it cannot shadow the new one.
+ * The auth cookie carries the `APP_URL` host as its `Domain` so sibling apps on its subdomains receive it, and the
+ * host-only auth cookie written before that is deleted so it cannot shadow the new one. On `localhost` or an IP
+ * address the auth cookie stays host-only.
  */
 export function setSessionCookie(
   cookies: Cookies,
@@ -73,7 +94,7 @@ export function readSessionCookie(cookies: Cookies, kind: SessionCookieKind): st
   return cookies.get(`${kind}_session`);
 }
 
-/** Deletes a session cookie, in both its host-only and its `COOKIE_DOMAIN` form. */
+/** Deletes a session cookie, in both its host-only and its `Domain` form. */
 export function deleteSessionCookie(cookies: Cookies, kind: SessionCookieKind): void {
   const domain = sessionCookieDomain(kind);
   cookies.delete(`${kind}_session`, { path: '/' });
@@ -86,7 +107,8 @@ export function deleteSessionCookie(cookies: Cookies, kind: SessionCookieKind): 
  * Use for every redirect to a user-supplied `next`:
  * - A path starting with `/` stays on the configured `APP_URL` origin. It is not otherwise normalized or validated;
  *   strings like `//evil.example` remain paths on that origin.
- * - An absolute URL is kept only when its origin is one of `TRUSTED_NEXT_ORIGINS`, the sibling apps that sign in here.
+ * - An absolute URL is kept only when it has `APP_URL`'s scheme and its host is the `APP_URL` host or one of its
+ *   subdomains, where the sibling apps that sign in here live. On `localhost` or an IP address, any port of that host.
  * - Anything else, including an absent or empty `next`, falls back to `/` on the `APP_URL` origin.
  */
 export function sanitizeNext(next: string | undefined): string {
@@ -94,7 +116,7 @@ export function sanitizeNext(next: string | undefined): string {
   // A leading `/` ends the authority, so nothing in such a `next` can change the host.
   if (next?.startsWith('/')) return `${origin}${next}`;
   const url = next ? URL.parse(next) : null;
-  return url && config.trustedNextOrigins.includes(url.origin) ? url.href : `${origin}/`;
+  return url && isSiteUrl(url) ? url.href : `${origin}/`;
 }
 
 /**
@@ -102,9 +124,10 @@ export function sanitizeNext(next: string | undefined): string {
  * `sanitizeNext`.
  */
 export function redirectToNext(next: string | undefined): never {
-  // SvelteKit treats an absolute URL as external unless it matches the request origin, so allow each origin
-  // `sanitizeNext` can return.
-  redirect(303, sanitizeNext(next), { external: [new URL(config.appUrl).origin, ...config.trustedNextOrigins] });
+  const location = sanitizeNext(next);
+  // SvelteKit treats an absolute URL as external unless it matches the request origin; `sanitizeNext` vouches for
+  // this one.
+  redirect(303, location, { external: [new URL(location).origin] });
 }
 
 /**

@@ -3,8 +3,6 @@ import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 const mocks = vi.hoisted(() => ({
   appUrl: vi.fn<() => string>(),
-  cookieDomain: vi.fn<() => string | undefined>(),
-  trustedNextOrigins: vi.fn<() => string[]>(),
   validateSession: vi.fn(),
   findUser: vi.fn(),
   roles: vi.fn(),
@@ -14,12 +12,6 @@ vi.mock('#lib/server/config.js', () => ({
   config: {
     get appUrl() {
       return mocks.appUrl();
-    },
-    get cookieDomain() {
-      return mocks.cookieDomain();
-    },
-    get trustedNextOrigins() {
-      return mocks.trustedNextOrigins();
     },
   },
 }));
@@ -48,7 +40,6 @@ const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.appUrl.mockReturnValue('https://app.test/');
-  mocks.trustedNextOrigins.mockReturnValue([]);
 });
 
 it.each([
@@ -75,18 +66,17 @@ it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.exam
   },
 );
 
-describe('with a trusted sibling origin', () => {
-  beforeEach(() => {
-    mocks.trustedNextOrigins.mockReturnValue(['https://ema.app.test']);
-  });
-
+describe('with a sibling app on a subdomain', () => {
   it.each([
     ['https://ema.app.test', 'https://ema.app.test/'],
     ['https://ema.app.test/2026/votes?tab=anime#top', 'https://ema.app.test/2026/votes?tab=anime#top'],
+    ['https://a.b.app.test/x', 'https://a.b.app.test/x'],
+    ['https://ema.app.test:8443/2026', 'https://ema.app.test:8443/2026'],
+    ['https://app.test/console', 'https://app.test/console'],
     ['/console', 'https://app.test/console'],
     ['http://ema.app.test/2026', 'https://app.test/'],
-    ['https://ema.app.test:8443/2026', 'https://app.test/'],
     ['https://ema.app.test.evil.example/', 'https://app.test/'],
+    ['https://evilapp.test/', 'https://app.test/'],
     ['https://evil.example/?https://ema.app.test', 'https://app.test/'],
     ['https://ema.app.test@evil.example/', 'https://app.test/'],
     ['//ema.app.test/2026', 'https://app.test//ema.app.test/2026'],
@@ -101,6 +91,29 @@ describe('with a trusted sibling origin', () => {
     ['https://evil.example', 'https://app.test/'],
   ])('redirectToNext sends next %j to %j with 303', (next, location) => {
     expect(() => redirectToNext(next)).toThrow(expect.objectContaining({ status: 303, location }));
+  });
+});
+
+describe.each(['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'])('with APP_URL %s', (appUrl) => {
+  const { protocol, hostname, origin } = new URL(appUrl);
+
+  beforeEach(() => {
+    mocks.appUrl.mockReturnValue(appUrl);
+  });
+
+  it('keeps a next on another port of that host and nothing else', () => {
+    expect(sanitizeNext(`${protocol}//${hostname}:5174/2026`)).toBe(`${protocol}//${hostname}:5174/2026`);
+    expect(sanitizeNext(`https://${hostname}:5174/2026`)).toBe(`${origin}/`);
+    expect(sanitizeNext(`http://ema.${hostname}:5174/2026`)).toBe(`${origin}/`);
+    expect(sanitizeNext('http://evil.example/')).toBe(`${origin}/`);
+  });
+
+  it('keeps the auth cookie host-only', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'auth', { token: 'id.secret', expiresAt: new Date('2026-05-01') });
+    deleteSessionCookie(cookieJar, 'auth');
+    expect(cookieJar.set.mock.calls[0][2]).not.toHaveProperty('domain');
+    expect(cookieJar.delete.mock.calls).toEqual([['auth_session', { path: '/' }]]);
   });
 });
 
@@ -173,12 +186,8 @@ describe('setSessionCookie', () => {
   });
 });
 
-describe('with COOKIE_DOMAIN set', () => {
+describe('on a domain shared with sibling apps', () => {
   const expiresAt = new Date('2026-05-01T00:10:00Z');
-
-  beforeEach(() => {
-    mocks.cookieDomain.mockReturnValue('app.test');
-  });
 
   it('writes the auth token with that domain after deleting the host-only cookie', () => {
     const cookieJar = jar();
