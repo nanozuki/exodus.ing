@@ -12,6 +12,8 @@ vi.mock('$app/server', () => ({
   getRequestEvent: () => ({ cookies: mocks.cookies }),
 }));
 
+vi.mock('#lib/server/config.js', () => ({ config: { appUrl: 'https://exodus.test' } }));
+
 vi.mock('#lib/server/registry.js', () => ({ db: { name: 'registry' } }));
 
 vi.mock('#lib/server/use-cases/session.js', () => ({ invalidateSession: mocks.invalidateSession }));
@@ -38,7 +40,8 @@ describe('logout', () => {
     expect(mocks.cookies.get).toHaveBeenCalledWith('auth_session');
     expect(mocks.invalidateSession).toHaveBeenCalledWith({ db: { name: 'registry' } }, { token: 'session.secret' });
     expect(mocks.cookies.delete).toHaveBeenCalledWith('auth_session', { path: '/' });
-    expect(mocks.calls).toEqual(['invalidate', 'delete-cookie']);
+    expect(mocks.cookies.delete).toHaveBeenCalledWith('auth_session', { path: '/', domain: 'exodus.test' });
+    expect(mocks.calls).toEqual(['invalidate', 'delete-cookie', 'delete-cookie']);
   });
 
   it('deletes the cookie without a session lookup when no token is present', async () => {

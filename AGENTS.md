@@ -4,11 +4,11 @@ Before designing a feature, deciding where code belongs, changing or reviewing a
 
 Before writing, editing, or reviewing code, read [Code Style](docs/code-style.md).
 
-Before changing or reviewing an authentication flow (sign-in, sign-up, or linking or unlinking a sign-in method) or its cookies and pre-auth sessions, read [Authentication Flows](docs/auth.md).
+Before changing or reviewing an authentication flow (sign-in, sign-up, linking or unlinking a sign-in method, or a sibling app's use of this app's sessions) or its cookies and pre-auth sessions, read [Authentication Flows](docs/auth.md).
 
 Before adding E2E coverage, testing pages, layouts, or components, or changing E2E fixtures or execution environment, read [E2E Testing](docs/e2e-testing.md).
 
-Before changing request-origin configuration or canonical redirects, changing the database schema or migrations, or diagnosing production CSRF failures or a failed release, read [Deployment](docs/deployment.md).
+Before changing request-origin configuration or canonical redirects, adding or removing a sibling app, changing the database schema or migrations, or diagnosing production CSRF failures or a failed release, read [Deployment](docs/deployment.md).
 
 Before claiming work is done, run `pnpm verify` until it passes. Use `pnpm check` for fast static checks while iterating.
 

@@ -28,6 +28,7 @@ import {
   attachLocals,
   deleteSessionCookie,
   readSessionCookie,
+  redirectToNext,
   sanitizeNext,
   setSignInState,
   setSessionCookie,
@@ -64,6 +65,57 @@ it.each(['/a/..//evil.example', '//evil.example', '/\\evil.example', '@evil.exam
     expect(new URL(sanitizeNext(next)).host).toBe('app.test');
   },
 );
+
+describe('with a sibling app on a subdomain', () => {
+  it.each([
+    ['https://ema.app.test', 'https://ema.app.test/'],
+    ['https://ema.app.test/2026/votes?tab=anime#top', 'https://ema.app.test/2026/votes?tab=anime#top'],
+    ['https://a.b.app.test/x', 'https://a.b.app.test/x'],
+    ['https://ema.app.test:8443/2026', 'https://ema.app.test:8443/2026'],
+    ['https://app.test/console', 'https://app.test/console'],
+    ['/console', 'https://app.test/console'],
+    ['http://ema.app.test/2026', 'https://app.test/'],
+    ['https://ema.app.test.evil.example/', 'https://app.test/'],
+    ['https://evilapp.test/', 'https://app.test/'],
+    ['https://evil.example/?https://ema.app.test', 'https://app.test/'],
+    ['https://ema.app.test@evil.example/', 'https://app.test/'],
+    ['//ema.app.test/2026', 'https://app.test//ema.app.test/2026'],
+    ['ema.app.test/2026', 'https://app.test/'],
+  ])('turns next %j into %j', (next, expected) => {
+    expect(sanitizeNext(next)).toBe(expected);
+  });
+
+  it.each([
+    ['/console', 'https://app.test/console'],
+    ['https://ema.app.test/2026', 'https://ema.app.test/2026'],
+    ['https://evil.example', 'https://app.test/'],
+  ])('redirectToNext sends next %j to %j with 303', (next, location) => {
+    expect(() => redirectToNext(next)).toThrow(expect.objectContaining({ status: 303, location }));
+  });
+});
+
+describe.each(['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'])('with APP_URL %s', (appUrl) => {
+  const { protocol, hostname, origin } = new URL(appUrl);
+
+  beforeEach(() => {
+    mocks.appUrl.mockReturnValue(appUrl);
+  });
+
+  it('keeps a next on another port of that host and nothing else', () => {
+    expect(sanitizeNext(`${protocol}//${hostname}:5174/2026`)).toBe(`${protocol}//${hostname}:5174/2026`);
+    expect(sanitizeNext(`https://${hostname}:5174/2026`)).toBe(`${origin}/`);
+    expect(sanitizeNext(`http://ema.${hostname}:5174/2026`)).toBe(`${origin}/`);
+    expect(sanitizeNext('http://evil.example/')).toBe(`${origin}/`);
+  });
+
+  it('keeps the auth cookie host-only', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'auth', { token: 'id.secret', expiresAt: new Date('2026-05-01') });
+    deleteSessionCookie(cookieJar, 'auth');
+    expect(cookieJar.set.mock.calls[0][2]).not.toHaveProperty('domain');
+    expect(cookieJar.delete.mock.calls).toEqual([['auth_session', { path: '/' }]]);
+  });
+});
 
 it('attaches anonymous locals and enforces authentication for missing sessions', async () => {
   const locals = {};
@@ -109,12 +161,17 @@ describe('attachLocals', () => {
   });
 });
 
+// Reads the way SvelteKit's `cookies` does: it keeps one write per name and domain, in insertion order, and `get`
+// returns the earliest write for the name, `undefined` when that write is a deletion.
 function jar() {
-  const values = new Map<string, string>();
+  type Options = { domain?: string };
+  const written = new Map<string, { name: string; value: string | undefined }>();
+  const write = (name: string, value: string | undefined, options?: Options) =>
+    void written.set(`${options?.domain ?? ''}?${name}`, { name, value });
   return {
-    get: vi.fn((name: string) => values.get(name)),
-    set: vi.fn((name: string, value: string) => void values.set(name, value)),
-    delete: vi.fn((name: string) => void values.delete(name)),
+    get: vi.fn((name: string) => [...written.values()].find((cookie) => cookie.name === name)?.value),
+    set: vi.fn((name: string, value: string, options?: Options) => write(name, value, options)),
+    delete: vi.fn((name: string, options?: Options) => write(name, undefined, options)),
   } as unknown as Cookies & { set: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 }
 
@@ -131,6 +188,39 @@ describe('setSessionCookie', () => {
       'id.secret',
       expect.objectContaining({ path: '/', httpOnly: true, sameSite: 'lax', expires: expiresAt }),
     );
+  });
+});
+
+describe('on a domain shared with sibling apps', () => {
+  const expiresAt = new Date('2026-05-01T00:10:00Z');
+
+  it('writes the auth token with that domain, deletes the host-only cookie, and still reads the token back', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'auth', { token: 'id.secret', expiresAt });
+    expect(cookieJar.delete).toHaveBeenCalledWith('auth_session', { path: '/' });
+    expect(cookieJar.set).toHaveBeenCalledWith(
+      'auth_session',
+      'id.secret',
+      expect.objectContaining({ path: '/', domain: 'app.test', httpOnly: true, sameSite: 'lax', expires: expiresAt }),
+    );
+    expect(readSessionCookie(cookieJar, 'auth')).toBe('id.secret');
+  });
+
+  it('deletes the auth cookie in both its host-only and its domain form', () => {
+    const cookieJar = jar();
+    deleteSessionCookie(cookieJar, 'auth');
+    expect(cookieJar.delete.mock.calls).toEqual([
+      ['auth_session', { path: '/' }],
+      ['auth_session', { path: '/', domain: 'app.test' }],
+    ]);
+  });
+
+  it('keeps the pre-auth cookie host-only', () => {
+    const cookieJar = jar();
+    setSessionCookie(cookieJar, 'pre_auth', { token: 'id.secret', expiresAt });
+    deleteSessionCookie(cookieJar, 'pre_auth');
+    expect(cookieJar.set.mock.calls[0][2]).not.toHaveProperty('domain');
+    expect(cookieJar.delete.mock.calls).toEqual([['pre_auth_session', { path: '/' }]]);
   });
 });
 

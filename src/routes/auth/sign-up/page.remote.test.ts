@@ -30,7 +30,10 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/server/config.js')>();
   return {
     ...actual,
-    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+    config: {
+      appUrl: 'https://exodus.test',
+      getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
+    },
   };
 });
 
@@ -56,11 +59,18 @@ afterAll(async () => {
 
 beforeEach(() => {
   values = new Map();
+  // As in a browser, deleting the host-only cookie of a name leaves its `Domain` cookie in place.
+  const domains = new Map<string, string | undefined>();
   state.setLayout.mockClear();
   state.cookies = {
     get: (name: string) => values.get(name),
-    set: (name: string, value: string) => void values.set(name, value),
-    delete: (name: string) => void values.delete(name),
+    set: (name: string, value: string, options?: { domain?: string }) => {
+      values.set(name, value);
+      domains.set(name, options?.domain);
+    },
+    delete: (name: string, options?: { domain?: string }) => {
+      if (domains.get(name) === options?.domain) values.delete(name);
+    },
   } as Cookies;
 });
 
@@ -136,6 +146,14 @@ describe('submitSignUp', () => {
     const id = await pendingSignUp('601', 'https://evil.example');
     await expect(submit({ id, username: 'page-safe', name: 'Page Safe' }, issue())).rejects.toMatchObject({
       location: 'https://exodus.test/',
+    });
+  });
+
+  it('returns to a next on a sibling app subdomain', async () => {
+    const id = await pendingSignUp('620', 'https://ema.exodus.test/invite?key=k');
+    await expect(submit({ id, username: 'page-sibling', name: 'Page Sibling' }, issue())).rejects.toMatchObject({
+      status: 303,
+      location: 'https://ema.exodus.test/invite?key=k',
     });
   });
 

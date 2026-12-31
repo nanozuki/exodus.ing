@@ -32,7 +32,10 @@ vi.mock('#lib/server/config.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/server/config.js')>();
   return {
     ...actual,
-    config: { appUrl: 'https://exodus.test', getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config) },
+    config: {
+      appUrl: 'https://exodus.test',
+      getDatabaseUrl: actual.config.getDatabaseUrl.bind(actual.config),
+    },
   };
 });
 
@@ -69,10 +72,17 @@ function callback(
   ],
 ) {
   const values = new Map<string, string>(stored.map((value) => [`state.${value.checks.state}`, JSON.stringify(value)]));
+  // As in a browser, deleting the host-only cookie of a name leaves its `Domain` cookie in place.
+  const domains = new Map<string, string | undefined>();
   const cookies = {
     get: (name: string) => values.get(name),
-    set: (name: string, value: string) => void values.set(name, value),
-    delete: (name: string) => void values.delete(name),
+    set: (name: string, value: string, options?: { domain?: string }) => {
+      values.set(name, value);
+      domains.set(name, options?.domain);
+    },
+    delete: (name: string, options?: { domain?: string }) => {
+      if (domains.get(name) === options?.domain) values.delete(name);
+    },
   } as unknown as Cookies;
   const url = new URL(`https://exodus.test/auth/${provider}/callback?${query}`);
   const locals = { loggedInUser: null, authSessionId: null };
@@ -153,6 +163,21 @@ describe('GET', () => {
     });
     const response = await GET(callback('https://evil.example').event);
     expect(response.headers.get('location')).toBe('https://exodus.test/');
+  });
+
+  it('redirects a signed-in identity to a next on a sibling app subdomain', async () => {
+    await createUser(database.db, {
+      username: 'returning-sibling',
+      name: 'Returning Sibling',
+      aboutMe: '',
+      identity: { provider: 'github', subject: '9101', displayName: null },
+    });
+    state.verifyCallback.mockResolvedValue({
+      identity: { provider: 'github', subject: '9101' },
+      hints: { username: 'x' },
+    });
+    const response = await GET(callback('https://ema.exodus.test/2026/votes/anime').event);
+    expect(response.headers.get('location')).toBe('https://ema.exodus.test/2026/votes/anime');
   });
 
   it('propagates a provider failure without setting session cookies', async () => {

@@ -12,6 +12,7 @@ This shows how the authentication flows fit together; each function named here d
 
 The `pre_auth_session` table holds two kinds of short-lived, single-use rows: a `sign_up` row for a verified identity that has no account yet, and an `account_link` row, the grant that lets one re-authenticated user and auth session link one provider.
 
+- **The auth session cookie spans the app's subdomains.** `auth_session` carries the `APP_URL` host as its `Domain`, so [sibling apps](#sibling-apps) on its subdomains receive it. The other cookies stay host-only, and so does `auth_session` when that host is `localhost` or an IP address, where cookies already reach every port.
 - **One cookie per round trip.** Each round trip stores its state in a cookie named for its OAuth `state` when it starts, so sign-ins and links in several tabs finish independently. The path keeps these cookies off every other request. They need no count limit: a round trip starts only when the user presses a button, and its cookie expires after 10 minutes.
 - **No database writes before verification.** Starting a sign-in writes only a cookie. Rows are created after a provider verifies an identity (`sign_up`) or after a signed-in user re-authenticates (`account_link`).
 - **The intent routes; the server grants.** The `intent` in a state cookie only tells the callback which flow to continue, and a callback whose flow preconditions fail never falls back to signing in. A `link` intent carries the `account_link` token, which works only for the user and auth session that re-authenticated, and only within that link round trip.
@@ -83,6 +84,40 @@ A new identity continues on `/auth/sign-up`. A browser keeps one pending sign-up
     | delete pre_auth_session cookie          |
     |<----------------------------------------|
 ```
+
+## Sibling Apps
+
+A sibling app is a separate application on a subdomain of this app's domain, such as `ema.exodus.ing`, that uses this app's accounts instead of its own. It shares no database or code with this app: it holds only the visitor's `auth_session` cookie, which it forwards and never interprets. [Sibling apps](deployment.md#sibling-apps) says what admits one.
+
+```text
+ Browser                         Sibling app                          App
+    |                                 |                                 |
+    | GET a page                      |                                 |
+    | Cookie: auth_session            |                                 |
+    |-------------------------------->|                                 |
+    |                                 | GET /auth/session               |
+    |                                 | Cookie: as received             |
+    |                                 |-------------------------------->|
+    |                                 |                                 | hooks: attachLocals
+    |                                 | {user: {id, username, name}}    |
+    |                                 |   or {user: null}               |
+    |                                 |<--------------------------------|
+    | [user] the page                 |                                 |
+    | [null] a sign-in link to        |                                 |
+    |   /auth?next=<sibling URL>      |                                 |
+    |<--------------------------------|                                 |
+    | GET /auth?next=<sibling URL>                                      |
+    |------------------------------------------------------------------>|
+    | Sign-in and Sign-up, as above; `sanitizeNext` keeps the sibling   |
+    |   URL because its host is a subdomain of this app's               |
+    | 302 <sibling URL>                                                 |
+    | Set-Cookie auth_session; Domain=<APP_URL host>                    |
+    |<------------------------------------------------------------------|
+```
+
+- **Every subdomain is trusted.** Each subdomain of the `APP_URL` host receives the session token and can act as the user here, and a sign-in may return to any of them over `APP_URL`'s scheme. Every such host must be an app this project controls.
+- **A session from before the cookie carried a `Domain` stays host-only until it is rewritten.** Its user appears signed out to a sibling app and signs in again from there. Each write of the cookie (sign-in, sign-up, renewal) sets the `Domain` form and deletes the host-only one, and signing out deletes both.
+- **A renewal during `/auth/session` extends the session without reaching the browser.** The sibling app drops the response's `Set-Cookie`; the browser's cookie is rewritten on the user's next visit to this app.
 
 ## Linking a Sign-in Method
 
