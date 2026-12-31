@@ -1,7 +1,7 @@
 # The base image's Node version follows the development runtime through src/scripts/sync-node-version.ts.
 # `build/migrate.js` provides fly.toml's release command without `node_modules`.
 
-FROM mirror.gcr.io/library/node:24.22.3-slim AS base
+FROM mirror.gcr.io/library/node:26.15.1-slim AS base
 ENV NODE_ENV=production
 WORKDIR /app
 
